@@ -59,7 +59,7 @@ import { ref, computed, onMounted, provide, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import {
-  FolderOpened, DataAnalysis, Tickets, Search, Aim, HomeFilled, Calendar, Money,
+  FolderOpened, DataAnalysis, Tickets, Search, Aim, HomeFilled, Calendar, Money, Document,
 } from '@element-plus/icons-vue'
 import { usePatientContext } from '@/composables/usePatientContext'
 import { useOpenPatients } from '@/composables/useOpenPatients'
@@ -82,6 +82,7 @@ interface SectionInfo {
 const SECTION_INFO: Record<string, SectionInfo> = {
   'patient-dossier': { label: 'Fiche Patient', icon: FolderOpened },
   'patient-dossier-clinic': { label: 'Dossier Clinic', icon: FolderOpened },
+  'patient-formulaire-vierge': { label: 'Formulaire Vierge', icon: Document },
   'patient-labo': { label: 'Résultats Bio', icon: DataAnalysis },
   'patient-prescription': { label: 'Prescriptions, Soins & Médicaments', icon: Tickets },
   'patient-ordonnances': { label: 'Ordonnances', icon: Tickets },

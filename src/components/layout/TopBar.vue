@@ -56,7 +56,7 @@ const route = useRoute()
 const { activePatient, age, hasActivePatient } = usePatientContext()
 
 const PATIENT_ROUTE_NAMES = new Set([
-  'patient-detail', 'patient-factures', 'patient-dossier', 'patient-labo',
+  'patient-detail', 'patient-factures', 'patient-dossier', 'patient-formulaire-vierge', 'patient-labo',
   'patient-prescription', 'patient-examens', 'patient-actes', 'patient-soins',
   'patient-sejour', 'patient-rdv',
 ])

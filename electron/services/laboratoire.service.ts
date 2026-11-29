@@ -21,6 +21,21 @@ export interface LaboWorklistFilters {
   limit?: number
 }
 
+/** Ligne de facture laboratoire exposée à l'onglet Facturation de la comptabilité. */
+export interface LaboFactureComptable {
+  id: number
+  numero: string | null
+  date: string | null
+  patient: string
+  patientExterne: boolean
+  montant: number
+  montantPaye: number
+  reste: number
+  statutPaiement: ExamRequestStatutPaiement
+  examenLabel: string | null
+  statut: string | null
+}
+
 const STATUTS_AUTORISES: readonly ExamRequestStatut[] = ['en_attente', 'en_cours', 'realise', 'annule']
 
 /** Transitions autorisées du cycle de vie d'une demande de laboratoire. */
@@ -114,11 +129,14 @@ export class LaboratoireService {
     if (filters.statut && filters.statut !== 'tous') {
       query = query.where('exam_requests.statut', '=', filters.statut)
     }
+    // Date effective : date planifiée, sinon date de création. Ainsi les demandes
+    // sans rendez-vous planifié restent visibles dans les filtres de période.
+    const dateEffective = sql<string>`COALESCE(exam_requests.planned_date, date(exam_requests.created_at))`
     if (filters.dateFrom) {
-      query = query.where('exam_requests.planned_date', '>=', filters.dateFrom)
+      query = query.where(dateEffective, '>=', filters.dateFrom)
     }
     if (filters.dateTo) {
-      query = query.where('exam_requests.planned_date', '<=', filters.dateTo)
+      query = query.where(dateEffective, '<=', filters.dateTo)
     }
     if (filters.priorite) {
       query = query.where('exam_requests.priorite', '=', filters.priorite)
@@ -141,7 +159,7 @@ export class LaboratoireService {
 
     const rows = await query
       .orderBy(sql`CASE WHEN exam_requests.priorite = 'urgente' THEN 0 ELSE 1 END`, 'asc')
-      .orderBy('exam_requests.planned_date', 'desc')
+      .orderBy(dateEffective, 'desc')
       .orderBy('exam_requests.id', 'desc')
       .limit(filters.limit ?? 500)
       .execute()
@@ -393,6 +411,17 @@ export class LaboratoireService {
       throw new Error(`Transition de statut impossible (${current} → ${statut})`)
     }
 
+    // Annuler une demande déjà encaissée la retirerait du chiffre d'affaires
+    // tout en laissant les règlements au journal de caisse.
+    if (statut === 'annule' && current !== 'annule') {
+      const paiement = await this.db
+        .selectFrom('labo_paiements')
+        .select('id')
+        .where('exam_request_id', '=', id)
+        .executeTakeFirst()
+      if (paiement) throw new Error('Impossible d’annuler une demande déjà encaissée.')
+    }
+
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ')
     const patch: Record<string, unknown> = { statut, updated_at: now }
     if (statut === 'realise') patch.realized_at = new Date().toISOString()
@@ -513,15 +542,39 @@ export class LaboratoireService {
         .where('exam_request_id', '=', id)
         .executeTakeFirst()
       const montantPaye = Number(total?.total ?? 0)
-      const montantDu = existing.montant != null && existing.montant > 0
-        ? existing.montant
+
+      // Le montant est relu dans la transaction : une modification de prix
+      // concurrente ne doit pas être écrasée par ce règlement.
+      const current = await trx
+        .selectFrom('exam_requests')
+        .select(['montant', 'statut'])
+        .where('id', '=', id)
+        .executeTakeFirst()
+      if (current?.statut === 'annule') {
+        throw new Error('Une demande annulée ne peut pas être encaissée')
+      }
+      // Un montant nul n'est pas un prix : on retombe sur ce qui vient d'être payé.
+      const montantDu = current?.montant != null && current.montant > 0
+        ? current.montant
         : montantPaye
+
+      // Anti-surpaiement : la somme des règlements ne peut pas dépasser le
+      // montant dû. Le rejet intervient dans la transaction : l'insertion
+      // ci-dessus est annulée.
+      if (current?.montant != null && current.montant > 0 && montantPaye > current.montant) {
+        const dejaPaye = montantPaye - (payload.montant ?? 0)
+        const reste = Math.max(0, current.montant - dejaPaye)
+        throw new Error(
+          `Surpaiement refusé : ${payload.montant} dépasse le reste à payer (${reste}).`,
+        )
+      }
+
       const statut: ExamRequestStatutPaiement = montantPaye >= montantDu ? 'paye' : 'partiel'
 
       await trx
         .updateTable('exam_requests')
         .set({
-          montant: existing.montant ?? montantDu,
+          montant: montantDu,
           statut_paiement: statut,
           updated_at: now,
         })
@@ -538,6 +591,65 @@ export class LaboratoireService {
       timestamp: Date.now(),
     })
     return (await this.getDetail(id)) as ExamRequestEntity
+  }
+
+  /**
+   * Modifie le montant dû d'une demande de laboratoire.
+   *
+   * Le montant reste libre tant qu'aucun encaissement n'a été enregistré.
+   * Dès qu'un paiement existe, il est verrouillé afin de préserver la
+   * cohérence du grand livre (le total dû ne doit plus bouger sous les
+   * règlements déjà comptabilisés).
+   *
+   * La garde est portée par l'`UPDATE` lui-même : la vérification et
+   * l'écriture sont atomiques, donc un encaissement concurrent ne peut pas
+   * se glisser entre les deux.
+   */
+  async updateMontant(id: number, montant: number): Promise<ExamRequestEntity> {
+    if (!Number.isFinite(montant) || montant < 0) {
+      throw new Error('Le montant doit être un nombre positif ou nul')
+    }
+
+    const existing = await this.getDetail(id)
+    if (!existing) throw new Error('Demande introuvable')
+    if (existing.type !== 'laboratoire') throw new Error('Seules les demandes de laboratoire sont facturables')
+    if (existing.statut === 'annule') throw new Error('Une demande annulée ne peut pas être modifiée')
+    if (existing.statut_paiement === 'exonere') throw new Error('Une demande exonérée ne peut pas être modifiée')
+    if (existing.statut_paiement === 'paye') throw new Error('Une facture soldée ne peut pas être modifiée')
+
+    const now = new Date().toISOString().slice(0, 19).replace('T', ' ')
+    const updatedRow = await this.db
+      .updateTable('exam_requests')
+      .set({ montant, updated_at: now })
+      .where('id', '=', id)
+      .where('type', '=', 'laboratoire')
+      .where('statut', '!=', 'annule')
+      .where((eb) => eb.or([
+        eb('statut_paiement', 'is', null),
+        eb('statut_paiement', 'not in', ['exonere', 'paye']),
+      ]))
+      .where((eb) => eb.not(eb.exists(
+        eb.selectFrom('labo_paiements')
+          .select('id')
+          .whereRef('labo_paiements.exam_request_id', '=', 'exam_requests.id'),
+      )))
+      .returningAll()
+      .executeTakeFirst()
+
+    if (!updatedRow) {
+      throw new Error('Impossible de modifier le montant : un encaissement existe déjà.')
+    }
+
+    const updated = (await this.getDetail(id)) as ExamRequestEntity
+    entityEventBus.emitEntityChange({
+      entityType: 'exam_request',
+      action: 'updated',
+      id,
+      entity: updated,
+      source: 'local',
+      timestamp: Date.now(),
+    })
+    return updated
   }
 
   /** Compteurs pour le tableau de bord laboratoire. */
@@ -599,6 +711,52 @@ export class LaboratoireService {
   }
 
   /**
+   * Factures du laboratoire pour l'onglet Facturation de la comptabilité.
+   *
+   * Une demande d'examen = une facture. Réutilise la worklist et normalise le
+   * libellé patient : dossier interne, ou patient externe saisi au comptoir.
+   * Ne crée aucune ligne `invoice` : les patients externes n'ont pas de dossier.
+   */
+  async listFacturesComptables(filters: {
+    dateDebut?: string | null
+    dateFin?: string | null
+    search?: string
+  } = {}): Promise<LaboFactureComptable[]> {
+    const rows = await this.listWorklist({
+      statut: 'tous',
+      dateFrom: filters.dateDebut?.trim() || undefined,
+      dateTo: filters.dateFin?.trim() || undefined,
+      search: filters.search?.trim() || undefined,
+      limit: 1000,
+    })
+
+    return rows.map((row) => {
+      const montant = Number(row.montant ?? 0)
+      const montantPaye = Number(row.montant_paye ?? 0)
+      const exonere = row.statut_paiement === 'exonere'
+      const reste = exonere ? 0 : Math.max(0, montant - montantPaye)
+      const externe = Boolean(row.patient_externe)
+      const nom = externe
+        ? `${row.externe_prenom ?? ''} ${row.externe_nom ?? ''}`.trim()
+        : `${row.patient_prenom ?? ''} ${row.patient_nom ?? ''}`.trim()
+
+      return {
+        id: row.id as number,
+        numero: row.numero ?? null,
+        date: row.planned_date ?? row.created_at ?? null,
+        patient: nom || (externe ? 'Patient externe' : 'Patient'),
+        patientExterne: externe,
+        montant,
+        montantPaye,
+        reste,
+        statutPaiement: (row.statut_paiement ?? 'non_paye') as ExamRequestStatutPaiement,
+        examenLabel: row.examen_label ?? null,
+        statut: row.statut ?? null,
+      }
+    })
+  }
+
+  /**
    * Synthèse comptable de la période (canal `labo:comptabilite`).
    *
    * Les bornes `dateDebut` / `dateFin` sont inclusives (`AAAA-MM-JJ`) et
@@ -644,8 +802,8 @@ export class LaboratoireService {
         ) AS impayes_count
       FROM exam_requests
       WHERE type = 'laboratoire'
-        AND (${debut} IS NULL OR planned_date >= ${debut})
-        AND (${fin} IS NULL OR planned_date <= ${fin})
+        AND (${debut} IS NULL OR COALESCE(planned_date, date(created_at)) >= ${debut})
+        AND (${fin} IS NULL OR COALESCE(planned_date, date(created_at)) <= ${fin})
     `.execute(this.db)
 
     const encaisseRow = await sql<{ encaisse: number | null }>`
@@ -736,8 +894,8 @@ export class LaboratoireService {
         AND er.statut != 'annule'
         AND er.montant > 0
         AND er.statut_paiement IN ('non_paye', 'partiel')
-        AND (${debut} IS NULL OR er.planned_date >= ${debut})
-        AND (${fin} IS NULL OR er.planned_date <= ${fin})
+        AND (${debut} IS NULL OR COALESCE(er.planned_date, date(er.created_at)) >= ${debut})
+        AND (${fin} IS NULL OR COALESCE(er.planned_date, date(er.created_at)) <= ${fin})
       ORDER BY (er.montant - (
         SELECT COALESCE(SUM(lp.montant), 0)
         FROM labo_paiements lp
@@ -755,8 +913,8 @@ export class LaboratoireService {
       FROM exam_requests
       WHERE type = 'laboratoire'
         AND statut != 'annule'
-        AND (${debut} IS NULL OR planned_date >= ${debut})
-        AND (${fin} IS NULL OR planned_date <= ${fin})
+        AND (${debut} IS NULL OR COALESCE(planned_date, date(created_at)) >= ${debut})
+        AND (${fin} IS NULL OR COALESCE(planned_date, date(created_at)) <= ${fin})
     `.execute(this.db)
 
     const examCatalog = await this.db

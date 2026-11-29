@@ -184,6 +184,22 @@ export class ExamRequestService {
       .executeTakeFirst()
     if (!existing) throw new Error('Demande introuvable')
 
+    // Une demande déjà encaissée ne doit plus voir ses analyses ni son statut
+    // changer : le montant facturé resterait incohérent avec les règlements.
+    const paiement = await this.db
+      .selectFrom('labo_paiements')
+      .select('id')
+      .where('exam_request_id', '=', entity.id)
+      .executeTakeFirst()
+    if (paiement) {
+      if (entity.exam_ids !== undefined || entity.examen_id !== undefined) {
+        throw new Error('Impossible de modifier les analyses : des encaissements existent déjà.')
+      }
+      if (entity.statut === 'annule') {
+        throw new Error('Impossible d’annuler une demande déjà encaissée.')
+      }
+    }
+
     const updateData: Record<string, unknown> = {
       updated_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
     }
@@ -359,6 +375,15 @@ export class ExamRequestService {
       .where('id', '=', id)
       .executeTakeFirst()
     if (!existing) throw new Error('Demande introuvable')
+
+    // `labo_paiements` est en ON DELETE CASCADE : supprimer la demande
+    // effacerait les reçus et fausserait le journal de caisse.
+    const paiement = await this.db
+      .selectFrom('labo_paiements')
+      .select('id')
+      .where('exam_request_id', '=', id)
+      .executeTakeFirst()
+    if (paiement) throw new Error('Impossible de supprimer une demande déjà encaissée.')
 
     await this.db
       .deleteFrom('exam_requests')

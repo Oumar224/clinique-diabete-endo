@@ -62,6 +62,7 @@ describe('crc-gesta createDefaultFormData', () => {
         'conclusion',
         'examensComplementaires',
         'ordonnanceSortie',
+        'meta',
       ].sort(),
     )
   })
@@ -100,5 +101,6 @@ describe('crc-gesta createDefaultFormData', () => {
     expect(data.conclusion.suiviPrevu).toEqual([])
     expect(data.examensComplementaires.imagerieTests).toEqual([])
     expect(data.ordonnanceSortie).toEqual([])
+    expect(data.meta).toEqual({ champs: {} })
   })
 })

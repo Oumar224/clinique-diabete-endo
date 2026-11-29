@@ -377,7 +377,12 @@ export class LaboratoireStockService {
       .selectFrom('labo_commande_lignes')
       .innerJoin('labo_articles', 'labo_articles.id', 'labo_commande_lignes.article_id')
       .selectAll('labo_commande_lignes')
-      .select(['labo_articles.nom as article_nom', 'labo_articles.unite_stock as unite_stock'])
+      .select([
+        'labo_articles.nom as article_nom',
+        'labo_articles.unite_stock as unite_stock',
+        'labo_articles.code as article_code',
+        'labo_articles.categorie as article_categorie',
+      ])
       .where('labo_commande_lignes.commande_id', '=', id)
       .orderBy('labo_commande_lignes.id', 'asc')
       .execute()

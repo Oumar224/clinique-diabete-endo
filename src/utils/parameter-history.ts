@@ -6,6 +6,7 @@
  */
 
 import { calcIMC } from '@/utils/medical-calculations'
+import { imcPregestationnel, prisePoids } from '@/utils/gesta-calculations'
 
 export interface ParameterMeta {
   /** Label shown in the history dialog (e.g. "TA systolique (mmHg)"). */
@@ -106,6 +107,64 @@ function ratioTTTHSeriesExtract(): (formData: Record<string, any>) => Array<{ da
       }
     }
     return result
+  }
+}
+
+/**
+ * Gesta — prise de poids (`vitalSignsHistory[].poids` − poids prégestationnel).
+ * Une entrée par mesure datée ; les mesures sans date ou sans poids sont
+ * ignorées. Le poids prégestationnel est lu une fois pour tout le document.
+ */
+function prisePoidsSeriesExtract(): (formData: Record<string, any>) => Array<{ date: string; value: unknown }> {
+  return (formData: Record<string, any>) => {
+    const collection: any[] | undefined = formData?.bilanInitial?.vitalSignsHistory
+    const pre = formData?.donneesMaternelles?.pregestationnels?.poidsPregestationnel
+    if (!Array.isArray(collection) || pre == null || pre === '') return []
+    const result: Array<{ date: string; value: unknown }> = []
+    for (const r of collection) {
+      if (r?.date == null || r.date === '' || r.poids == null || r.poids === '') continue
+      const value = prisePoids(Number(r.poids), Number(pre))
+      if (value != null && !Number.isNaN(value)) result.push({ date: String(r.date), value })
+    }
+    return result
+  }
+}
+
+/**
+ * Gesta — une entrée par ligne de `priseEnCharge.insulines`, datée de la date
+ * d'entrée du document. La valeur concatène insuline, dose et horaire pour
+ * rester lisible dans le dialogue (la dose seule serait ambiguë).
+ */
+function insulinesDoseSeriesExtract(): (formData: Record<string, any>) => Array<{ date: string; value: unknown }> {
+  return (formData: Record<string, any>) => {
+    const lignes = getFieldValue(formData, 'priseEnCharge.insulines') as any[] | undefined
+    if (!Array.isArray(lignes)) return []
+    const date = String(getFieldValue(formData, 'admission.dateEntree') ?? new Date().toISOString())
+    const result: Array<{ date: string; value: unknown }> = []
+    for (const l of lignes) {
+      if (l?.dose == null || l.dose === '') continue
+      const insuline = String(l.insuline ?? '').trim() || '—'
+      const horaire = String(l.horaire ?? '').trim() || '—'
+      result.push({ date, value: `${insuline} — ${l.dose} UI — ${horaire}` })
+    }
+    return result
+  }
+}
+
+/**
+ * Gesta — IMC prégestationnel virtuel, calculé comme dans l'UI :
+ * `imcPregestationnel(poidsPregestationnel, bilanInitial.examenPhysique.taille)`.
+ * Aucune valeur stockée n'est lue ; la date est celle d'entrée du document.
+ */
+function imcPreSeriesExtract(): (formData: Record<string, any>) => Array<{ date: string; value: unknown }> {
+  return (formData: Record<string, any>) => {
+    const poids = getFieldValue(formData, 'donneesMaternelles.pregestationnels.poidsPregestationnel') as number | null
+    const taille = getFieldValue(formData, 'bilanInitial.examenPhysique.taille') as number | null
+    if (poids == null || taille == null) return []
+    const imc = imcPregestationnel(Number(poids), Number(taille))
+    if (imc == null || Number.isNaN(imc)) return []
+    const date = String(getFieldValue(formData, 'admission.dateEntree') ?? new Date().toISOString())
+    return [{ date, value: imc }]
   }
 }
 
@@ -342,7 +401,38 @@ export const PARAMETER_META: Record<string, ParameterMeta> = {
   'sortie.produitsSanguins': { label: 'Administration de produits sanguins', format: booleanFormat },
   'sortie.bmrBhre': { label: 'Porteur / Contact BMR ou BHRe', format: booleanFormat },
   'sortie.conclusionSortie': { label: 'Conclusion de sortie' },
+
+  // ── Obésité ──────────────────────────────────────────────────────
+  'bilanInitial.examenPhysique.glycemieJeun': { label: 'Glycémie à jeun (g/L)', extract: seriesExtract('vitalSignsHistory', 'glycemieJeun') },
+  'bilanInitial.examenPhysique.glycemiePostPrandiale': { label: 'Glycémie post-prandiale (g/L)', extract: seriesExtract('vitalSignsHistory', 'glycemiePostPrandiale') },
+  // Attention : `glycosurie` (obésité) ≠ `glucosurie` (CRH).
+  'bilanInitial.examenPhysique.glycosurie': { label: 'Glycosurie', extract: seriesExtract('vitalSignsHistory', 'glycosurie') },
+  'evolutionPonderale.lignes.poids': { label: 'Poids (kg)', extract: seriesExtract('evolutionPonderale.lignes', 'poids') },
+  'evolutionPonderale.lignes.imc': { label: 'IMC (kg/m²)', extract: seriesExtract('evolutionPonderale.lignes', 'imc') },
+  'evolutionPonderale.lignes.tourTaille': { label: 'Tour de taille (cm)', extract: seriesExtract('evolutionPonderale.lignes', 'tourTaille') },
+  'suivi.controlePonderal': { label: 'Contrôle pondéral' },
+  'suivi.intensification': { label: 'Intensification thérapeutique', format: booleanFormat },
+  // ── Diabète gestationnel ────────────────────────────────────────
+  'bilanInitial.examenPhysique.termeJours': { label: 'Terme (jours)', extract: seriesExtract('vitalSignsHistory', 'termeJours') },
+  'bilanInitial.examenPhysique.prisePoids': { label: 'Prise de poids (kg)', extract: prisePoidsSeriesExtract() },
+  'equilibreGlycemique.lignes.gaj.resultat': { label: 'Glycémie à jeun (g/L)' },
+  'equilibreGlycemique.lignes.pp1h.resultat': { label: 'Glycémie PP 1 h (g/L)' },
+  'equilibreGlycemique.lignes.pp2h.resultat': { label: 'Glycémie PP 2 h (g/L)' },
+  'equilibreGlycemique.hba1c': { label: 'HbA1c (%)' },
+  'equilibreGlycemique.hypoglycemies': { label: 'Hypoglycémies', format: booleanFormat },
+  'equilibreGlycemique.hyperglycemies': { label: 'Hyperglycémies', format: booleanFormat },
+  'equilibreGlycemique.equilibre': { label: 'Équilibre glycémique' },
+  'priseEnCharge.protocole.insulatardMatin': { label: 'Insulatard – matin (UI)' },
+  'priseEnCharge.protocole.insulatardSoir': { label: 'Insulatard – soir (UI)' },
+  'priseEnCharge.protocole.lenteSoir': { label: 'Insuline lente – soir (UI)' },
+  'priseEnCharge.insulines.dose': { label: 'Insulines (doses)', extract: insulinesDoseSeriesExtract() },
+  'conclusion.decision': { label: 'Décision thérapeutique' },
+  'donneesMaternelles.pregestationnels.imc': { label: 'IMC prégestationnel (kg/m²)', extract: imcPreSeriesExtract() },
 }
+
+// Hors du noyau historisé : texte libre et anamnèse statique, dates administratives,
+// `conclusion.imc` (redondant avec bilanInitial.examenPhysique.imc / IMC prégestationnel)
+// et `suivi.parametres.*` (déjà couvert via bilanInitial.vitalSignsHistory).
 
 export function getParameterMeta(path: string): ParameterMeta | undefined {
   return PARAMETER_META[path]
@@ -361,7 +451,7 @@ export function getParameterMeta(path: string): ParameterMeta | undefined {
  * - `traitementHabituel` : traitement habituel historisé
  * - `surveillance` : autosurveillance capillaire / MCG / commentaire
  */
-export type ParameterGroupKey = 'vitals' | 'glasgow' | 'douleur' | 'ficheTabac' | 'ficheSubstance' | 'traitementMeds' | 'traitementHabituel' | 'surveillance'
+export type ParameterGroupKey = 'vitals' | 'glasgow' | 'douleur' | 'ficheTabac' | 'ficheSubstance' | 'traitementMeds' | 'traitementHabituel' | 'surveillance' | 'obesiteEvolution' | 'obesiteSuivi' | 'equilibreGesta' | 'insulinotherapieGesta' | 'conclusionGesta'
 
 export const PARAMETER_GROUPS: Record<ParameterGroupKey, string[]> = {
   vitals: [
@@ -422,6 +512,33 @@ export const PARAMETER_GROUPS: Record<ParameterGroupKey, string[]> = {
     'ficheDiabete.surveillanceCapillaire',
     'ficheDiabete.surveillanceMCG',
     'ficheDiabete.surveillanceCommentaire',
+  ],
+  obesiteEvolution: [
+    'evolutionPonderale.lignes.poids',
+    'evolutionPonderale.lignes.imc',
+    'evolutionPonderale.lignes.tourTaille',
+  ],
+  obesiteSuivi: [
+    'suivi.controlePonderal',
+    'suivi.intensification',
+  ],
+  equilibreGesta: [
+    'equilibreGlycemique.lignes.gaj.resultat',
+    'equilibreGlycemique.lignes.pp1h.resultat',
+    'equilibreGlycemique.lignes.pp2h.resultat',
+    'equilibreGlycemique.hba1c',
+    'equilibreGlycemique.hypoglycemies',
+    'equilibreGlycemique.hyperglycemies',
+    'equilibreGlycemique.equilibre',
+  ],
+  insulinotherapieGesta: [
+    'priseEnCharge.protocole.insulatardMatin',
+    'priseEnCharge.protocole.insulatardSoir',
+    'priseEnCharge.protocole.lenteSoir',
+    'priseEnCharge.insulines.dose',
+  ],
+  conclusionGesta: [
+    'conclusion.decision',
   ],
 }
 

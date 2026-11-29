@@ -58,6 +58,17 @@ export const routes: RouteRecordRaw[] = [
             component: () => import('@/views/patients/DossierClinicView.vue'),
           },
           {
+            path: 'formulaire-vierge',
+            name: 'patient-formulaire-vierge',
+            component: () => import('@/views/patients/FormulaireViergeView.vue'),
+            meta: {
+              label: 'Formulaire Vierge',
+              icon: 'Document',
+              title: 'Formulaires Vierges',
+              roles: ['MEDECIN', 'SECRETAIRE', 'ADMIN'],
+            },
+          },
+          {
             path: 'prescription',
             name: 'patient-prescription',
             component: () => import('@/views/patients/PrescriptionView.vue'),

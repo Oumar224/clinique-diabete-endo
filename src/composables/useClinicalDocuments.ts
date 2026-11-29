@@ -11,7 +11,7 @@ export interface FormFieldValidator {
 
 export interface FormFieldSchema {
   key: string
-  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'radio' | 'checkbox' | 'autocomplete'
+  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'radio' | 'checkbox' | 'autocomplete' | 'static' | 'repeatable'
   label: string
   required?: boolean
   defaultValue?: any
@@ -21,6 +21,10 @@ export interface FormFieldSchema {
   helpText?: string
   conditional?: { field: string; value: any }
   layout?: { width: number }
+  /** Blank forms: inert text for `static` fields. */
+  text?: string
+  /** Blank forms: nested fields for `repeatable` groups. */
+  fields?: FormFieldSchema[]
 }
 
 export interface ClinicalDocumentTypeDTO {

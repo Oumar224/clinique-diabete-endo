@@ -3,6 +3,7 @@ import { createHandler } from '../utils/create-handler'
 import { ExportService } from '../services/export.service'
 import {
   ACCOUNTING_ROLES,
+  LABO_ORDER_ROLES,
   LABO_REQUEST_ROLES,
   PHARMACY_ORDER_ROLES,
   PHARMACY_SERVICE_ROLES,
@@ -122,6 +123,16 @@ export function registerExportHandlers(): void {
     if (!params?.id) throw new Error('id requis')
     return await exportService.exportBonCommandePdf(params.id)
   }, { roles: PHARMACY_ORDER_ROLES })
+
+  createHandler('export:labo-commande-preview', async (params: { id: number }) => {
+    if (!params?.id) throw new Error('id requis')
+    return await exportService.previewBonCommandeLaboHtml(params.id)
+  }, { roles: LABO_ORDER_ROLES })
+
+  createHandler('export:labo-commande-pdf', async (params: { id: number }) => {
+    if (!params?.id) throw new Error('id requis')
+    return await exportService.exportBonCommandeLaboPdf(params.id)
+  }, { roles: LABO_ORDER_ROLES })
 
   interface ReceptionExportParams {
     commandeId: number

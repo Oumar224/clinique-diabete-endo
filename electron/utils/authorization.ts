@@ -36,11 +36,28 @@ export const PHARMACY_CASHIER_ROLES: readonly AppRole[] = ['ADMIN', 'COMPTABLE',
 /** Circuit laboratoire : création et suivi des demandes d'examen. */
 export const LABO_REQUEST_ROLES: readonly AppRole[] = ['ADMIN', 'MEDECIN', 'INFIRMIER', 'SECRETAIRE']
 
+/** Demandes d'examen du dossier patient (création, suivi, pièces jointes). */
+export const EXAM_REQUEST_ROLES: readonly AppRole[] = ['ADMIN', 'MEDECIN', 'INFIRMIER', 'SECRETAIRE']
+
 /** Réalisation / validation des résultats de laboratoire. */
 export const LABO_VALIDATE_ROLES: readonly AppRole[] = ['ADMIN', 'MEDECIN', 'INFIRMIER']
 
+/** Bons de commande fournisseur du laboratoire : aperçu et export PDF. */
+export const LABO_ORDER_ROLES: readonly AppRole[] = ['ADMIN', 'MEDECIN', 'INFIRMIER', 'SECRETAIRE']
+
 /** Encaissement d'une demande de laboratoire externe. */
 export const LABO_CASHIER_ROLES: readonly AppRole[] = ['ADMIN', 'COMPTABLE', 'SECRETAIRE', 'MEDECIN']
+
+/** Facturation du laboratoire : consultation des factures depuis la comptabilité. */
+export const LABO_FACTURES_ROLES: readonly AppRole[] = ['ADMIN', 'COMPTABLE', 'SECRETAIRE']
+
+/** Formulaires vierges : lecture depuis le dossier patient (tous les rôles dossier). */
+export const BLANK_FORM_READ_ROLES: readonly AppRole[] = [
+  'MEDECIN', 'SECRETAIRE', 'PHARMACIEN', 'COMPTABLE', 'ADMIN', 'INFIRMIER',
+]
+
+/** Formulaires vierges : création, signature et gestion des modèles. */
+export const BLANK_FORM_WRITE_ROLES: readonly AppRole[] = ['MEDECIN', 'SECRETAIRE', 'ADMIN']
 
 /** Acteur authentifié, résolu par le processus principal. */
 export interface AuthenticatedActor {

@@ -68,6 +68,7 @@
           </span>
         </template>
         <AdmissionTab
+          :field-meta="fieldMeta"
           :data="formData.admission"
           :readonly="readonly"
           @change="onFieldChange"
@@ -83,7 +84,7 @@
             <span>Mode de Vie / ATCD</span>
           </span>
         </template>
-        <ModeVieAtcdTab :data="formData.modeVieAtcd" @change="onFieldChange" />
+        <ModeVieAtcdTab :data="formData.modeVieAtcd" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="ficheDiabete">
         <template #label>
@@ -94,7 +95,7 @@
             <span>Fiche Diabète</span>
           </span>
         </template>
-        <FicheDiabeteTab :data="formData.ficheDiabete" :sexe="activePatient?.civilite === 'M' ? 'M' : 'F'" :age="patientAge" :date-entree="formData.admission.dateEntree" :examen-physique="formData.bilanInitial.examenPhysique" :bilan-initial="formData.bilanInitial" :examens-complementaires="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
+        <FicheDiabeteTab :field-meta="fieldMeta" :data="formData.ficheDiabete" :sexe="activePatient?.civilite === 'M' ? 'M' : 'F'" :age="patientAge" :date-entree="formData.admission.dateEntree" :examen-physique="formData.bilanInitial.examenPhysique" :bilan-initial="formData.bilanInitial" :examens-complementaires="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="bilanInitial">
         <template #label>
@@ -108,7 +109,7 @@
             <span>Bilan Initial</span>
           </span>
         </template>
-        <BilanInitialTab :data="formData.bilanInitial" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
+        <BilanInitialTab :data="formData.bilanInitial" :field-meta="fieldMeta" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="examens">
         <template #label>
@@ -120,7 +121,7 @@
             <span>Examens Compl.</span>
           </span>
         </template>
-        <ExamensComplementairesTab :data="formData.examensComplementaires" :patient-id="activePatient?.id" :readonly="readonly" @change="onFieldChange" />
+        <ExamensComplementairesTab :field-meta="fieldMeta" :data="formData.examensComplementaires" :patient-id="activePatient?.id" :readonly="readonly" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="evolution">
         <template #label>
@@ -133,6 +134,7 @@
           </span>
         </template>
         <EvolutionMedicaleTab
+          :field-meta="fieldMeta"
           :data="formData.evolutionMedicale"
           :patient-id="activePatient?.id ?? null"
           :readonly="readonly"
@@ -155,6 +157,7 @@
           </span>
         </template>
         <OrdonnanceSortieTab
+          :field-meta="fieldMeta"
           :data="formData.ordonnanceSortie"
           :readonly="readonly"
           :patient-id="activePatient?.id ?? null"
@@ -175,7 +178,7 @@
             <span>Sortie</span>
           </span>
         </template>
-        <SortieTab :data="formData.sortie" :readonly="readonly" @change="onFieldChange" />
+        <SortieTab :data="formData.sortie" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="annexe">
         <template #label>
@@ -273,7 +276,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { CrcDiabeteFormData, PrescriptionSortie } from '@/types/crc-diabete'
 import { createDefaultFormData } from '@/types/crc-diabete'
@@ -284,6 +287,7 @@ import { useExport } from '@/composables/useExport'
 import { useAuth } from '@/composables/useAuth'
 import { usePatients } from '@/composables/usePatients'
 import { formatMedecinName } from '@/composables/useMedicalStaff'
+import { changedLeafPaths } from '@/utils/field-meta'
 import AdmissionTab from './AdmissionTab.vue'
 import ModeVieAtcdTab from './ModeVieAtcdTab.vue'
 import FicheDiabeteTab from './FicheDiabeteTab.vue'
@@ -334,6 +338,54 @@ const annexeDocumentId = computed<string | null>(() => props.documentId || null)
 
 const formData = ref<CrcDiabeteFormData>(createDefaultFormData())
 
+// Consommé par les onglets qui écrivent dans une collection d'historique :
+// tant que le flag est posé, l'écriture de synchronisation n'est PAS enregistrée
+// comme modification utilisateur dans meta.champs.
+const vitalSyncInProgress = ref(false)
+provide('vitalSyncInProgress', vitalSyncInProgress)
+
+let lastDataSnapshot = ''
+let trackingArmed = false
+
+function takeDataSnapshot(): string {
+  const copy = JSON.parse(JSON.stringify(formData.value)) as Record<string, unknown>
+  delete copy.meta
+  return JSON.stringify(copy)
+}
+
+const fieldMeta = computed<Record<string, string>>(() => {
+  const out: Record<string, string> = {}
+  const champs = formData.value.meta?.champs
+  if (champs) {
+    for (const [path, entry] of Object.entries(champs)) {
+      if (entry?.updatedAt) out[path] = entry.updatedAt
+    }
+  }
+  return out
+})
+
+watch(formData, () => {
+  const current = takeDataSnapshot()
+  if (!trackingArmed) {
+    lastDataSnapshot = current
+    return
+  }
+  if (current === lastDataSnapshot) return
+  if (vitalSyncInProgress.value) {
+    vitalSyncInProgress.value = false
+    lastDataSnapshot = current
+    return
+  }
+  const prev = lastDataSnapshot ? (JSON.parse(lastDataSnapshot) as Record<string, unknown>) : {}
+  const curr = JSON.parse(current) as Record<string, unknown>
+  const now = new Date().toISOString()
+  for (const path of changedLeafPaths(prev, curr)) {
+    const entry = formData.value.meta.champs[path] ?? (formData.value.meta.champs[path] = { updatedAt: now })
+    entry.updatedAt = now
+  }
+  lastDataSnapshot = current
+}, { deep: true })
+
 onMounted(async () => {
   if (user.value) {
     formData.value.admission.interneIPANom = formatMedecinName(user.value as any)
@@ -367,6 +419,9 @@ onMounted(async () => {
       return { libelle: a.libelle || '', type: a.type || 'Autre' as const }
     })
   }
+
+  lastDataSnapshot = takeDataSnapshot()
+  trackingArmed = true
 })
 
 // Sync allergies back to patient file
@@ -544,6 +599,7 @@ function mergeFormData(val: Record<string, any>) {
     }
     delete evolutionLegacy[key]
   }
+  lastDataSnapshot = takeDataSnapshot()
 }
 
 function flattenFormData(data: CrcDiabeteFormData): Record<string, any> {
@@ -621,6 +677,11 @@ const MULTI_GROUP_TITLES: Record<ParameterGroupKey, string> = {
   traitementMeds: 'Traitement – Médicaments',
   traitementHabituel: 'Traitement habituel',
   surveillance: 'Surveillance glycémique',
+  obesiteEvolution: 'Évolution pondérale',
+  obesiteSuivi: 'Suivi obésité',
+  equilibreGesta: 'Équilibre glycémique (grossesse)',
+  insulinotherapieGesta: 'Insulinothérapie (grossesse)',
+  conclusionGesta: 'Conclusion (grossesse)',
 }
 
 const multiHistoryDialogOpen = ref(false)

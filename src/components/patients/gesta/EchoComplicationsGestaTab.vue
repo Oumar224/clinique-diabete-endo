@@ -112,6 +112,7 @@ const props = withDefaults(defineProps<{
   echo: CrcGestaFormData['echoObstetricale']
   complications: CrcGestaFormData['complications']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
 })
@@ -119,6 +120,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   change: []
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -148,24 +153,48 @@ const echoPreviewFields = computed<FormPreviewField[]>(() => [
     value: props.echo.trimestre
       ? (TRIMESTRE_LABELS[props.echo.trimestre as keyof typeof TRIMESTRE_LABELS] ?? props.echo.trimestre)
       : '',
+    key: 'echoObstetricale.trimestre',
+    updatedAt: metaFor('echoObstetricale.trimestre'),
+    tracked: !!props.fieldMeta,
   },
-  { label: 'Conclusion', value: props.echo.conclusion },
+  {
+    label: 'Conclusion',
+    value: props.echo.conclusion,
+    key: 'echoObstetricale.conclusion',
+    updatedAt: metaFor('echoObstetricale.conclusion'),
+    tracked: !!props.fieldMeta,
+  },
 ])
 
 const complicationsPreviewFields = computed<FormPreviewField[]>(() => {
   const c = props.complications
   const fields: FormPreviewField[] = []
   if (c.aucun) {
-    fields.push({ label: 'Complications', value: 'Aucune' })
+    fields.push({
+      label: 'Complications',
+      value: 'Aucune',
+      key: 'complications.aucun',
+      updatedAt: metaFor('complications.aucun'),
+      tracked: !!props.fieldMeta,
+    })
   }
   if (c.signes?.length) {
     fields.push({
       label: 'Signes d\'alerte',
       value: c.signes.map(s => SIGNE_LABELS[s] ?? s).join(', '),
+      key: 'complications.signes',
+      updatedAt: metaFor('complications.signes'),
+      tracked: !!props.fieldMeta,
     })
   }
   if (c.autreDetail?.trim()) {
-    fields.push({ label: 'Autre (préciser)', value: c.autreDetail })
+    fields.push({
+      label: 'Autre (préciser)',
+      value: c.autreDetail,
+      key: 'complications.autreDetail',
+      updatedAt: metaFor('complications.autreDetail'),
+      tracked: !!props.fieldMeta,
+    })
   }
   return fields
 })

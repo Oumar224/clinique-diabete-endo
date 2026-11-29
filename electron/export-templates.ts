@@ -1,5 +1,6 @@
 import { roleLabel } from './utils/role-labels'
 import { commandeStatutLabel } from './utils/commande-statut'
+import { BLANK_FORM_BODY_CSS, isBodyField, isKnownBlankFormBody, renderBlankFormBody } from './blank-form-body'
 
 /** Single source for HTML detection — mirrors `src/utils/rich-text.ts:isHtml` */
 function isHtml(value: string | null | undefined): boolean {
@@ -3312,6 +3313,66 @@ ${annexeHtml}
 </body></html>`
 }
 
+type ClinicalHeaderPatient = {
+  nom?: string
+  prenom?: string
+  date_naissance?: string
+  nip?: string
+  adresse?: string
+  region?: string
+}
+
+/** Date formatter shared by clinical documents and blank forms. */
+function clinicalDateFmt(d: string): string {
+  return d ? new Date(d.includes('T') ? d : `${d.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR') : '—'
+}
+
+/**
+ * The generic clinical-document letterhead, emitted verbatim. Shared by
+ * generateClinicalDocumentHtml and generateBlankFormHtml so the two headers
+ * cannot drift. The logo is emitted as-is here; callers that accept untrusted
+ * logo strings must escape them before passing them in.
+ */
+function clinicalDocumentHeaderHtml(
+  hospital: any,
+  logo: string | null,
+  patient: ClinicalHeaderPatient | null | undefined,
+): string {
+  const patientIdentity = patient && (patient.nom || patient.prenom)
+    ? `${(patient.nom || '').toUpperCase()} ${patient.prenom || ''}`.trim()
+    : ''
+  const logoHtml = logo
+    ? `<img src="${logo}" style="height:48px;width:auto;margin:0 0 6px;flex-shrink:0;" alt="Logo établissement" />`
+    : ''
+  return `<div class="crh-hdr">
+  <div class="crh-hdr-left">
+    ${logoHtml}
+    <div class="rep">RÉPUBLIQUE DE GUINÉE</div>
+    <div class="devise">Travail — Justice — Solidarité</div>
+    <div class="separator">✶ ✶ ✶</div>
+    <div class="inst-name">${escapeHtml(hospital?.name || 'Établissement de Santé')}</div>
+    ${hospital?.address || hospital?.city ? `<div class="inst-detail">${escapeHtml([hospital.address, hospital.city].filter(Boolean).join(' – '))}</div>` : ''}
+    ${hospital?.phone ? `<div class="inst-detail">Tél : ${escapeHtml(hospital.phone)}</div>` : ''}
+    ${hospital?.email ? `<div class="inst-detail">Email : ${escapeHtml(hospital.email)}</div>` : ''}
+    ${hospital?.regNumber ? `<div class="inst-detail">N° agrément : ${escapeHtml(hospital.regNumber)}</div>` : ''}
+  </div>
+  <div class="crh-hdr-right">
+    ${patientIdentity ? `<div class="pat-name">${escapeHtml(patientIdentity)}</div>` : ''}
+    ${patient?.adresse ? `<div class="pat-addr">${escapeHtml(patient.adresse)}</div>` : ''}
+    ${patient?.date_naissance ? `<div class="pat-meta">Né(e) le : ${clinicalDateFmt(patient.date_naissance)}</div>` : ''}
+    ${patient?.nip ? `<div class="pat-meta">IPP : ${escapeHtml(patient.nip)}</div>` : ''}
+  </div>
+</div>`
+}
+
+/** The generic clinical-document title block, emitted verbatim. */
+function clinicalTitleBlockHtml(title: string, printedAt: string, printedTime: string): string {
+  return `<div class="crh-title-block">
+  <div class="crh-title">${escapeHtml(title)}</div>
+  <div class="crh-subtitle">Édité le ${printedAt} à ${printedTime}</div>
+</div>`
+}
+
 export function generateClinicalDocumentHtml(params: {
   title: string
   formSchema: { key?: string; name?: string; label: string; type: string }[]
@@ -3325,18 +3386,10 @@ export function generateClinicalDocumentHtml(params: {
   const { title, formSchema, formData, patient, hospital, signedAt, signedByName } = params
   const logo = params.logo ?? null
 
-  const dateFmt = (d: string) => d ? new Date(d.includes('T') ? d : `${d.slice(0, 10)}T00:00:00`).toLocaleDateString('fr-FR') : '—'
+  const dateFmt = clinicalDateFmt
   const now = new Date()
   const printDate = now.toLocaleDateString('fr-FR')
   const printTime = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })
-
-  const patientIdentity = patient && (patient.nom || patient.prenom)
-    ? `${(patient.nom || '').toUpperCase()} ${patient.prenom || ''}`.trim()
-    : ''
-
-  const logoHtml = logo
-    ? `<img src="${logo}" style="height:48px;width:auto;margin:0 0 6px;flex-shrink:0;" alt="Logo établissement" />`
-    : ''
 
   const humanizeKey = (k: string): string =>
     k
@@ -3443,30 +3496,9 @@ export function generateClinicalDocumentHtml(params: {
 </style></head><body>
 
 <div class="crh-page">
-<div class="crh-hdr">
-  <div class="crh-hdr-left">
-    ${logoHtml}
-    <div class="rep">RÉPUBLIQUE DE GUINÉE</div>
-    <div class="devise">Travail — Justice — Solidarité</div>
-    <div class="separator">✶ ✶ ✶</div>
-    <div class="inst-name">${escapeHtml(hospital?.name || 'Établissement de Santé')}</div>
-    ${hospital?.address || hospital?.city ? `<div class="inst-detail">${escapeHtml([hospital.address, hospital.city].filter(Boolean).join(' – '))}</div>` : ''}
-    ${hospital?.phone ? `<div class="inst-detail">Tél : ${escapeHtml(hospital.phone)}</div>` : ''}
-    ${hospital?.email ? `<div class="inst-detail">Email : ${escapeHtml(hospital.email)}</div>` : ''}
-    ${hospital?.regNumber ? `<div class="inst-detail">N° agrément : ${escapeHtml(hospital.regNumber)}</div>` : ''}
-  </div>
-  <div class="crh-hdr-right">
-    ${patientIdentity ? `<div class="pat-name">${escapeHtml(patientIdentity)}</div>` : ''}
-    ${patient?.adresse ? `<div class="pat-addr">${escapeHtml(patient.adresse)}</div>` : ''}
-    ${patient?.date_naissance ? `<div class="pat-meta">Né(e) le : ${dateFmt(patient.date_naissance)}</div>` : ''}
-    ${patient?.nip ? `<div class="pat-meta">IPP : ${escapeHtml(patient.nip)}</div>` : ''}
-  </div>
-</div>
+${clinicalDocumentHeaderHtml(hospital, logo, patient)}
 
-<div class="crh-title-block">
-  <div class="crh-title">${escapeHtml(title)}</div>
-  <div class="crh-subtitle">Édité le ${printDate} à ${printTime}</div>
-</div>
+${clinicalTitleBlockHtml(title, printDate, printTime)}
 
 <!-- CONTENU -->
 <div class="crh-section">
@@ -4091,6 +4123,10 @@ export interface BonCommandeLigneTemplate {
   stockRestant?: number | null
   quantiteCommandee: number
   quantiteLivree?: number | null
+  /** Variante laboratoire uniquement : code de l'article. */
+  code?: string | null
+  /** Variante laboratoire uniquement : catégorie de l'article. */
+  categorie?: string | null
 }
 
 export interface BonCommandeTemplateData {
@@ -4116,24 +4152,69 @@ function num(value: number | null | undefined): string {
   return Number(value ?? 0).toLocaleString('fr-FR')
 }
 
-/**
- * Bon de commande pharmacie — document sans aucun prix ni montant.
- * Les colonnes sont volontairement limitées aux quantités et aux indicateurs
- * de consommation (CMM / stock restant).
- */
-export function generateBonCommandeHtml(params: {
-  commande: BonCommandeTemplateData
+/** Ligne d'un bon de commande laboratoire : identifiant article, libellé, catégorie, unité, quantité. */
+export interface BonCommandeLaboLigneTemplate {
+  code?: string | null
+  article: string
+  categorie?: string | null
+  unite?: string | null
+  quantiteCommandee: number
+}
+
+export interface BonCommandeLaboTemplateData extends Omit<BonCommandeTemplateData, 'lignes'> {
+  lignes: BonCommandeLaboLigneTemplate[]
+}
+
+interface BonCommandeRenderParams {
   hospital: { name?: string; address?: string; phone?: string; email?: string; regNumber?: string; city?: string }
   logoBase64: string | null
   generatedAt?: string
-}): string {
-  const { commande, hospital, logoBase64 } = params
+}
+
+const LABO_CATEGORIE_LABELS: Record<string, string> = {
+  reactif: 'Réactif',
+  consommable: 'Consommable',
+  milieu: 'Milieu de culture',
+  kit: 'Kit',
+  autre: 'Autre',
+}
+
+function laboCategorieLabel(value: string | null | undefined): string {
+  if (!value) return '—'
+  return Object.prototype.hasOwnProperty.call(LABO_CATEGORIE_LABELS, value) ? LABO_CATEGORIE_LABELS[value] : value
+}
+
+/**
+ * Bons de commande fournisseur — documents sans aucun prix ni montant.
+ *
+ * Deux variantes partagent le même rendu (en-tête, métadonnées, observations,
+ * signatures, pied de page, CSS A4 paysage) :
+ *  - `pharmacie` : DCI / Forme / Dosage / Conditionnement / Unité / Quantité ;
+ *  - `laboratoire` : Code / Article / Catégorie / Unité / Quantité.
+ */
+function renderBonCommandeDocument(
+  commande: BonCommandeTemplateData,
+  params: BonCommandeRenderParams,
+  variant: 'pharmacie' | 'laboratoire',
+): string {
+  const { hospital, logoBase64 } = params
   const generatedAt = params.generatedAt
     ?? new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })
 
+  const columnCount = variant === 'laboratoire' ? 6 : 7
   const totalCommandee = commande.lignes.reduce((sum, l) => sum + Number(l.quantiteCommandee ?? 0), 0)
 
-  const rows = commande.lignes.map((l, index) => `
+  const rows = variant === 'laboratoire'
+    ? commande.lignes.map((l, index) => `
+    <tr${index % 2 === 1 ? ' class="alt"' : ''}>
+      <td class="center">${index + 1}</td>
+      <td>${escapeHtml(l.code || '—')}</td>
+      <td><strong>${escapeHtml(l.designation)}</strong></td>
+      <td>${escapeHtml(laboCategorieLabel(l.categorie))}</td>
+      <td class="center">${escapeHtml(l.unite || '—')}</td>
+      <td class="center strong">${num(l.quantiteCommandee)}</td>
+    </tr>`).join('')
+    : commande.lignes.map((l, index) => `
     <tr${index % 2 === 1 ? ' class="alt"' : ''}>
       <td class="center">${index + 1}</td>
       <td><strong>${escapeHtml(l.designation)}</strong></td>
@@ -4143,6 +4224,58 @@ export function generateBonCommandeHtml(params: {
       <td class="center">${escapeHtml(l.unite || '—')}</td>
       <td class="center strong">${num(l.quantiteCommandee)}</td>
     </tr>`).join('')
+
+  const tableColumns = variant === 'laboratoire'
+    ? `    <colgroup>
+      <col style="width:6%" />
+      <col style="width:18%" />
+      <col style="width:34%" />
+      <col style="width:18%" />
+      <col style="width:10%" />
+      <col style="width:14%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th class="center">N°</th>
+        <th>Code</th>
+        <th>Article</th>
+        <th>Catégorie</th>
+        <th class="center">Unité</th>
+        <th class="center">Quantité</th>
+      </tr>
+    </thead>`
+    : `    <colgroup>
+      <col style="width:5%" />
+      <col style="width:29%" />
+      <col style="width:12%" />
+      <col style="width:12%" />
+      <col style="width:20%" />
+      <col style="width:8%" />
+      <col style="width:14%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th class="center">N°</th>
+        <th>DCI</th>
+        <th>Forme</th>
+        <th>Dosage</th>
+        <th>Conditionnement</th>
+        <th class="center">Unité</th>
+        <th class="center">Quantité commandée</th>
+      </tr>
+    </thead>`
+
+  const emptyRow = `<tr><td colspan="${columnCount}" class="center" style="padding:14px;color:#6b7280;">Aucune ligne</td></tr>`
+
+  const totalRow = variant === 'laboratoire'
+    ? `<tr>
+        <td colspan="${columnCount - 1}" class="right">TOTAL QUANTITÉ</td>
+        <td class="center">${num(totalCommandee)}</td>
+      </tr>`
+    : `<tr>
+        <td colspan="${columnCount - 1}" class="right">TOTAUX</td>
+        <td class="center">${num(totalCommandee)}</td>
+      </tr>`
 
   const urgence = commande.urgence
     ? '<span class="badge badge--urgent">URGENT</span>'
@@ -4222,34 +4355,12 @@ export function generateBonCommandeHtml(params: {
   </div>
 
   <table class="doc-table">
-    <colgroup>
-      <col style="width:5%" />
-      <col style="width:29%" />
-      <col style="width:12%" />
-      <col style="width:12%" />
-      <col style="width:20%" />
-      <col style="width:8%" />
-      <col style="width:14%" />
-    </colgroup>
-    <thead>
-      <tr>
-        <th class="center">N°</th>
-        <th>DCI</th>
-        <th>Forme</th>
-        <th>Dosage</th>
-        <th>Conditionnement</th>
-        <th class="center">Unité</th>
-        <th class="center">Quantité commandée</th>
-      </tr>
-    </thead>
+    ${tableColumns}
     <tbody>
-      ${rows || '<tr><td colspan="7" class="center" style="padding:14px;color:#6b7280;">Aucune ligne</td></tr>'}
+      ${rows || emptyRow}
     </tbody>
     <tfoot>
-      <tr>
-        <td colspan="6" class="right">TOTAUX</td>
-        <td class="center">${num(totalCommandee)}</td>
-      </tr>
+      ${totalRow}
     </tfoot>
   </table>
 
@@ -4265,16 +4376,46 @@ export function generateBonCommandeHtml(params: {
     <div class="signature">
       <div class="signature__line">Directeur de l’établissement</div>
     </div>
-    <div class="signature">
-      <div class="signature__line">Visa DPS-DCS</div>
-      <div class="signature__stamp">Cachet et signature</div>
-    </div>
   </div>
 
   ${generateFooter()}
   <div class="generated">Document généré le ${escapeHtml(generatedAt)}</div>
 </body>
 </html>`
+}
+
+export function generateBonCommandeHtml(params: {
+  commande: BonCommandeTemplateData
+  hospital: { name?: string; address?: string; phone?: string; email?: string; regNumber?: string; city?: string }
+  logoBase64: string | null
+  generatedAt?: string
+}): string {
+  return renderBonCommandeDocument(params.commande, params, 'pharmacie')
+}
+
+export function generateBonCommandeLaboHtml(params: {
+  commande: BonCommandeLaboTemplateData
+  hospital: { name?: string; address?: string; phone?: string; email?: string; regNumber?: string; city?: string }
+  logoBase64: string | null
+  generatedAt?: string
+}): string {
+  return renderBonCommandeDocument({
+    numero: params.commande.numero,
+    dateCommande: params.commande.dateCommande,
+    datePrevue: params.commande.datePrevue,
+    periode: params.commande.periode,
+    urgence: params.commande.urgence,
+    statut: params.commande.statut,
+    fournisseurNom: params.commande.fournisseurNom,
+    notes: params.commande.notes,
+    lignes: params.commande.lignes.map((ligne) => ({
+      designation: ligne.article,
+      code: ligne.code,
+      categorie: ligne.categorie,
+      unite: ligne.unite,
+      quantiteCommandee: ligne.quantiteCommandee,
+    })),
+  }, params, 'laboratoire')
 }
 
 export interface BonReceptionLigneTemplate {
@@ -4484,6 +4625,223 @@ export function generateBonReceptionHtml(params: {
   <div class="generated">Document généré le ${escapeHtml(generatedAt)}</div>
 </body>
 </html>`
+}
+
+// ─── Formulaires vierges (domain blank-forms) ──────────────────────────────
+
+/** Source-copied strings still used by the blank-form signatures and footer. */
+const BLANK_FORM_LETTERHEAD = {
+  footerAddress: "Clinique Diabète & Endocrinologie. Guinée >> Conakry >> Tombolia >> Rond Point T5 >> Carrefour dennaboodji, derrière l'usine de tôle, en face de la mosquée Kegnekoo",
+  doctor: 'Dr BAH Elhadj Zainoul',
+} as const
+
+const BLANK_FORM_TITLES: Record<string, string> = {
+  'fiche-pratique-hdj': "Compte rendu d'hôpital de jour",
+  'fiche-reference-patient': 'Fiche de référence de patient',
+  'lettre-bilan-oph-cardio': "Lettre d'adressage",
+  'lettre-demande-avis': "Lettre adressage/demande d'avis",
+  'ordo-groupes': 'ORDONNANCE MÉDICALE',
+  'ordo-sortie': 'ORDONNANCE MÉDICALE',
+  'protocole-insuline-lente': "Protocole d'insulinothérapie",
+  'protocole-insuline-semi-lente': "Protocole d'insulinothérapie",
+}
+
+/** Thin green rule + centred address line from the source documents. */
+function blankFormFooter(hospital: { name?: string; city?: string; address?: string } | null | undefined): string {
+  const name = hospital?.name?.trim()
+  const city = hospital?.city?.trim()
+  const address = hospital?.address?.trim()
+  const parts: string[] = []
+  if (name) parts.push(name)
+  // Avoid "Conakry >> Conakry, République de Guinée" when the address already
+  // embeds the city (case-insensitive).
+  if (city && !(address && address.toLowerCase().includes(city.toLowerCase()))) parts.push(city)
+  if (address) parts.push(address)
+  const footerAddress = parts.length > 0
+    ? parts.join(' >> ')
+    : BLANK_FORM_LETTERHEAD.footerAddress
+  return `
+  <div class="bf-footer">
+    <hr class="bf-footer-rule" />
+    <div>${escapeHtml(footerAddress)}</div>
+  </div>`
+}
+
+function blankFormSignatureDate(signedAt?: string | null): string {
+  const raw = signedAt?.trim()
+  // Date-only strings parse as UTC in ECMAScript; anchor them at local noon so the
+  // calendar day cannot shift across time zones.
+  const normalized = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00` : raw
+  const parsed = normalized ? new Date(normalized) : new Date()
+  return (Number.isNaN(parsed.getTime()) ? new Date() : parsed).toLocaleDateString('fr-FR')
+}
+
+/** Right-aligned signature variant keyed by template code. */
+function blankFormSignature(code: string, signedAt?: string | null): string {
+  const doctor = escapeHtml(BLANK_FORM_LETTERHEAD.doctor)
+  const block = (inner: string) => `<div class="bf-signature">${inner}</div>`
+  if (code === 'fiche-pratique-hdj') return ''
+  if (code === 'fiche-reference-patient') {
+    return block(`
+      <div>Fait à Conakry, le ____/____/202__</div>
+      <div>À ___H ___ min</div>
+      <div class="bf-signature-emph">Le Médecin du jour/de garde</div>`)
+  }
+  if (code.startsWith('ordo-')) {
+    return block(`
+      <div>Conakry, le ${escapeHtml(blankFormSignatureDate(signedAt))}</div>
+      <div class="bf-signature-doctor">${doctor}</div>
+      <div class="bf-signature-role">Spécialiste en Endocrinologie-Diabétologie-Nutrition</div>`)
+  }
+  if (code.startsWith('lettre-')) {
+    return block(`
+      <div class="bf-signature-doctor">${doctor},</div>
+      <div class="bf-signature-role">Endocrinologue</div>`)
+  }
+  if (code.startsWith('protocole-')) {
+    return block(`
+      <div class="bf-signature-doctor">${doctor}</div>
+      <div class="bf-signature-role">Endocrinologue</div>`)
+  }
+  return block(`
+    <div>Fait à Conakry, le ${escapeHtml(blankFormSignatureDate(signedAt))}</div>
+    <div class="bf-signature-doctor">${doctor}</div>`)
+}
+
+function blankFormValue(value: unknown, field: { options?: Array<{ label: string; value: string }> }): string {
+  if (value == null || value === '') return '—'
+  if (Array.isArray(value)) {
+    return value.map((v) => {
+      const option = field.options?.find((o) => String(o.value) === String(v))
+      return escapeHtml(option?.label ?? String(v))
+    }).join(', ')
+  }
+  if (typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v != null && v !== '')
+      .map(([k, v]) => `${escapeHtml(k)} : ${blankFormValue(v, {})}`)
+      .join('; ')
+  }
+  if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
+  const option = field.options?.find((o) => String(o.value) === String(value))
+  if (option) return escapeHtml(option.label)
+  return escapeHtml(String(value))
+}
+
+function blankFormFieldHtml(field: any, data: Record<string, unknown>): string {
+  const key = String(field.key ?? '')
+  const width = typeof field.layout?.width === 'number' ? field.layout.width : 24
+  const percent = Math.round((width / 24) * 100)
+  if (field.type === 'static') {
+    return `<div class="bf-static" style="width:${percent}%" data-key="${escapeHtml(key)}">${escapeHtml(String(field.text ?? ''))}</div>`
+  }
+  if (field.type === 'repeatable') {
+    const rows = Array.isArray(data[key]) ? data[key] as Record<string, unknown>[] : []
+    const body = rows.map((row) =>
+      `<div class="bf-repeatable-row">${(field.fields ?? [])
+        .map((sub: any) => blankFormFieldHtml(sub, row))
+        .join('')}</div>`,
+    ).join('')
+    return `<div class="bf-repeatable" data-key="${escapeHtml(key)}">${body}</div>`
+  }
+  return `
+    <div class="bf-field" style="width:${percent}%">
+      <span class="bf-label">${escapeHtml(String(field.label ?? key))}</span>
+      <span class="bf-value" data-key="${escapeHtml(key)}">${blankFormValue(data[key], field)}</span>
+    </div>`
+}
+
+export function generateBlankFormHtml(
+  template: {
+    code: string
+    label: string
+    category: string
+    formSchema: { sections: Array<{ key: string; title?: string; fields: any[] }> }
+  },
+  formData: Record<string, unknown>,
+  patient: ClinicalHeaderPatient | null,
+  hospital: any,
+  logo: string | null,
+  signedAt?: string | null,
+): string {
+  const title = BLANK_FORM_TITLES[template.code] || template.label
+  const now = new Date()
+  const printDate = now.toLocaleDateString('fr-FR')
+  const printTime = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const knownBody = isKnownBlankFormBody(template.code)
+  const sections = template.formSchema.sections.map((section) => {
+    // Known templates get a source-shaped body; schema fields it does not own
+    // (e.g. admin-added extras) keep the generic rendering as a safety net.
+    const fields = knownBody
+      ? section.fields.filter((field: any) => !isBodyField(template.code, String(field.key ?? '')))
+      : section.fields
+    if (!fields.length && knownBody) return ''
+    return `
+    <section class="bf-section">
+      ${section.title ? `<h2 class="bf-section-title">${escapeHtml(section.title)}</h2>` : ''}
+      <div class="bf-fields">
+        ${fields.map((field) => blankFormFieldHtml(field, formData)).join('')}
+      </div>
+    </section>`
+  }).join('')
+
+  const body = (knownBody ? renderBlankFormBody(template.code, formData) : '') + sections
+
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>${escapeHtml(title)}</title>
+<style>
+  @page { size: A4 portrait; margin: 16mm 14mm 20mm; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #12211F; margin: 0; }
+  /* Header + title styling shared verbatim with the clinical document generator. */
+  .crh-page { width: 210mm; min-height: 297mm; padding: 18mm 15mm 22mm; box-sizing: border-box; margin: 0 auto; }
+  @media print { .crh-page { width: auto; min-height: auto; padding: 0; margin: 0; } }
+  .crh-hdr { display: flex; justify-content: space-between; margin-bottom: 10px; }
+  .crh-hdr-left { font-size: 9pt; color: #333; flex: 1; }
+  .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
+  .crh-hdr-left .devise { font-size: 9pt; font-weight: 600; color: #666; }
+  .crh-hdr-left .separator { font-size: 10pt; color: #aaa; margin: 3px 0; }
+  .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #1a3c6e; margin-top: 4px; }
+  .crh-hdr-left .inst-detail { font-size: 8.5pt; color: #555; margin-top: 1px; }
+  .crh-hdr-right { font-size: 9pt; color: #222; text-align: right; min-width: 240px; padding-left: 20px; }
+  .crh-hdr-right .pat-name { font-size: 11pt; font-weight: 700; color: #1a3c6e; }
+  .crh-hdr-right .pat-addr { font-size: 8.5pt; color: #555; }
+  .crh-hdr-right .pat-meta { font-size: 8.5pt; color: #444; margin-top: 4px; line-height: 1.5; }
+  .crh-title-block { text-align: center; margin: 12px 0 10px; padding: 6px 0; border-top: 2px solid #1a3c6e; border-bottom: 2px solid #1a3c6e; }
+  .crh-title { font-size: 14pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
+  .crh-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
+  .bf-section { margin-bottom: 14px; break-inside: avoid; }
+  .bf-section-title { font-size: 10pt; border-bottom: 1px solid #bbb; padding-bottom: 3px; }
+  .bf-fields { display: flex; flex-wrap: wrap; }
+  .bf-field { box-sizing: border-box; padding: 3px 6px; min-width: 120px; }
+  .bf-label { display: block; font-size: 8pt; color: #555; }
+  .bf-value { display: block; white-space: pre-line; }
+  .bf-static { box-sizing: border-box; min-width: 0; white-space: pre-line; font-size: 9pt; margin: 3px 0; }
+  .bf-repeatable-row { border-bottom: 1px dashed #ccc; padding: 4px 0; }
+  .bf-signature { margin-top: 24px; text-align: right; font-size: 9pt; }
+  .bf-signature-doctor { margin-top: 18px; }
+  .bf-signature-emph { margin-top: 18px; font-weight: 700; text-decoration: underline; }
+  .bf-signature-role { font-size: 8pt; }
+  /* A4 (297mm) minus the @page margins (16mm top + 20mm bottom) = 261mm. */
+  .bf-page { display: flex; flex-direction: column; min-height: 261mm; }
+  .bf-footer { margin-top: auto; padding-top: 14px; text-align: center; font-size: 6pt; color: #444; white-space: nowrap; }
+  .bf-footer-rule { border: 0; border-top: 1px solid #1a7a4c; margin: 8px 0 4px; }
+  @media screen {
+    body { background: #eef0f2; padding: 16px 0; }
+    .bf-page { max-width: 210mm; margin-left: auto; margin-right: auto; background: #fff; padding-left: 14mm; padding-right: 14mm; }
+  }
+  ${BLANK_FORM_BODY_CSS}
+</style></head>
+<body>
+  <div class="bf-page">
+${clinicalDocumentHeaderHtml(hospital, logo ? escapeHtml(logo) : null, patient)}
+
+${clinicalTitleBlockHtml(title, printDate, printTime)}
+    ${body}
+    ${blankFormSignature(template.code, signedAt)}
+    ${blankFormFooter(hospital)}
+  </div>
+</body></html>`
 }
 
 function escapeHtml(str: string): string {

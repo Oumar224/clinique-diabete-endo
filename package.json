@@ -1,13 +1,14 @@
 {
   "name": "cde",
-  "version": "1.2.2",
+  "version": "1.2.5",
   "description": "CDE — Clinique Diabète & Endocrinologie : gestion clinique interne",
+  "author": "Oumar224",
   "main": "dist-electron/main.js",
   "scripts": {
     "postinstall": "electron-builder install-app-deps",
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build && electron-builder --win nsis --publish always",
-    "build:release": "test \"$CDE_ALLOW_PUBLISH\" = \"1\" || (echo 'REFUS publish: export CDE_ALLOW_PUBLISH=1 (+ GH_TOKEN requis) pour publier' >&2; exit 1); vue-tsc --noEmit && vite build && electron-builder --win nsis --publish always",
+    "build:release": "test \"$CDE_ALLOW_PUBLISH\" = \"1\" && test -n \"$GH_TOKEN\" || { echo 'REFUS publish: export CDE_ALLOW_PUBLISH=1 et GH_TOKEN (token GitHub) pour publier' >&2; exit 1; }; vue-tsc --noEmit && vite build && electron-builder --win nsis --publish always",
     "preview": "vite preview",
     "lint": "eslint src/ electron/ --ext .ts,.vue",
     "typecheck": "vue-tsc --noEmit",

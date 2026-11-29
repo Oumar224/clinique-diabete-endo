@@ -184,6 +184,38 @@ describe('HtmlPreviewDialog', () => {
     expect(vm.zoom).toBe(0.9)
   })
 
+  it('réinitialise le défilement du conteneur et du frame au chargement de l\'aperçu', async () => {
+    const wrapper = createWrapper()
+    const vm = wrapper.vm as any
+    vm.open()
+    await wrapper.vm.$nextTick()
+    await flushPromises()
+
+    const iframeEl = wrapper.find('iframe').element as HTMLIFrameElement
+    const scrollTo = vi.fn()
+    // jsdom ne crée pas de contentWindow pour les iframes : on le simule.
+    Object.defineProperty(iframeEl, 'contentWindow', { value: { scrollTo }, configurable: true })
+    vm.contentRef.scrollTop = 250
+
+    vm.onIframeLoad()
+
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    expect(vm.contentRef.scrollTop).toBe(0)
+  })
+
+  it('remet le conteneur en haut dès qu\'un nouveau chargement démarre', async () => {
+    const wrapper = createWrapper()
+    const vm = wrapper.vm as any
+    vm.open()
+    await wrapper.vm.$nextTick()
+    await flushPromises()
+
+    vm.contentRef.scrollTop = 300
+    vm.loadPreview()
+
+    expect(vm.contentRef.scrollTop).toBe(0)
+  })
+
   it('ignore les réponses obsolètes quand un second chargement démarre', async () => {
     let resolveFirst: (value: unknown) => void = () => {}
     mockInvoke

@@ -38,6 +38,8 @@ const mockExportService = {
   exportOrdonnancePdf: vi.fn(),
   previewBonCommandeHtml: vi.fn(),
   exportBonCommandePdf: vi.fn(),
+  previewBonCommandeLaboHtml: vi.fn(),
+  exportBonCommandeLaboPdf: vi.fn(),
   previewBonReceptionHtml: vi.fn(),
   exportBonReceptionPdf: vi.fn(),
 }
@@ -191,5 +193,53 @@ describe('registerExportHandlers', () => {
     expect(result).toMatchObject({ success: false })
     expect((result as { message?: string }).message).toMatch(/receptionId requis/)
     expect(mockExportService.exportBonReceptionPdf).not.toHaveBeenCalled()
+  })
+
+  it('enregistre les deux canaux du bon de commande laboratoire', () => {
+    registerExportHandlers()
+    const channels = mockHandle.mock.calls.map((c: any[]) => c[0])
+    expect(channels).toContain('export:labo-commande-preview')
+    expect(channels).toContain('export:labo-commande-pdf')
+  })
+
+  it('export:labo-commande-preview délègue au service avec l’id', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-commande-preview')![1]
+
+    await handler({}, { id: 9 })
+
+    expect(mockExportService.previewBonCommandeLaboHtml).toHaveBeenCalledWith(9)
+  })
+
+  it('export:labo-commande-pdf délègue au service avec l’id', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-commande-pdf')![1]
+
+    await handler({}, { id: 9 })
+
+    expect(mockExportService.exportBonCommandeLaboPdf).toHaveBeenCalledWith(9)
+  })
+
+  it('export:labo-commande-preview refuse un identifiant manquant', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-commande-preview')![1]
+
+    const result = await handler({}, { id: 0 })
+
+    expect(result).toMatchObject({ success: false })
+    expect((result as { message?: string }).message).toMatch(/id requis/)
+    expect(mockExportService.previewBonCommandeLaboHtml).not.toHaveBeenCalled()
+  })
+
+  it('export:labo-commande-pdf est protégé par les rôles commandes laboratoire', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-commande-pdf')![1]
+
+    await handler({}, { id: 9 })
+
+    expect(mockAuthorize).toHaveBeenCalledWith(
+      'export:labo-commande-pdf',
+      expect.arrayContaining(['ADMIN', 'MEDECIN', 'INFIRMIER', 'SECRETAIRE']),
+    )
   })
 })

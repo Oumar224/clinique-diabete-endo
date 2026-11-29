@@ -717,6 +717,11 @@ const MULTI_GROUP_TITLES: Record<ParameterGroupKey, string> = {
   traitementMeds: 'Traitement – Médicaments',
   traitementHabituel: 'Traitement habituel',
   surveillance: 'Surveillance glycémique',
+  obesiteEvolution: 'Évolution pondérale',
+  obesiteSuivi: 'Suivi obésité',
+  equilibreGesta: 'Équilibre glycémique (grossesse)',
+  insulinotherapieGesta: 'Insulinothérapie (grossesse)',
+  conclusionGesta: 'Conclusion (grossesse)',
 }
 
 const multiHistoryDialogOpen = ref(false)

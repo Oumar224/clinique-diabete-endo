@@ -185,6 +185,15 @@ describe('FormPreview', () => {
     expect(wrapper.find('.form-preview__updated').text()).toBe('Non modifié')
   })
 
+  it('n’affiche aucune ligne méta pour un champ non suivi même avec un key', () => {
+    const wrapper = mountPreview({
+      fields: [{ label: 'Poids', value: 70, key: 'bilanInitial.examenPhysique.poids' }],
+    })
+    expect(wrapper.find('.form-preview__meta').exists()).toBe(true)
+    expect(wrapper.find('.form-preview__updated').text()).toBe('')
+    expect(wrapper.find('.form-preview__edit').exists()).toBe(true)
+  })
+
   it('hides the meta line entirely when the field has no key', () => {
     const wrapper = mountPreview({
       fields: [{

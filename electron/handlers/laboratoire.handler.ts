@@ -3,7 +3,7 @@ import { createHandler } from '../utils/create-handler'
 import { LaboratoireService, type LaboWorklistFilters } from '../services/laboratoire.service'
 import { ExamRequestEntity } from '../entities/exam-request.entity'
 import type { ExamRequestDto, ExamRequestStatut } from '../dto/exam-request.dto'
-import { ACCOUNTING_ROLES, LABO_CASHIER_ROLES, LABO_REQUEST_ROLES, LABO_VALIDATE_ROLES } from '../utils/authorization'
+import { ACCOUNTING_ROLES, LABO_CASHIER_ROLES, LABO_FACTURES_ROLES, LABO_REQUEST_ROLES, LABO_VALIDATE_ROLES } from '../utils/authorization'
 import { LaboPaiementEntity } from '../entities/laboratoire.entity'
 import type { LaboModePaiement } from '../dto/laboratoire.dto'
 
@@ -69,6 +69,12 @@ export function registerLaboratoireHandlers(): void {
     return ExamRequestEntity.toDto(updated)
   }, { roles: LABO_CASHIER_ROLES })
 
+  createHandler('labo:montant', async (params: { id: number; montant: number }) => {
+    if (!params?.id) throw new Error('id requis')
+    const updated = await container.resolve(LaboratoireService).updateMontant(params.id, params.montant)
+    return ExamRequestEntity.toDto(updated)
+  }, { roles: LABO_REQUEST_ROLES })
+
   createHandler('labo:comptabilite', async (params: {
     dateDebut?: string | null
     dateFin?: string | null
@@ -78,4 +84,12 @@ export function registerLaboratoireHandlers(): void {
       params?.dateFin ?? null,
     )
   }, { roles: ACCOUNTING_ROLES })
+
+  createHandler('labo:factures', async (params: {
+    dateDebut?: string | null
+    dateFin?: string | null
+    search?: string
+  }) => {
+    return container.resolve(LaboratoireService).listFacturesComptables(params ?? {})
+  }, { roles: LABO_FACTURES_ROLES })
 }

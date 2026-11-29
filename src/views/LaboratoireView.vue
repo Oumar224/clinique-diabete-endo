@@ -67,6 +67,8 @@
           @payer="openPaiement"
           @detail="openDetail"
           @recu="openRecu"
+          @create="openDemandeForm"
+          @modifier="openModifierMontant"
         />
       </el-tab-pane>
 
@@ -358,6 +360,13 @@
       ref="recuRef"
       service="laboratoire"
     />
+
+    <!-- Modification du montant facturé -->
+    <LaboMontantDialog
+      v-model="montantDialogVisible"
+      :demande="montantDemande"
+      @saved="reloadAll"
+    />
   </div>
 </template>
 
@@ -383,6 +392,7 @@ import LaboratoireCommandeTab from '@/components/laboratoire/LaboratoireCommande
 import LaboratoireFournisseurTab from '@/components/laboratoire/LaboratoireFournisseurTab.vue'
 import LaboratoireWorklist from '@/components/laboratoire/LaboratoireWorklist.vue'
 import LaboratoireFacturationTab from '@/components/laboratoire/LaboratoireFacturationTab.vue'
+import LaboMontantDialog from '@/components/laboratoire/LaboMontantDialog.vue'
 import RecuServiceDialog from '@/components/common/RecuServiceDialog.vue'
 
 const {
@@ -575,6 +585,9 @@ async function submitDemande(): Promise<void> {
     }
     ElMessage.success(`Demande ${created.numero ?? ''} créée`)
     formVisible.value = false
+    // La facture vient d'être générée : on élargit la période avant de recharger
+    // pour qu'elle soit visible même si sa date sort du mois courant.
+    facturationRef.value?.revealDate(created.plannedDate ?? form.plannedDate)
     reloadAll()
   } finally {
     saving.value = false
@@ -645,6 +658,15 @@ async function openDetail(row: LaboDemande): Promise<void> {
 function openRecu(row: LaboDemande): void {
   if (!row.id) return
   recuRef.value?.open(row.id)
+}
+
+// ─── Modification du montant ──────────────────────────────────
+const montantDialogVisible = ref(false)
+const montantDemande = ref<LaboDemande | null>(null)
+
+function openModifierMontant(row: LaboDemande): void {
+  montantDemande.value = row
+  montantDialogVisible.value = true
 }
 
 // ─── Encaissement ─────────────────────────────────────────────

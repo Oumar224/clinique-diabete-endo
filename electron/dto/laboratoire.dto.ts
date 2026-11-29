@@ -56,6 +56,10 @@ export interface LaboCommandeLigneDto {
   quantiteRecue?: number
   prixUnitaire?: number
   montantLigne?: number
+  /** Code de l'article, joint depuis `labo_articles.code`. */
+  code?: string
+  /** Catégorie de l'article, jointe depuis `labo_articles.categorie`. */
+  categorie?: LaboArticleCategorie
 }
 
 export type LaboCommandeStatut = 'brouillon' | 'envoyee' | 'partielle' | 'livree' | 'cloturee' | 'annulee'

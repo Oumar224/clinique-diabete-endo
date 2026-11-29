@@ -1,3 +1,4 @@
+<!-- eslint-disable vue/no-mutating-props -- ApportsTable mute en place `data.apports` (référence partagée) puis émet 'change' explicitement -->
 <template>
   <el-form label-position="top" class="tab-form">
     <StagedCollapsibleSection
@@ -265,11 +266,16 @@ const FIELD_PREFIX = 'comportementAlimentaire'
 const props = defineProps<{
   data: CrcObesiteFormData['comportementAlimentaire']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
   change: []
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -289,23 +295,23 @@ async function openSection(key: string) {
 }
 
 const journeePreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Petit déjeuner', value: props.data.petitDejeuner || null, key: `${FIELD_PREFIX}.petitDejeuner` },
-  { label: 'Déjeuner', value: props.data.dejeuner || null, key: `${FIELD_PREFIX}.dejeuner` },
-  { label: 'Dîner', value: props.data.diner || null, key: `${FIELD_PREFIX}.diner` },
-  { label: 'Grignotage', value: props.data.grignotage || null, key: `${FIELD_PREFIX}.grignotage` },
+  { label: 'Petit déjeuner', value: props.data.petitDejeuner || null, key: `${FIELD_PREFIX}.petitDejeuner`, updatedAt: metaFor(`${FIELD_PREFIX}.petitDejeuner`), tracked: !!props.fieldMeta },
+  { label: 'Déjeuner', value: props.data.dejeuner || null, key: `${FIELD_PREFIX}.dejeuner`, updatedAt: metaFor(`${FIELD_PREFIX}.dejeuner`), tracked: !!props.fieldMeta },
+  { label: 'Dîner', value: props.data.diner || null, key: `${FIELD_PREFIX}.diner`, updatedAt: metaFor(`${FIELD_PREFIX}.diner`), tracked: !!props.fieldMeta },
+  { label: 'Grignotage', value: props.data.grignotage || null, key: `${FIELD_PREFIX}.grignotage`, updatedAt: metaFor(`${FIELD_PREFIX}.grignotage`), tracked: !!props.fieldMeta },
 ])
 
 const comportementPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Mange vite ?', value: props.data.mangeVite ? 'Oui' : null, key: `${FIELD_PREFIX}.mangeVite` },
-  { label: 'Satiété ?', value: props.data.satiate ? 'Oui' : null, key: `${FIELD_PREFIX}.satiate` },
-  { label: 'Hyperphagie ?', value: props.data.hyperphagie ? 'Oui' : null, key: `${FIELD_PREFIX}.hyperphagie` },
-  { label: 'Fréquence hyperphagie', value: props.data.hyperphagie && props.data.hyperphagieFrequenceSemaine != null ? `${props.data.hyperphagieFrequenceSemaine} fois / semaine` : null, key: `${FIELD_PREFIX}.hyperphagieFrequenceSemaine` },
-  { label: 'Grignotage émotionnel ?', value: props.data.grignotageEmotionnel ? 'Oui' : null, key: `${FIELD_PREFIX}.grignotageEmotionnel` },
+  { label: 'Mange vite ?', value: props.data.mangeVite ? 'Oui' : null, key: `${FIELD_PREFIX}.mangeVite`, updatedAt: metaFor(`${FIELD_PREFIX}.mangeVite`), tracked: !!props.fieldMeta },
+  { label: 'Satiété ?', value: props.data.satiate ? 'Oui' : null, key: `${FIELD_PREFIX}.satiate`, updatedAt: metaFor(`${FIELD_PREFIX}.satiate`), tracked: !!props.fieldMeta },
+  { label: 'Hyperphagie ?', value: props.data.hyperphagie ? 'Oui' : null, key: `${FIELD_PREFIX}.hyperphagie`, updatedAt: metaFor(`${FIELD_PREFIX}.hyperphagie`), tracked: !!props.fieldMeta },
+  { label: 'Fréquence hyperphagie', value: props.data.hyperphagie && props.data.hyperphagieFrequenceSemaine != null ? `${props.data.hyperphagieFrequenceSemaine} fois / semaine` : null, key: `${FIELD_PREFIX}.hyperphagieFrequenceSemaine`, updatedAt: metaFor(`${FIELD_PREFIX}.hyperphagieFrequenceSemaine`), tracked: !!props.fieldMeta },
+  { label: 'Grignotage émotionnel ?', value: props.data.grignotageEmotionnel ? 'Oui' : null, key: `${FIELD_PREFIX}.grignotageEmotionnel`, updatedAt: metaFor(`${FIELD_PREFIX}.grignotageEmotionnel`), tracked: !!props.fieldMeta },
 ])
 
 const boissonsPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Boissons', value: props.data.boissons || null, key: `${FIELD_PREFIX}.boissons` },
-  { label: 'Quantité', value: props.data.boissonsQuantite || null, key: `${FIELD_PREFIX}.boissonsQuantite` },
+  { label: 'Boissons', value: props.data.boissons || null, key: `${FIELD_PREFIX}.boissons`, updatedAt: metaFor(`${FIELD_PREFIX}.boissons`), tracked: !!props.fieldMeta },
+  { label: 'Quantité', value: props.data.boissonsQuantite || null, key: `${FIELD_PREFIX}.boissonsQuantite`, updatedAt: metaFor(`${FIELD_PREFIX}.boissonsQuantite`), tracked: !!props.fieldMeta },
 ])
 
 const COMPLEMENTS_LABELS: Record<string, string> = {
@@ -315,16 +321,16 @@ const COMPLEMENTS_LABELS: Record<string, string> = {
 }
 
 const complementsPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Compléments nutritionnels', value: props.data.complementsNutritionnels ? (COMPLEMENTS_LABELS[props.data.complementsNutritionnels] ?? props.data.complementsNutritionnels) : null, key: `${FIELD_PREFIX}.complementsNutritionnels` },
-  { label: 'Détail compléments', value: props.data.complementsDetail || null, key: `${FIELD_PREFIX}.complementsDetail` },
+  { label: 'Compléments nutritionnels', value: props.data.complementsNutritionnels ? (COMPLEMENTS_LABELS[props.data.complementsNutritionnels] ?? props.data.complementsNutritionnels) : null, key: `${FIELD_PREFIX}.complementsNutritionnels`, updatedAt: metaFor(`${FIELD_PREFIX}.complementsNutritionnels`), tracked: !!props.fieldMeta },
+  { label: 'Détail compléments', value: props.data.complementsDetail || null, key: `${FIELD_PREFIX}.complementsDetail`, updatedAt: metaFor(`${FIELD_PREFIX}.complementsDetail`), tracked: !!props.fieldMeta },
 ])
 
 const activitePreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Activité physique ?', value: props.data.activitePhysique ? 'Oui' : null, key: `${FIELD_PREFIX}.activitePhysique` },
-  { label: "Type d'activité", value: props.data.activiteType || null, key: `${FIELD_PREFIX}.activiteType` },
-  { label: 'Durée par séance', value: props.data.activiteDureeMin != null ? `${props.data.activiteDureeMin} min` : null, key: `${FIELD_PREFIX}.activiteDureeMin` },
-  { label: 'Fréquence', value: props.data.activiteFrequence != null ? `${props.data.activiteFrequence} fois / ${props.data.activiteFrequenceUnite || '?'}` : null, key: `${FIELD_PREFIX}.activiteFrequence` },
-  { label: 'Unité de fréquence', value: props.data.activiteFrequenceUnite || null, key: `${FIELD_PREFIX}.activiteFrequenceUnite` },
+  { label: 'Activité physique ?', value: props.data.activitePhysique ? 'Oui' : null, key: `${FIELD_PREFIX}.activitePhysique`, updatedAt: metaFor(`${FIELD_PREFIX}.activitePhysique`), tracked: !!props.fieldMeta },
+  { label: "Type d'activité", value: props.data.activiteType || null, key: `${FIELD_PREFIX}.activiteType`, updatedAt: metaFor(`${FIELD_PREFIX}.activiteType`), tracked: !!props.fieldMeta },
+  { label: 'Durée par séance', value: props.data.activiteDureeMin != null ? `${props.data.activiteDureeMin} min` : null, key: `${FIELD_PREFIX}.activiteDureeMin`, updatedAt: metaFor(`${FIELD_PREFIX}.activiteDureeMin`), tracked: !!props.fieldMeta },
+  { label: 'Fréquence', value: props.data.activiteFrequence != null ? `${props.data.activiteFrequence} fois / ${props.data.activiteFrequenceUnite || '?'}` : null, key: `${FIELD_PREFIX}.activiteFrequence`, updatedAt: metaFor(`${FIELD_PREFIX}.activiteFrequence`), tracked: !!props.fieldMeta },
+  { label: 'Unité de fréquence', value: props.data.activiteFrequenceUnite || null, key: `${FIELD_PREFIX}.activiteFrequenceUnite`, updatedAt: metaFor(`${FIELD_PREFIX}.activiteFrequenceUnite`), tracked: !!props.fieldMeta },
 ])
 </script>
 

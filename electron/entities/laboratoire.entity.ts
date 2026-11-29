@@ -166,6 +166,8 @@ export class LaboCommandeLigneEntity {
 
   article_nom?: string
   unite_stock?: string
+  article_code?: string | null
+  article_categorie?: string
 
   static toDto(e: LaboCommandeLigneEntity): LaboCommandeLigneDto {
     return {
@@ -178,6 +180,8 @@ export class LaboCommandeLigneEntity {
       quantiteRecue: e.quantite_recue ?? 0,
       prixUnitaire: e.prix_unitaire ?? 0,
       montantLigne: Number(((e.quantite ?? 0) * (e.prix_unitaire ?? 0)).toFixed(2)),
+      code: e.article_code ?? undefined,
+      categorie: (e.article_categorie ?? undefined) as LaboCommandeLigneDto['categorie'],
     }
   }
   static toDtos(rows: LaboCommandeLigneEntity[]): LaboCommandeLigneDto[] { return rows.map(LaboCommandeLigneEntity.toDto) }

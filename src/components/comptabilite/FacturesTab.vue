@@ -107,6 +107,24 @@
       </div>
     </section>
 
+    <el-alert
+      v-if="laboError"
+      class="factures__labo-error"
+      type="warning"
+      :closable="false"
+      show-icon
+      title="Factures du laboratoire indisponibles"
+    >
+      <span>{{ laboError }}</span>
+      <el-button
+        text
+        size="small"
+        @click="refresh"
+      >
+        Réessayer
+      </el-button>
+    </el-alert>
+
     <div class="cde-table-wrap">
       <el-table
         v-loading="loading"
@@ -137,6 +155,17 @@
           </template>
         </el-table-column>
         <el-table-column
+          label="Origine"
+          width="120"
+        >
+          <template #default="{ row }">
+            <span
+              class="cde-badge"
+              :class="row.origine === 'Laboratoire' ? 'cde-badge--info' : 'cde-badge--muted'"
+            >{{ row.origine }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
           label="Patient"
           min-width="180"
         >
@@ -146,6 +175,10 @@
                 class="cde-cell-text"
                 :title="`${row.patient_prenom ?? ''} ${row.patient_nom ?? ''}`.trim()"
               >{{ row.patient_prenom }} {{ row.patient_nom }}</span>
+              <span
+                v-if="row.patient_externe"
+                class="cde-badge cde-badge--warning factures__externe"
+              >Externe</span>
               <span
                 v-if="row.assurance_nom"
                 class="cde-muted factures__assurance"
@@ -219,6 +252,7 @@
           <template #default="{ row }">
             <span class="cde-actions">
               <el-tooltip
+                v-if="row.invoice"
                 content="Imprimer la facture"
                 placement="top"
               >
@@ -227,11 +261,11 @@
                   :icon="Printer"
                   size="small"
                   aria-label="Imprimer la facture"
-                  @click="openPrint(row)"
+                  @click="openPrint(row.invoice)"
                 />
               </el-tooltip>
               <el-tooltip
-                v-if="canWrite && row.status === 'en_attente'"
+                v-if="canWrite && row.invoice && row.status === 'en_attente'"
                 content="Modifier la facture"
                 placement="top"
               >
@@ -240,11 +274,11 @@
                   :icon="Edit"
                   size="small"
                   aria-label="Modifier la facture"
-                  @click="openEditInvoice(row)"
+                  @click="openEditInvoice(row.invoice)"
                 />
               </el-tooltip>
               <el-tooltip
-                v-if="canWrite && row.montant_restant > 0 && row.status !== 'annulé'"
+                v-if="canWrite && row.invoice && row.montant_restant > 0 && row.status !== 'annulé'"
                 content="Encaisser un paiement"
                 placement="top"
               >
@@ -253,10 +287,24 @@
                   :icon="Money"
                   size="small"
                   aria-label="Encaisser"
-                  @click="openPayment(row)"
+                  @click="openPayment(row.invoice)"
                 />
               </el-tooltip>
               <el-tooltip
+                v-if="canWrite && row.labo && row.labo.reste > 0"
+                content="Encaisser la facture laboratoire"
+                placement="top"
+              >
+                <el-button
+                  text
+                  :icon="Money"
+                  size="small"
+                  aria-label="Encaisser la facture laboratoire"
+                  @click="openLaboPayment(row.labo)"
+                />
+              </el-tooltip>
+              <el-tooltip
+                v-if="row.invoice"
                 content="Voir le dernier reçu"
                 placement="top"
               >
@@ -265,7 +313,7 @@
                   :icon="Ticket"
                   size="small"
                   aria-label="Dernier reçu"
-                  @click="openLastReceipt(row)"
+                  @click="openLastReceipt(row.invoice)"
                 />
               </el-tooltip>
             </span>
@@ -273,7 +321,7 @@
         </el-table-column>
         <template #empty>
           <div class="cde-empty">
-            Aucune facture ne correspond à ces filtres.
+            Aucune facture (cabinet ou laboratoire) ne correspond à ces filtres.
           </div>
         </template>
       </el-table>
@@ -389,6 +437,10 @@
     />
     <InvoicePrintView ref="printDialogRef" />
     <ReceiptPrintView ref="receiptRef" />
+    <LaboPaiementDialog
+      ref="laboPaiementRef"
+      @paid="refresh"
+    />
   </div>
 </template>
 
@@ -406,10 +458,16 @@ import InvoiceFormDialog from '@/components/comptabilite/InvoiceFormDialog.vue'
 import InvoicePaymentDialog from '@/components/comptabilite/InvoicePaymentDialog.vue'
 import InvoicePrintView from '@/components/comptabilite/InvoicePrintView.vue'
 import ReceiptPrintView from '@/components/comptabilite/ReceiptPrintView.vue'
+import LaboPaiementDialog from '@/components/comptabilite/LaboPaiementDialog.vue'
+import { useLaboFactures } from '@/composables/useLaboFactures'
+import type { LaboFactureComptable } from '@/composables/useLaboFactures'
+import { buildFactureRows, filterFactureRows } from '@/components/comptabilite/factures-list'
+import type { FactureRow } from '@/components/comptabilite/factures-list'
 
 const { formatCurrency, loadCurrency } = useCurrency()
 const { exportInvoicesExcel, exportingExcel } = useExport()
 const { user } = useAuth()
+const { laboFactures, error: laboError, fetchLaboFactures } = useLaboFactures()
 const loading = ref(true)
 const searchText = ref('')
 const statusFilter = ref('')
@@ -419,6 +477,7 @@ const formDialogRef = ref<InstanceType<typeof InvoiceFormDialog> | null>(null)
 const paymentDialogRef = ref<InstanceType<typeof InvoicePaymentDialog> | null>(null)
 const printDialogRef = ref<InstanceType<typeof InvoicePrintView> | null>(null)
 const receiptRef = ref<InstanceType<typeof ReceiptPrintView> | null>(null)
+const laboPaiementRef = ref<InstanceType<typeof LaboPaiementDialog> | null>(null)
 
 const canWrite = computed(() => ['COMPTABLE', 'ADMIN', 'SECRETAIRE'].includes(user.value?.role ?? ''))
 
@@ -439,17 +498,12 @@ onMounted(async () => {
   await refresh()
 })
 
-const filteredList = computed(() => {
-  const q = searchText.value.toLowerCase()
-  if (!q) return invoices.value
-  return invoices.value.filter(
-    (inv) =>
-      inv.numero.toLowerCase().includes(q) ||
-      (inv.patient_nom?.toLowerCase().includes(q) ?? false) ||
-      (inv.patient_prenom?.toLowerCase().includes(q) ?? false) ||
-      (inv.payments?.some(p => p.numero_recu?.toLowerCase().includes(q)) ?? false)
-  )
-})
+const filteredList = computed<FactureRow[]>(() =>
+  filterFactureRows(buildFactureRows(invoices.value, laboFactures.value), {
+    status: statusFilter.value,
+    search: searchText.value,
+  }),
+)
 
 const paginatedList = computed(() => {
   const start = (paginator.currPage - 1) * paginator.pageSize
@@ -459,12 +513,18 @@ const paginatedList = computed(() => {
 async function refresh() {
   loading.value = true
   try {
-    await fetchInvoices({
-      search: undefined,
-      status: statusFilter.value || undefined,
-      date_debut: dateDebut.value || undefined,
-      date_fin: dateFin.value || undefined,
-    })
+    await Promise.all([
+      fetchInvoices({
+        search: undefined,
+        status: statusFilter.value || undefined,
+        date_debut: dateDebut.value || undefined,
+        date_fin: dateFin.value || undefined,
+      }),
+      fetchLaboFactures({
+        dateDebut: dateDebut.value || undefined,
+        dateFin: dateFin.value || undefined,
+      }),
+    ])
     const s = await fetchInvoiceStats({
       date_debut: dateDebut.value || undefined,
       date_fin: dateFin.value || undefined,
@@ -488,6 +548,11 @@ function openCreate() {
 function openPayment(inv: Invoice) {
   if (!canWrite.value) return
   paymentDialogRef.value?.open(inv)
+}
+
+function openLaboPayment(facture: LaboFactureComptable) {
+  if (!canWrite.value) return
+  laboPaiementRef.value?.open(facture)
 }
 
 async function openEditInvoice(inv: Invoice) {
@@ -537,7 +602,9 @@ function statusBadge(status: string): string {
 
 function formatDate(dateStr: string): string {
   if (!dateStr) return ''
-  const [y, m, d] = dateStr.split('-')
+  const day = dateStr.split('T')[0].split(' ')[0]
+  const [y, m, d] = day.split('-')
+  if (!y || !m || !d) return dateStr
   return `${d}/${m}/${y}`
 }
 </script>
@@ -550,6 +617,15 @@ function formatDate(dateStr: string): string {
 .factures__assurance {
   font-size: 11px;
   color: var(--cd-primary-dark);
+}
+
+.factures__externe {
+  align-self: flex-start;
+  font-size: 10.5px;
+}
+
+.factures__labo-error {
+  margin-bottom: 12px;
 }
 
 .factures__mini {

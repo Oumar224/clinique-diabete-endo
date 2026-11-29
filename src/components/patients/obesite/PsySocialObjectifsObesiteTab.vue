@@ -168,11 +168,16 @@ const props = defineProps<{
   data: CrcObesiteFormData['psySocial']
   objectifs: CrcObesiteFormData['objectifsPonderaux']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>()
 
 const emit = defineEmits<{
   change: []
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -203,36 +208,40 @@ const SITUATION_LABELS: Record<string, string> = {
 }
 
 const ressentiPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Ressenti du poids', value: props.data.ressentiPoids || null, key: `${FIELD_PREFIX}.ressentiPoids` },
+  { label: 'Ressenti du poids', value: props.data.ressentiPoids || null, key: `${FIELD_PREFIX}.ressentiPoids`, updatedAt: metaFor(`${FIELD_PREFIX}.ressentiPoids`), tracked: !!props.fieldMeta },
   {
     label: 'Consultations déjà eues',
     value: (props.data.consultations || []).length
       ? (props.data.consultations || []).map((c) => CONSULTATIONS_LABELS[c] ?? c).join(', ')
       : null,
     key: `${FIELD_PREFIX}.consultations`,
+    updatedAt: metaFor(`${FIELD_PREFIX}.consultations`),
+    tracked: !!props.fieldMeta,
   },
-  { label: 'Autre consultation', value: props.data.consultationsAutres || null, key: `${FIELD_PREFIX}.consultationsAutres` },
+  { label: 'Autre consultation', value: props.data.consultationsAutres || null, key: `${FIELD_PREFIX}.consultationsAutres`, updatedAt: metaFor(`${FIELD_PREFIX}.consultationsAutres`), tracked: !!props.fieldMeta },
 ])
 
 const contextePreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Niveau de stress', value: props.data.stressNiveau != null ? `${props.data.stressNiveau} / 10` : null, key: `${FIELD_PREFIX}.stressNiveau` },
+  { label: 'Niveau de stress', value: props.data.stressNiveau != null ? `${props.data.stressNiveau} / 10` : null, key: `${FIELD_PREFIX}.stressNiveau`, updatedAt: metaFor(`${FIELD_PREFIX}.stressNiveau`), tracked: !!props.fieldMeta },
   {
     label: 'Situation professionnelle',
     value: props.data.situationProfessionnelle ? (SITUATION_LABELS[props.data.situationProfessionnelle] ?? props.data.situationProfessionnelle) : null,
     key: `${FIELD_PREFIX}.situationProfessionnelle`,
+    updatedAt: metaFor(`${FIELD_PREFIX}.situationProfessionnelle`),
+    tracked: !!props.fieldMeta,
   },
-  { label: 'Soutien à la maison', value: props.data.soutienMaison || null, key: `${FIELD_PREFIX}.soutienMaison` },
-  { label: 'Difficulté à acheter fruits/légumes ?', value: props.data.difficulteAchatFruitsLegumes ? 'Oui' : null, key: `${FIELD_PREFIX}.difficulteAchatFruitsLegumes` },
+  { label: 'Soutien à la maison', value: props.data.soutienMaison || null, key: `${FIELD_PREFIX}.soutienMaison`, updatedAt: metaFor(`${FIELD_PREFIX}.soutienMaison`), tracked: !!props.fieldMeta },
+  { label: 'Difficulté à acheter fruits/légumes ?', value: props.data.difficulteAchatFruitsLegumes ? 'Oui' : null, key: `${FIELD_PREFIX}.difficulteAchatFruitsLegumes`, updatedAt: metaFor(`${FIELD_PREFIX}.difficulteAchatFruitsLegumes`), tracked: !!props.fieldMeta },
 ])
 
 const objectifsPreviewFields = computed<FormPreviewField[]>(() => {
   const o = props.objectifs
   return [
-    { label: 'Poids cible', value: o.poidsCible != null ? `${o.poidsCible} kg` : null, key: `${OBJECTIFS_PREFIX}.poidsCible` },
-    { label: 'Tour de taille cible', value: o.tourTailleCible != null ? `${o.tourTailleCible} cm` : null, key: `${OBJECTIFS_PREFIX}.tourTailleCible` },
-    { label: 'Tour de hanche cible', value: o.tourHancheCible != null ? `${o.tourHancheCible} cm` : null, key: `${OBJECTIFS_PREFIX}.tourHancheCible` },
-    { label: 'Délai (mois)', value: o.delaiMois != null ? `${o.delaiMois} mois` : null, key: `${OBJECTIFS_PREFIX}.delaiMois` },
-    { label: 'Délai (années)', value: o.delaiAnnee != null ? `${o.delaiAnnee} année(s)` : null, key: `${OBJECTIFS_PREFIX}.delaiAnnee` },
+    { label: 'Poids cible', value: o.poidsCible != null ? `${o.poidsCible} kg` : null, key: `${OBJECTIFS_PREFIX}.poidsCible`, updatedAt: metaFor(`${OBJECTIFS_PREFIX}.poidsCible`), tracked: !!props.fieldMeta },
+    { label: 'Tour de taille cible', value: o.tourTailleCible != null ? `${o.tourTailleCible} cm` : null, key: `${OBJECTIFS_PREFIX}.tourTailleCible`, updatedAt: metaFor(`${OBJECTIFS_PREFIX}.tourTailleCible`), tracked: !!props.fieldMeta },
+    { label: 'Tour de hanche cible', value: o.tourHancheCible != null ? `${o.tourHancheCible} cm` : null, key: `${OBJECTIFS_PREFIX}.tourHancheCible`, updatedAt: metaFor(`${OBJECTIFS_PREFIX}.tourHancheCible`), tracked: !!props.fieldMeta },
+    { label: 'Délai (mois)', value: o.delaiMois != null ? `${o.delaiMois} mois` : null, key: `${OBJECTIFS_PREFIX}.delaiMois`, updatedAt: metaFor(`${OBJECTIFS_PREFIX}.delaiMois`), tracked: !!props.fieldMeta },
+    { label: 'Délai (années)', value: o.delaiAnnee != null ? `${o.delaiAnnee} année(s)` : null, key: `${OBJECTIFS_PREFIX}.delaiAnnee`, updatedAt: metaFor(`${OBJECTIFS_PREFIX}.delaiAnnee`), tracked: !!props.fieldMeta },
   ]
 })
 </script>

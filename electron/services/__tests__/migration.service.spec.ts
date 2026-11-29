@@ -9,9 +9,8 @@ import { MIGRATIONS, MigrationService } from '../migration.service'
 
 // Migrations renumbered by the backend (066/083/084 → 087/088/089), plus the
 // brand-new 090 through 094. A pre-upgrade database knows nothing about any of
-// them — and if they are ever reintroduced under pre-086 names, the reduced
-// provider in the upgrade test below silently includes them and the
-// count/applied assertions fail (guard against the "corrupted migrations" bug).
+// them: the upgrade test below must not execute them on its simulated old base,
+// and each family is checked as absent from that base's migration log.
 const RENAMED_MIGRATIONS = [
   '087-add-service-care-unit-to-appointments',
   '088-seed-crc-diabete',
@@ -26,13 +25,11 @@ const RENAMED_MIGRATIONS = [
   '095-repair-021-patient-scramble',
 ] as const
 
-// Pharmacie (096 → 106), comptabilité pharmacie (109) and the salary/expense
-// foundation are absent from any pre-upgrade database. The migrator rejects
-// out-of-order upgrades (new migrations must come alphabetically after the
-// last executed one), so the simulated old base below must exclude the whole
-// pharmacie block — including 109, which ALTERs the pharmacie tables.
-// 81 = 103 − 9 renamed − 12 pharmacie − 1 annual. Note that 107/108 are NOT excluded:
-// they must apply on a base where the pharmacie tables do not exist.
+// Pharmacie (096 → 106) and comptabilité pharmacie (109) are absent from any
+// pre-upgrade database. The migrator rejects out-of-order upgrades (new
+// migrations must come alphabetically after the last executed one), so the
+// simulated old base below must exclude the whole pharmacie block — including
+// 109, which ALTERs the pharmacie tables.
 const PHARMACIE_MIGRATIONS = [
   '096-create-medicaments',
   '097-create-stock-lots',
@@ -84,6 +81,12 @@ const BUSINESS_MIGRATIONS = [
   '125-seed-crc-gesta',
 ] as const
 
+// Frozen shape of the simulated pre-086 database. Deliberately a literal:
+// bump only when the pre-086 shape intentionally changes. A migration
+// reintroduced under a pre-086 prefix would grow the derived count and fail
+// the assertion in the upgrade test.
+const PRE_086_BASELINE_COUNT = 79
+
 describe('MigrationService', { timeout: 30_000 }, () => {
   let db: Kysely<any>
   let dbDir: string
@@ -101,12 +104,12 @@ describe('MigrationService', { timeout: 30_000 }, () => {
     fs.rmSync(dbDir, { recursive: true, force: true })
   })
 
-  it('should run all 118 migrations successfully', async () => {
+  it('should run all registered migrations successfully', async () => {
     const svc = new MigrationService(db)
     await expect(svc.runMigrations()).resolves.not.toThrow()
 
     const rows = await sql`SELECT name FROM kysely_migration`.execute(db)
-    expect(rows.rows.length).toBe(118)
+    expect(rows.rows.length).toBe(Object.keys(MIGRATIONS).length)
 
     const names = rows.rows.map((r: any) => r.name)
     expect(names).toContain('025-attachment-types')
@@ -170,7 +173,8 @@ describe('MigrationService', { timeout: 30_000 }, () => {
     const last = await sql<{ name: string }>`
       SELECT name FROM kysely_migration ORDER BY rowid DESC LIMIT 1
     `.execute(db)
-    expect(last.rows[0].name).toBe('125-seed-crc-gesta')
+    const sortedNames = Object.keys(MIGRATIONS).sort()
+    expect(last.rows[0].name).toBe(sortedNames[sortedNames.length - 1])
   })
 
   it('should seed the CRC_DIABETE document type in 088', async () => {
@@ -311,47 +315,43 @@ describe('MigrationService', { timeout: 30_000 }, () => {
   })
 
   it('should upgrade a pre-086 database without re-running migrations', async () => {
-    // Build a REAL old base: the full migration set minus every migration
-    // added after 086 — the renumbered/rewritten ones (066/083/084 →
+    // Build a REAL old base: every migration up to and including 086, and
+    // nothing added afterwards — the renumbered/rewritten ones (066/083/084 →
     // 087/088/089, brand-new 090 through 094, 021-repair 095), the pharmacie
-    // module (096 → 106 + 109) AND the salary/expense foundation (107/108).
+    // module (096 → 106 + 109), the salary/expense foundation (107/108), the
+    // indicateurs annuels and the later business migrations (113+). Kysely
+    // requires executed migrations to be a strict prefix of the provider's
+    // sorted list, so any post-086 migration left in the old base would make
+    // the full upgrade fail with "corrupted migrations". This is why 107/108
+    // are excluded here too; their independence from pharmacie is covered by
+    // the focused test above.
     //
-    // 107/108 must be excluded here even though they do not touch pharmacie:
-    // Kysely requires executed migrations to be a strict prefix of the
-    // provider's sorted list. Leaving 107/108 in would make the old log
-    // [..., 086, 107, 108] and the full upgrade would reject it ("expected
-    // 107 at index 79 but 087 found"). Their independence from pharmacie is
-    // covered by the focused test above. Old base: 79 = 103 − 9 renamed
-    // − 12 pharmacie − 2 foundation − 1 indicateurs annuels.
-    //
-    // GUARD: if someone reintroduces these migrations under pre-086 names,
-    // the filter no longer matches, the "old" base runs all 103 migrations and
-    // the count/applied assertions below fail — the "corrupted migrations" bug.
+    // Deriving the cut-off from the registry instead of a fixed count keeps
+    // the old base correct when new migrations (127+) are registered. The
+    // explicit lists below still guard that those specific post-086 families
+    // never appear in the old migration log, and the frozen baseline catches
+    // a migration reintroduced under a pre-086 prefix.
+    const oldBaseLast = 86
+    const isOld = (name: string) => Number(name.slice(0, 3)) <= oldBaseLast
+    const expectedOldCount = Object.keys(MIGRATIONS).filter(isOld).length
+    expect(expectedOldCount).toBe(PRE_086_BASELINE_COUNT)
     const reducedMigrations = Object.fromEntries(
-      Object.entries(MIGRATIONS).filter(
-        ([name]) =>
-          !RENAMED_MIGRATIONS.includes(name) &&
-          !PHARMACIE_MIGRATIONS.includes(name) &&
-          !FOUNDATION_MIGRATIONS.includes(name) &&
-          !ANNUAL_INDICATORS_MIGRATIONS.includes(name) &&
-          !BUSINESS_MIGRATIONS.includes(name),
-      ),
+      Object.entries(MIGRATIONS).filter(([name]) => isOld(name)),
     )
-    expect(Object.keys(reducedMigrations)).toHaveLength(79)
 
     const reducedProvider: MigrationProvider = {
       getMigrations: async () => reducedMigrations,
     }
 
-    // b) Old base: 79 migrations executed, none of 087..095, 096..106/109,
-    // 107/108 nor 110/111.
+    // b) Old base: every pre-086 migration executed, none of 087..095,
+    // 096..106/109, 107/108, 110/111 or the later business migrations.
     const partial = await new MigrationService(db, reducedProvider).runMigrations()
     expect(partial.success).toBe(true)
 
     const oldCount = await sql<{ n: number }>`
       SELECT COUNT(*) as n FROM kysely_migration
     `.execute(db)
-    expect(Number(oldCount.rows[0].n)).toBe(79)
+    expect(Number(oldCount.rows[0].n)).toBe(expectedOldCount)
 
     const oldNames = await sql<{ name: string }>`
       SELECT name FROM kysely_migration ORDER BY rowid
@@ -374,7 +374,7 @@ describe('MigrationService', { timeout: 30_000 }, () => {
     }
 
     // On this old base migration 077 (encounter-movements-new-fields) has
-    // ALREADY run — it belongs to the 79 — so created_by/from_service_id/motif
+    // ALREADY run — it belongs to the old base — so created_by/from_service_id/motif
     // are present. The "stopped before 077 → repairCriticalSchema" scenario is
     // covered by schema-repair.spec.ts; here we only pin the pre-upgrade shape.
     const before = await sql<{ name: string }>`
@@ -385,19 +385,17 @@ describe('MigrationService', { timeout: 30_000 }, () => {
     expect(beforeCols).toContain('from_service_id')
     expect(beforeCols).toContain('motif')
 
-    // c) Upgrade with the full provider: the 9 renamed (087..095), the 12
-    // pharmacie migrations (096..106 + 109), the 3 foundation migrations
-    // (107/108/112) + 118, 110/111 AND les migrations métier 113..125 apply
-    // (applied = 39), nothing is re-executed, no "corrupted migrations".
+    // c) Upgrade with the full provider: every post-086 migration applies,
+    // nothing is re-executed, no "corrupted migrations".
     const status = await new MigrationService(db).runMigrations()
     expect(status.success).toBe(true)
-    expect(status.applied).toBe(39)
+    expect(status.applied).toBe(Object.keys(MIGRATIONS).length - expectedOldCount)
     expect(status.failed).toEqual([])
 
     const count = await sql<{ n: number }>`
       SELECT COUNT(*) as n FROM kysely_migration
     `.execute(db)
-    expect(Number(count.rows[0].n)).toBe(118)
+    expect(Number(count.rows[0].n)).toBe(Object.keys(MIGRATIONS).length)
 
     // d) 107/108 are now applied on a database that also went through the
     // pharmacie migrations, and depense still has no FK to fournisseurs.

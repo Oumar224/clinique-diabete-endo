@@ -145,6 +145,14 @@ export interface ConclusionGestaData {
   suiviPrevuAutre: string
 }
 
+export interface CrcChampMeta {
+  updatedAt: string
+}
+
+export interface CrcFormMeta {
+  champs: Record<string, CrcChampMeta>
+}
+
 export interface CrcGestaFormData {
   admission: AdmissionData
   informationsComplementaires: InformationsComplementairesData
@@ -160,6 +168,7 @@ export interface CrcGestaFormData {
   conclusion: ConclusionGestaData
   examensComplementaires: ExamensComplementairesData
   ordonnanceSortie: PrescriptionSortie[]
+  meta: CrcFormMeta
 }
 
 // ─── Libellés lisibles (UI / PDF) ───────────────────────────────────────────
@@ -350,5 +359,6 @@ export function createDefaultFormData(): CrcGestaFormData {
       bilanBio: { dateFrom: '', dateTo: '', results: [] },
     },
     ordonnanceSortie: [],
+    meta: { champs: {} },
   }
 }

@@ -38,6 +38,9 @@ vi.mock('@/components/comptabilite/ApportsTab.vue', () => ({
 vi.mock('@/components/comptabilite/PharmacieComptabiliteTab.vue', () => ({
   default: { name: 'PharmacieComptabiliteTab', template: '<div data-test="pharmacie-tab" />' },
 }))
+vi.mock('@/components/comptabilite/LaboratoireComptabiliteTab.vue', () => ({
+  default: { name: 'LaboratoireComptabiliteTab', template: '<div data-test="laboratoire-tab" />' },
+}))
 
 const stubs = {
   'el-tabs': {
@@ -101,7 +104,7 @@ describe('ComptabiliteView', () => {
     expect(values).toEqual(['60000 GNF', '100000 GNF', '25000 GNF', '15000 GNF'])
 
     const labels = wrapper.findAll('.tab-label').map((node) => node.text())
-    expect(labels).toEqual(['Factures', 'Salaires', 'Dépenses', 'Apports', 'Pharmacie'])
+    expect(labels).toEqual(['Factures', 'Salaires', 'Dépenses', 'Apports', 'Pharmacie', 'Laboratoire'])
     expect(wrapper.find('[data-test="factures-tab"]').exists()).toBe(true)
 
     expect(mockIpcInvoke).toHaveBeenCalledWith(

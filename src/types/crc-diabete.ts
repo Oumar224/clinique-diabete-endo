@@ -343,6 +343,14 @@ export interface SortieData {
   rdvSuivi: RdvSuivi[]
 }
 
+export interface CrcChampMeta {
+  updatedAt: string
+}
+
+export interface CrcFormMeta {
+  champs: Record<string, CrcChampMeta>
+}
+
 export interface CrcDiabeteFormData {
   admission: AdmissionData
   modeVieAtcd: ModeVieAtcdData
@@ -352,6 +360,7 @@ export interface CrcDiabeteFormData {
   evolutionMedicale: EvolutionMedicaleData
   ordonnanceSortie: PrescriptionSortie[]
   sortie: SortieData
+  meta: CrcFormMeta
 }
 
 export function createDefaultFormData(): CrcDiabeteFormData {
@@ -488,5 +497,6 @@ export function createDefaultFormData(): CrcDiabeteFormData {
       conclusionSortie: '',
       rdvSuivi: [],
     },
+    meta: { champs: {} },
   }
 }

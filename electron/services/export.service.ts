@@ -15,15 +15,17 @@ import { DocumentAttachmentService } from './document-attachment.service'
 import { PrescriptionService } from './prescription.service'
 import { ExamRequestService } from './exam-request.service'
 import { PatientEntity } from '../entities/patient.entity'
+import { BlankFormService } from './blank-form.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonReceptionHtml } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateBlankFormHtml } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
 import { SalaireService } from './salaire.service'
 import { IndicateursService } from './indicateurs.service'
 import { CommandeService } from './commande.service'
+import { LaboratoireStockService } from './laboratoire-stock.service'
 import { montantEnLettres } from '../utils/montant-lettres'
 import type { RecuServiceDto } from '../dto/recu-service.dto'
 import type { CrhDiabeteOptions, CrhOrdonnanceData } from '../export-templates'
@@ -122,6 +124,8 @@ export class ExportService {
     @inject(CommandeService, { isOptional: true }) private commandeService?: CommandeService,
     @inject(LaboratoireService, { isOptional: true }) private laboratoireService?: LaboratoireService,
     @inject(DispensationService, { isOptional: true }) private dispensationService?: DispensationService,
+    @inject(LaboratoireStockService, { isOptional: true }) private laboratoireStockService?: LaboratoireStockService,
+    @inject(BlankFormService, { isOptional: true }) private blankFormService?: BlankFormService,
   ) {}
 
   async exportUsersListPdf(_filters?: any): Promise<string> {
@@ -500,6 +504,55 @@ export class ExportService {
     ])
   }
 
+  async previewBonCommandeLaboHtml(commandeId: number): Promise<string> {
+    if (!this.laboratoireStockService) throw new Error('Service commandes laboratoire indisponible')
+    const [commande, hospital, logo] = await Promise.all([
+      this.laboratoireStockService.getCommande(commandeId),
+      this.settingsService.getHospitalInfo(),
+      this.logoService.getLogoBase64(),
+    ])
+    return generateBonCommandeLaboHtml({
+      commande: {
+        numero: commande.numero ?? '',
+        dateCommande: commande.dateCommande ?? '',
+        datePrevue: commande.dateLivraisonPrevue ?? null,
+        periode: null,
+        urgence: false,
+        statut: commande.statut ?? null,
+        fournisseurNom: commande.fournisseurNom ?? null,
+        notes: commande.notes ?? null,
+        lignes: (commande.lignes ?? []).map((ligne) => ({
+          code: ligne.code ?? null,
+          article: ligne.articleNom ?? '',
+          categorie: ligne.categorie ?? null,
+          unite: ligne.uniteStock ?? null,
+          quantiteCommandee: ligne.quantite ?? 0,
+        })),
+      },
+      hospital,
+      logoBase64: logo,
+    })
+  }
+
+  async exportBonCommandeLaboPdf(commandeId: number): Promise<string> {
+    const [commande, html] = await Promise.all([
+      this.laboratoireStockService
+        ? this.laboratoireStockService.getCommande(commandeId)
+        : Promise.reject(new Error('Service commandes laboratoire indisponible')),
+      this.previewBonCommandeLaboHtml(commandeId),
+    ])
+    // Même réglage que la pharmacie : printToPDF ignore le CSS @page,
+    // l'orientation A4 paysage doit être passée explicitement.
+    const buffer = await this.generatePdf(html, { top: 0.47, bottom: 0.47, left: 0.47, right: 0.47 }, {
+      landscape: true,
+      pageSize: 'A4',
+    })
+    const numero = (commande.numero ?? `commande-labo-${commandeId}`).replace(/[^a-zA-Z0-9\-_.]/g, '_')
+    return this.saveFile(buffer, `bon-commande-labo-${numero}.pdf`, [
+      { name: 'PDF', extensions: ['pdf'] },
+    ])
+  }
+
   /**
    * Construit le HTML du bon de réception d'une réception donnée.
    *
@@ -605,6 +658,50 @@ export class ExportService {
     const filePath = path.join(importDir, `${crypto.randomUUID()}.pdf`)
     fs.writeFileSync(filePath, buffer)
     return filePath
+  }
+
+  // ─── Formulaires vierges : aperçu HTML / export PDF ──────────────
+
+  private async buildBlankFormHtml(documentId: string): Promise<{
+    html: string
+    code: string
+    category: string
+    patient: { nom?: string; prenom?: string }
+  }> {
+    if (!this.blankFormService) throw new Error('Service des formulaires vierges indisponible')
+    const doc = await this.blankFormService.getDocumentById(documentId)
+    if (!doc) throw new Error('Formulaire introuvable')
+    const template = await this.blankFormService.getTemplate(doc.templateId)
+    if (!template) throw new Error('Modèle introuvable')
+
+    const { patient, hospital, logo } = await this.patientExportService.enrich(Number(doc.patientId))
+    const html = generateBlankFormHtml(
+      template,
+      doc.formData,
+      patient,
+      hospital as any,
+      logo,
+      doc.signedAt,
+    )
+    return { html, code: template.code, category: template.category, patient }
+  }
+
+  async previewBlankFormHtml(documentId: string): Promise<string> {
+    const { html } = await this.buildBlankFormHtml(documentId)
+    return html
+  }
+
+  async exportBlankFormPdf(documentId: string): Promise<string> {
+    const { html, code, patient } = await this.buildBlankFormHtml(documentId)
+    // Toutes les sources de formulaires vierges sont en A4 portrait. Le HTML
+    // généré émet `@page { size: A4 portrait }`, mais printToPDF ignore le CSS
+    // @page : le format doit être passé explicitement et aucun paysage ne doit
+    // être demandé, sinon le contenu serait tronqué.
+    const buffer = await this.generatePdf(html, undefined, { pageSize: 'A4' })
+    const date = new Date().toISOString().slice(0, 10).replace(/-/g, '')
+    const safeName = `CDE-${code}-${patient.nom || 'inconnu'}-${date}.pdf`
+      .replace(/[^a-zA-Z0-9\-_.]/g, '_')
+    return this.saveFile(buffer, safeName, [{ name: 'PDF', extensions: ['pdf'] }])
   }
 
   // ─── Clinical document: HTML preview / PDF / Word export ─────────
@@ -2065,4 +2162,5 @@ export class ExportService {
     <div class="gen-date">Document généré par CDE le ${genDate}</div>
     </body></html>`
   }
+
 }

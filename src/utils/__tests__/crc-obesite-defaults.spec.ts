@@ -59,6 +59,7 @@ describe('crc-obesite createDefaultFormData', () => {
         'evolutionPonderale',
         'examensComplementaires',
         'ordonnanceSortie',
+        'meta',
       ].sort(),
     )
   })
@@ -85,5 +86,6 @@ describe('crc-obesite createDefaultFormData', () => {
     expect(data.evolutionPonderale.lignes).toEqual([])
     expect(data.examensComplementaires.imagerieTests).toEqual([])
     expect(data.ordonnanceSortie).toEqual([])
+    expect(data.meta).toEqual({ champs: {} })
   })
 })

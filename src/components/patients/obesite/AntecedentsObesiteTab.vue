@@ -337,13 +337,21 @@ import { allergyTypeColors, antecedentTypeColors } from '@/utils/allergy-helpers
 const props = withDefaults(defineProps<{
   data: CrcObesiteFormData['modeVieAtcd']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
+  fieldMeta: undefined,
 })
 
 const emit = defineEmits<{
   change: []
 }>()
+
+const FIELD_PREFIX = 'modeVieAtcd'
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -401,28 +409,31 @@ function joinLabels(values: string[], map: Record<string, string>): string {
 }
 
 const medicauxPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Antécédents médicaux', value: joinLabels(props.data.medicaux, MEDICAUX_LABELS) },
-  { label: 'Autres', value: props.data.medicauxAutres },
+  { label: 'Antécédents médicaux', value: joinLabels(props.data.medicaux, MEDICAUX_LABELS), key: `${FIELD_PREFIX}.medicaux`, updatedAt: metaFor(`${FIELD_PREFIX}.medicaux`), tracked: !!props.fieldMeta },
+  { label: 'Autres', value: props.data.medicauxAutres, key: `${FIELD_PREFIX}.medicauxAutres`, updatedAt: metaFor(`${FIELD_PREFIX}.medicauxAutres`), tracked: !!props.fieldMeta },
 ])
 
 const chirurgicauxPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Antécédents chirurgicaux', value: props.data.chirurgicaux },
+  { label: 'Antécédents chirurgicaux', value: props.data.chirurgicaux, key: `${FIELD_PREFIX}.chirurgicaux`, updatedAt: metaFor(`${FIELD_PREFIX}.chirurgicaux`), tracked: !!props.fieldMeta },
 ])
 
 const traitementsPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Traitements en cours', value: joinLabels(props.data.traitements, TRAITEMENTS_LABELS) },
-  { label: 'Autres', value: props.data.traitementsAutres },
+  { label: 'Traitements en cours', value: joinLabels(props.data.traitements, TRAITEMENTS_LABELS), key: `${FIELD_PREFIX}.traitements`, updatedAt: metaFor(`${FIELD_PREFIX}.traitements`), tracked: !!props.fieldMeta },
+  { label: 'Autres', value: props.data.traitementsAutres, key: `${FIELD_PREFIX}.traitementsAutres`, updatedAt: metaFor(`${FIELD_PREFIX}.traitementsAutres`), tracked: !!props.fieldMeta },
 ])
 
 const familiauxPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Antécédents familiaux', value: joinLabels(props.data.familiaux, FAMILIAUX_LABELS) },
-  { label: 'Autres', value: props.data.familiauxAutres },
+  { label: 'Antécédents familiaux', value: joinLabels(props.data.familiaux, FAMILIAUX_LABELS), key: `${FIELD_PREFIX}.familiaux`, updatedAt: metaFor(`${FIELD_PREFIX}.familiaux`), tracked: !!props.fieldMeta },
+  { label: 'Autres', value: props.data.familiauxAutres, key: `${FIELD_PREFIX}.familiauxAutres`, updatedAt: metaFor(`${FIELD_PREFIX}.familiauxAutres`), tracked: !!props.fieldMeta },
 ])
 
 const allergiesPreviewFields = computed<FormPreviewField[]>(() =>
   (props.data.allergies ?? []).map(a => ({
     label: a.type || 'Allergie',
     value: a.libelle,
+    key: `${FIELD_PREFIX}.allergies`,
+    updatedAt: metaFor(`${FIELD_PREFIX}.allergies`),
+    tracked: !!props.fieldMeta,
   })),
 )
 
@@ -434,14 +445,17 @@ const antecedentsPreviewFields = computed<FormPreviewField[]>(() =>
   (props.data.antecedents ?? []).map(a => ({
     label: a.type || 'Antécédent',
     value: formatAntecedentPreview(a),
+    key: `${FIELD_PREFIX}.antecedents`,
+    updatedAt: metaFor(`${FIELD_PREFIX}.antecedents`),
+    tracked: !!props.fieldMeta,
   })),
 )
 
 const addictionsPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Tabac', value: props.data.tabac ? 'Oui' : null },
-  { label: 'Alcool', value: props.data.alcool ? 'Oui' : null },
-  { label: 'Détail alcool', value: props.data.alcoolDetail },
-  { label: 'Autres addictions', value: props.data.addictionsAutres },
+  { label: 'Tabac', value: props.data.tabac ? 'Oui' : null, key: `${FIELD_PREFIX}.tabac`, updatedAt: metaFor(`${FIELD_PREFIX}.tabac`), tracked: !!props.fieldMeta },
+  { label: 'Alcool', value: props.data.alcool ? 'Oui' : null, key: `${FIELD_PREFIX}.alcool`, updatedAt: metaFor(`${FIELD_PREFIX}.alcool`), tracked: !!props.fieldMeta },
+  { label: 'Détail alcool', value: props.data.alcoolDetail, key: `${FIELD_PREFIX}.alcoolDetail`, updatedAt: metaFor(`${FIELD_PREFIX}.alcoolDetail`), tracked: !!props.fieldMeta },
+  { label: 'Autres addictions', value: props.data.addictionsAutres, key: `${FIELD_PREFIX}.addictionsAutres`, updatedAt: metaFor(`${FIELD_PREFIX}.addictionsAutres`), tracked: !!props.fieldMeta },
 ])
 
 const newAllergie = ref<AllergieEntry>({ libelle: '', type: 'Médicamenteuse' })

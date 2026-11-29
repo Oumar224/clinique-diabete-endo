@@ -53,7 +53,9 @@ describe('generateBonCommandeHtml', () => {
     expect(html).not.toContain('Quantité livrée')
     expect(html).toContain('Pharmacien chef')
     expect(html).toContain('Directeur de l’établissement')
-    expect(html).toContain('Visa DPS-DCS')
+    expect(html).not.toContain('Visa DPS-DCS')
+    expect(html).not.toContain('Cachet et signature')
+    expect((html.match(/class="signature"/g) ?? []).length).toBe(2)
 
     // Aucune colonne ni libellé de prix/montant (BC destiné à la PCG).
     expect(html).not.toMatch(/prix/i)

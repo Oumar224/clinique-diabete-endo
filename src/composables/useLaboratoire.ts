@@ -182,6 +182,16 @@ export function useLaboratoire() {
     }
   }
 
+  async function updateMontant(id: number, montant: number): Promise<LaboDemande | null> {
+    error.value = null
+    try {
+      return await ipcInvoke<LaboDemande>('labo:montant', { id, montant }, { silent: true })
+    } catch (e) {
+      error.value = (e as Error).message
+      return null
+    }
+  }
+
   async function enregistrerPrelevement(
     id: number,
     payload: { prelevementType?: string; prelevementAt?: string; prelevementPar?: number } = {},
@@ -238,6 +248,7 @@ export function useLaboratoire() {
     fetchExamens,
     createDemande,
     updateStatut,
+    updateMontant,
     enregistrerPrelevement,
     fetchPaiements,
     enregistrerPaiement,

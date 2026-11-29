@@ -656,3 +656,159 @@ describe('fetchParametersHistory (batch)', () => {
     expect(byPath['modeVieAtcd.isolement']).toMatchObject([{ value: false }])
   })
 })
+
+// ─── Nouveaux paths obésité / gesta ─────────────────────────────────
+
+describe('PARAMETER_META — paths obésité / gesta', () => {
+  beforeEach(() => {
+    mockIpcInvoke.mockReset()
+  })
+
+  it('enregistre les 23 paths du noyau avec un label', async () => {
+    const { PARAMETER_META } = await import('@/utils/parameter-history')
+    const paths = [
+      'bilanInitial.examenPhysique.glycemieJeun',
+      'bilanInitial.examenPhysique.glycemiePostPrandiale',
+      'bilanInitial.examenPhysique.glycosurie',
+      'evolutionPonderale.lignes.poids',
+      'evolutionPonderale.lignes.imc',
+      'evolutionPonderale.lignes.tourTaille',
+      'suivi.controlePonderal',
+      'suivi.intensification',
+      'bilanInitial.examenPhysique.termeJours',
+      'bilanInitial.examenPhysique.prisePoids',
+      'equilibreGlycemique.lignes.gaj.resultat',
+      'equilibreGlycemique.lignes.pp1h.resultat',
+      'equilibreGlycemique.lignes.pp2h.resultat',
+      'equilibreGlycemique.hba1c',
+      'equilibreGlycemique.hypoglycemies',
+      'equilibreGlycemique.hyperglycemies',
+      'equilibreGlycemique.equilibre',
+      'priseEnCharge.protocole.insulatardMatin',
+      'priseEnCharge.protocole.insulatardSoir',
+      'priseEnCharge.protocole.lenteSoir',
+      'priseEnCharge.insulines.dose',
+      'conclusion.decision',
+      'donneesMaternelles.pregestationnels.imc',
+    ]
+    for (const path of paths) {
+      expect(PARAMETER_META[path], `path manquant: ${path}`).toBeDefined()
+      expect(PARAMETER_META[path].label.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('extrait glycemieJeun / glycemiePostPrandiale / glycosurie depuis vitalSignsHistory', async () => {
+    mockIpcInvoke.mockResolvedValue([
+      rawDoc({
+        formData: vitalsFormData([
+          vitalsRecord({
+            date: '2025-04-01T08:00:00.000Z',
+            glycemieJeun: 1.1,
+            glycemiePostPrandiale: 1.6,
+            glycosurie: '++',
+            glucosurie: '+',
+          }),
+        ]),
+      }),
+    ])
+
+    const a = await fetchParameterHistory(1, DOC_TYPE_CODES, 'bilanInitial.examenPhysique.glycemieJeun')
+    const b = await fetchParameterHistory(1, DOC_TYPE_CODES, 'bilanInitial.examenPhysique.glycemiePostPrandiale')
+    const c = await fetchParameterHistory(1, DOC_TYPE_CODES, 'bilanInitial.examenPhysique.glycosurie')
+
+    expect(a[0]).toMatchObject({ value: 1.1, date: '2025-04-01T08:00:00.000Z' })
+    expect(b[0]).toMatchObject({ value: 1.6, date: '2025-04-01T08:00:00.000Z' })
+    expect(c[0]).toMatchObject({ value: '++', date: '2025-04-01T08:00:00.000Z' })
+  })
+
+  it('extrait les séries evolutionPonderale.lignes depuis un chemin pointé', async () => {
+    mockIpcInvoke.mockResolvedValue([
+      rawDoc({
+        formData: JSON.stringify({
+          evolutionPonderale: {
+            lignes: [
+              { _key: 'l-1', date: '2025-02-01T08:00:00.000Z', poids: 92, imc: 31.2, tourTaille: 108 },
+              { _key: 'l-2', date: '2025-03-01T08:00:00.000Z', poids: 90, imc: 30.5, tourTaille: 106 },
+            ],
+          },
+        }),
+      }),
+    ])
+
+    const poids = await fetchParameterHistory(1, DOC_TYPE_CODES, 'evolutionPonderale.lignes.poids')
+    const imc = await fetchParameterHistory(1, DOC_TYPE_CODES, 'evolutionPonderale.lignes.imc')
+    const tt = await fetchParameterHistory(1, DOC_TYPE_CODES, 'evolutionPonderale.lignes.tourTaille')
+
+    expect(poids.map((e) => e.value)).toEqual([90, 92])
+    expect(imc.map((e) => e.value)).toEqual([30.5, 31.2])
+    expect(tt.map((e) => e.value)).toEqual([106, 108])
+    expect(poids[0].date).toBe('2025-03-01T08:00:00.000Z')
+  })
+
+  it('extrait la prise de poids = poids de la mesure − poids prégestationnel', async () => {
+    mockIpcInvoke.mockResolvedValue([
+      rawDoc({
+        formData: JSON.stringify({
+          donneesMaternelles: { pregestationnels: { poidsPregestationnel: 60 } },
+          bilanInitial: {
+            vitalSignsHistory: [
+              { _key: 'vs-1', date: '2025-01-10T08:00:00.000Z', poids: 65 },
+              { _key: 'vs-2', date: '2025-02-10T08:00:00.000Z', poids: 66.4 },
+            ],
+          },
+        }),
+      }),
+    ])
+
+    const entries = await fetchParameterHistory(1, DOC_TYPE_CODES, 'bilanInitial.examenPhysique.prisePoids')
+    expect(entries.map((e) => e.value)).toEqual([6.4, 5])
+  })
+
+  it('extrait les doses d’insuline (date = dateEntree, valeur = insuline — dose — horaire)', async () => {
+    mockIpcInvoke.mockResolvedValue([
+      rawDoc({
+        formData: JSON.stringify({
+          admission: { dateEntree: '2025-05-02' },
+          priseEnCharge: {
+            insulines: [
+              { _key: 'i-1', insuline: 'Insulatard', dose: 12, horaire: 'matin' },
+              { _key: 'i-2', insuline: 'Lente', dose: 8, horaire: 'soir' },
+            ],
+          },
+        }),
+      }),
+    ])
+
+    const entries = await fetchParameterHistory(1, DOC_TYPE_CODES, 'priseEnCharge.insulines.dose')
+    expect(entries.map((e) => e.value)).toEqual([
+      'Insulatard — 12 UI — matin',
+      'Lente — 8 UI — soir',
+    ])
+    expect(entries[0].date).toBe('2025-05-02')
+  })
+
+  it('extrait l’IMC prégestationnel (poids prégestationnel + taille du bilan)', async () => {
+    mockIpcInvoke.mockResolvedValue([
+      rawDoc({
+        formData: JSON.stringify({
+          admission: { dateEntree: '2025-05-02' },
+          donneesMaternelles: { pregestationnels: { poidsPregestationnel: 70 } },
+          bilanInitial: { examenPhysique: { taille: 175, imc: 99 } },
+        }),
+      }),
+    ])
+
+    const entries = await fetchParameterHistory(1, DOC_TYPE_CODES, 'donneesMaternelles.pregestationnels.imc')
+    expect(entries).toHaveLength(1)
+    expect(entries[0].value).toBe(22.9)
+    expect(entries[0].value).not.toBe(99)
+  })
+
+  it('expose les 5 nouveaux groupes et leurs cardinalités', () => {
+    expect(PARAMETER_GROUPS.obesiteEvolution).toHaveLength(3)
+    expect(PARAMETER_GROUPS.obesiteSuivi).toHaveLength(2)
+    expect(PARAMETER_GROUPS.equilibreGesta).toHaveLength(7)
+    expect(PARAMETER_GROUPS.insulinotherapieGesta).toHaveLength(4)
+    expect(PARAMETER_GROUPS.conclusionGesta).toHaveLength(1)
+  })
+})

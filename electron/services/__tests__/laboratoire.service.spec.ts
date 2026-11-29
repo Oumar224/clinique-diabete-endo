@@ -147,6 +147,117 @@ describe('Laboratoire (demandes + stock)', () => {
     expect(sourceLabo?.entrees).toBe(150_000)
   })
 
+  it('liste les factures comptables des deux origines avec le bon reste', async () => {
+    const examens = await labo.listExamens()
+    const patient = await db
+      .insertInto('patient')
+      .values({
+        civilite: 'M',
+        nom: 'Diallo',
+        prenom: 'Amadou',
+        date_naissance: '1980-01-01',
+        nir: 'NIR-FACTURES-1',
+        telephone: '+224600000010',
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+
+    const interne = await labo.createDemande({
+      type: 'laboratoire',
+      patientId: patient.id,
+      examIds: [examens[0].id],
+      montant: 25_000,
+      priorite: 'normale',
+    })
+    const externe = await labo.createDemande({
+      type: 'laboratoire',
+      patientExterne: true,
+      externeNom: 'Camara',
+      externePrenom: 'Fatou',
+      examIds: [examens[0].id],
+      montant: 150_000,
+      priorite: 'normale',
+    })
+
+    await labo.enregistrerPaiement(interne.id!, { montant: 10_000, modePaiement: 'espece' })
+    await labo.enregistrerPaiement(externe.id!, { modePaiement: 'exonere', exonere: true })
+
+    const rows = await labo.listFacturesComptables({})
+
+    const ligneInterne = rows.find((r) => r.id === interne.id)!
+    expect(ligneInterne.patient).toBe('Amadou Diallo')
+    expect(ligneInterne.patientExterne).toBe(false)
+    expect(ligneInterne.montant).toBe(25_000)
+    expect(ligneInterne.montantPaye).toBe(10_000)
+    expect(ligneInterne.reste).toBe(15_000)
+    expect(ligneInterne.statutPaiement).toBe('partiel')
+    expect(ligneInterne.numero).toBe(interne.numero)
+
+    // Patient externe : nom saisi au comptoir, aucune ligne `invoice` créée.
+    const ligneExterne = rows.find((r) => r.id === externe.id)!
+    expect(ligneExterne.patient).toBe('Fatou Camara')
+    expect(ligneExterne.patientExterne).toBe(true)
+    expect(ligneExterne.montant).toBe(150_000)
+    expect(ligneExterne.reste).toBe(0)
+    expect(ligneExterne.statutPaiement).toBe('exonere')
+
+    const facturesCabinet = await db.selectFrom('invoice').select('id').execute()
+    expect(facturesCabinet).toHaveLength(0)
+  })
+
+  it('filtre les factures comptables par recherche et par période', async () => {
+    const examens = await labo.listExamens()
+    const externe = await labo.createDemande({
+      type: 'laboratoire',
+      patientExterne: true,
+      externeNom: 'Camara',
+      externePrenom: 'Fatou',
+      examIds: [examens[0].id],
+      montant: 5_000,
+      priorite: 'normale',
+    })
+
+    expect((await labo.listFacturesComptables({ search: 'fatou' })).map((r) => r.id)).toEqual([
+      externe.id,
+    ])
+    expect(await labo.listFacturesComptables({ search: 'inconnu' })).toHaveLength(0)
+    // La date effective retombe sur la date de création : une borne future exclut tout.
+    expect(await labo.listFacturesComptables({ dateDebut: '2099-01-01' })).toHaveLength(0)
+  })
+
+  it('refuse un encaissement qui dépasse le montant dû', async () => {
+    const examens = await labo.listExamens()
+    const created = await labo.createDemande({
+      type: 'laboratoire',
+      patientExterne: true,
+      externeNom: 'Barry',
+      externePrenom: 'Mariam',
+      externeSexe: 'F',
+      examIds: [examens[0].id],
+      montant: 100_000,
+    })
+
+    await labo.enregistrerPaiement(created.id!, {
+      montant: 40_000,
+      modePaiement: 'espece',
+    })
+
+    await expect(
+      labo.enregistrerPaiement(created.id!, {
+        montant: 70_000,
+        modePaiement: 'espece',
+      }),
+    ).rejects.toThrow('Surpaiement refusé')
+
+    // La transaction a bien été annulée : seul le premier règlement subsiste.
+    const relu = await labo.getDetail(created.id!)
+    expect(relu?.montant_paye).toBe(40_000)
+    expect(relu?.statut_paiement).toBe('partiel')
+
+    const paiements = await labo.listPaiements(created.id!)
+    expect(paiements).toHaveLength(1)
+  })
+
   it('calcule le montant depuis les prix configurés des examens', async () => {
     const examens = await labo.listExamens()
     expect(examens.length).toBeGreaterThanOrEqual(2)
@@ -457,5 +568,225 @@ describe('Laboratoire (demandes + stock)', () => {
     const stats = await stock.stats()
     expect(stats.articles).toBeGreaterThanOrEqual(1)
     expect(stats.commandesEnCours).toBe(0)
+  })
+
+  describe('updateMontant', () => {
+    const today = () => new Date().toISOString().slice(0, 10)
+
+    async function seedPatient(nir: string, nom = 'Keita') {
+      return db
+        .insertInto('patient')
+        .values({
+          civilite: 'M',
+          nom,
+          prenom: 'Ibrahima',
+          date_naissance: '1988-07-09',
+          nir,
+          telephone: '+224600000099',
+        } as never)
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    }
+
+    /** Configure le tarif du premier examen du catalogue. */
+    async function seedExam(prix: number) {
+      const examens = await labo.listExamens()
+      const examen = examens[0]
+      await db.updateTable('lab_exams').set({ prix }).where('id', '=', examen.id).execute()
+      return examen
+    }
+
+    /** Demande interne dont le montant découle du tarif configuré. */
+    async function createInterne(prix: number, nir = 'NIR-MONTANT-1') {
+      const patient = await seedPatient(nir)
+      const examen = await seedExam(prix)
+      return labo.createDemande({
+        type: 'laboratoire',
+        patientId: patient.id,
+        examIds: [examen.id],
+        examenId: examen.id,
+      })
+    }
+
+    /** Demande externe, sans dossier patient à semer. */
+    async function createExterne(nom: string, prix: number, plannedDate?: string) {
+      const examen = await seedExam(prix)
+      return labo.createDemande({
+        type: 'laboratoire',
+        patientExterne: true,
+        externeNom: nom,
+        externePrenom: 'Test',
+        examIds: [examen.id],
+        examenId: examen.id,
+        plannedDate,
+      })
+    }
+
+    it('met à jour le montant et le persiste', async () => {
+      const demande = await createInterne(10_000)
+      expect(demande.montant).toBe(10_000)
+
+      // Horodatage volontairement ancien pour prouver que l'écriture l'a rafraîchi.
+      await db
+        .updateTable('exam_requests')
+        .set({ updated_at: '2000-01-01 00:00:00' })
+        .where('id', '=', demande.id!)
+        .execute()
+
+      const updated = await labo.updateMontant(demande.id!, 7_500)
+      expect(updated.montant).toBe(7_500)
+      expect(updated.updated_at).toBeTruthy()
+      expect(updated.updated_at).not.toBe('2000-01-01 00:00:00')
+
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(7_500)
+      expect(relu?.updated_at).not.toBe('2000-01-01 00:00:00')
+    })
+
+    it('accepte un montant nul', async () => {
+      const demande = await createInterne(10_000)
+
+      const updated = await labo.updateMontant(demande.id!, 0)
+      expect(updated.montant).toBe(0)
+
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(0)
+    })
+
+    it('refuse un montant négatif ou non fini', async () => {
+      const demande = await createInterne(10_000)
+
+      await expect(labo.updateMontant(demande.id!, -1)).rejects.toThrow(
+        'Le montant doit être un nombre positif ou nul',
+      )
+      await expect(labo.updateMontant(demande.id!, Number.NaN)).rejects.toThrow(
+        'Le montant doit être un nombre positif ou nul',
+      )
+
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(10_000)
+    })
+
+    it('refuse un identifiant inconnu', async () => {
+      await expect(labo.updateMontant(999_999, 1_000)).rejects.toThrow('Demande introuvable')
+    })
+
+    it('refuse une demande annulée', async () => {
+      const demande = await createInterne(10_000)
+      await labo.updateStatut(demande.id!, 'annule')
+
+      await expect(labo.updateMontant(demande.id!, 12_000)).rejects.toThrow(
+        'Une demande annulée ne peut pas être modifiée',
+      )
+
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(10_000)
+    })
+
+    it('refuse une demande exonérée', async () => {
+      const demande = await createInterne(10_000)
+      await labo.enregistrerPaiement(demande.id!, { exonere: true })
+
+      await expect(labo.updateMontant(demande.id!, 12_000)).rejects.toThrow(
+        'Une demande exonérée ne peut pas être modifiée',
+      )
+
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(10_000)
+    })
+
+    it('refuse de modifier le montant après un encaissement', async () => {
+      const demande = await createInterne(10_000)
+      await labo.enregistrerPaiement(demande.id!, { montant: 5_000, modePaiement: 'espece' })
+
+      await expect(labo.updateMontant(demande.id!, 12_000)).rejects.toThrow(
+        /un encaissement existe déjà/,
+      )
+
+      // Aucune écriture partielle : le montant d'origine reste en base.
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(10_000)
+      expect(relu?.montant_paye).toBe(5_000)
+    })
+
+    it('filtre sur la date planifiée ou, à défaut, la date de création', async () => {
+      const jour = today()
+
+      const sansDate = await createExterne('SansDate', 5_000)
+      // La création renseigne planned_date à la date du jour.
+      expect(sansDate.planned_date).toBe(jour)
+      // On force NULL pour reproduire une demande importée sans date planifiée :
+      // c'est ce cas que COALESCE(planned_date, date(created_at)) doit couvrir.
+      await db
+        .updateTable('exam_requests')
+        .set({ planned_date: null })
+        .where('id', '=', sansDate.id!)
+        .execute()
+
+      const passee = await createExterne('Passee', 5_000, '2020-05-10')
+
+      const duJour = await labo.listWorklist({ dateFrom: jour, dateTo: jour })
+      expect(duJour.some((r) => r.id === sansDate.id)).toBe(true)
+
+      const periodePassee = await labo.listWorklist({ dateFrom: '2020-05-01', dateTo: '2020-05-31' })
+      expect(periodePassee.some((r) => r.id === passee.id)).toBe(true)
+      expect(periodePassee.some((r) => r.id === sansDate.id)).toBe(false)
+    })
+
+    it('refuse une facture soldée même sans ligne de paiement', async () => {
+      const demande = await createInterne(10_000)
+      await db
+        .updateTable('exam_requests')
+        .set({ statut_paiement: 'paye' })
+        .where('id', '=', demande.id!)
+        .execute()
+
+      await expect(labo.updateMontant(demande.id!, 12_000)).rejects.toThrow(
+        'Une facture soldée ne peut pas être modifiée',
+      )
+
+      const relu = await labo.getDetail(demande.id!)
+      expect(relu?.montant).toBe(10_000)
+    })
+
+    it('refuse une demande qui n’est pas de type laboratoire', async () => {
+      const patient = await seedPatient('NIR-MONTANT-IMG')
+      const inserted = await db
+        .insertInto('exam_requests')
+        .values({
+          patient_id: patient.id,
+          type: 'imagerie',
+          statut: 'en_attente',
+          montant: 20_000,
+        } as never)
+        .returning('id')
+        .executeTakeFirstOrThrow()
+
+      await expect(labo.updateMontant(inserted.id, 5_000)).rejects.toThrow(
+        'Seules les demandes de laboratoire sont facturables',
+      )
+    })
+
+    it('impute le règlement d’une facture à 0 GNF sur le montant payé', async () => {
+      const demande = await createInterne(10_000)
+      await labo.updateMontant(demande.id!, 0)
+
+      const updated = await labo.enregistrerPaiement(demande.id!, {
+        montant: 5_000,
+        modePaiement: 'espece',
+      })
+
+      expect(updated.montant).toBe(5_000)
+      expect(updated.statut_paiement).toBe('paye')
+    })
+
+    it('trie par date effective (planifiée ou création)', async () => {
+      const ancienne = await createExterne('Ancienne', 5_000, '2020-05-10')
+      const recente = await createExterne('Recente', 5_000)
+
+      const lignes = await labo.listWorklist({ dateFrom: '2020-05-01', dateTo: today() })
+      const ids = lignes.map((r) => r.id)
+      expect(ids.indexOf(recente.id)).toBeLessThan(ids.indexOf(ancienne.id))
+    })
   })
 })

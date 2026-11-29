@@ -58,6 +58,18 @@
         </div>
       </div>
       <div class="cde-toolbar__actions">
+        <el-tooltip
+          content="Patient de passage, sans dossier"
+          placement="bottom"
+        >
+          <el-button
+            type="primary"
+            :icon="Plus"
+            @click="emit('create')"
+          >
+            Nouvelle facture
+          </el-button>
+        </el-tooltip>
         <el-button
           :icon="Refresh"
           :loading="loading"
@@ -87,7 +99,7 @@
       <div class="cde-summary__item">
         <span class="cde-summary__label">Impayés</span>
         <span class="cde-summary__value summary-card__value">{{ impayesCount }}</span>
-        <span class="cde-summary__sub">demande(s) non soldée(s)</span>
+        <span class="cde-summary__sub">facture(s) impayée(s)</span>
       </div>
       <div class="cde-summary__item">
         <span class="cde-summary__label">Exonérations</span>
@@ -134,12 +146,25 @@
         >
           <template #default="{ row }">
             <template v-if="row.patientExterne">
-              <span class="labo-facturation__externe">Externe</span>
               {{ row.externePrenom }} {{ row.externeNom }}
             </template>
             <template v-else>
               {{ row.patientPrenom }} {{ row.patientNom }}
             </template>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="Origine"
+          width="95"
+        >
+          <template #default="{ row }">
+            <el-tag
+              size="small"
+              :type="row.patientExterne ? 'warning' : 'info'"
+              effect="plain"
+            >
+              {{ row.patientExterne ? 'Externe' : 'Dossier' }}
+            </el-tag>
           </template>
         </el-table-column>
         <el-table-column
@@ -156,7 +181,18 @@
           align="right"
         >
           <template #default="{ row }">
-            <span class="cde-num">{{ formatMontant(row.montant ?? 0) }}</span>
+            <el-tag
+              v-if="(row.montant ?? 0) === 0 && row.statutPaiement !== 'exonere'"
+              size="small"
+              type="warning"
+              effect="plain"
+            >
+              Tarif à définir
+            </el-tag>
+            <span
+              v-else
+              class="cde-num"
+            >{{ formatMontant(row.montant ?? 0) }}</span>
           </template>
         </el-table-column>
         <el-table-column
@@ -196,10 +232,19 @@
         </el-table-column>
         <el-table-column
           label="Actions"
-          width="210"
+          width="260"
           fixed="right"
         >
           <template #default="{ row }">
+            <el-button
+              v-if="peutModifierMontant(row)"
+              link
+              type="primary"
+              size="small"
+              @click="emit('modifier', row)"
+            >
+              Modifier
+            </el-button>
             <el-button
               v-if="canCashier && peutEncaisser(row)"
               link
@@ -238,7 +283,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { Refresh, Search } from '@element-plus/icons-vue'
+import { Refresh, Plus, Search } from '@element-plus/icons-vue'
 import {
   LABO_PAIEMENT_LABEL,
   useLaboratoire,
@@ -254,6 +299,8 @@ const emit = defineEmits<{
   payer: [row: LaboDemande]
   detail: [row: LaboDemande]
   recu: [row: LaboDemande]
+  create: []
+  modifier: [row: LaboDemande]
 }>()
 
 const { facturation, facturationLoading: loading, fetchFacturation } = useLaboratoire()
@@ -298,6 +345,13 @@ function peutEncaisser(row: LaboDemande): boolean {
     && resteLigne(row) > 0
 }
 
+function peutModifierMontant(row: LaboDemande): boolean {
+  return row.statut !== 'annule'
+    && row.statutPaiement !== 'exonere'
+    && row.statutPaiement !== 'paye'
+    && (row.montantPaye ?? 0) === 0
+}
+
 function statutType(statut?: LaboStatutPaiement): 'success' | 'info' | 'warning' | 'danger' {
   switch (statut) {
     case 'paye':
@@ -311,9 +365,9 @@ function statutType(statut?: LaboStatutPaiement): 'success' | 'info' | 'warning'
   }
 }
 
-/** Factures non annulées et réellement montantées. */
+/** Factures non annulées, y compris celles dont le tarif reste à définir (0 GNF). */
 const factures = computed(() => facturation.value.filter(
-  (row) => row.statut !== 'annule' && (row.montant ?? 0) > 0,
+  (row) => row.statut !== 'annule',
 ))
 
 const lignes = computed(() => factures.value.filter((row) => {
@@ -325,7 +379,8 @@ const totalFacture = computed(() => factures.value.reduce((sum, row) => sum + (r
 const totalEncaisse = computed(() => factures.value.reduce((sum, row) => sum + (row.montantPaye ?? 0), 0))
 const reste = computed(() => Math.max(0, totalFacture.value - totalEncaisse.value))
 const impayesCount = computed(() => factures.value.filter(
-  (row) => row.statutPaiement === 'non_paye' || row.statutPaiement === 'partiel',
+  (row) => (row.montant ?? 0) > 0
+    && (row.statutPaiement === 'non_paye' || row.statutPaiement === 'partiel'),
 ).length)
 const exonerations = computed(() => factures.value
   .filter((row) => row.statutPaiement === 'exonere')
@@ -339,7 +394,19 @@ async function load(): Promise<void> {
   })
 }
 
-defineExpose({ reload: load })
+/**
+ * Élargit la période affichée pour inclure une date donnée.
+ *
+ * Utilisé après la création d'une facture externe : si sa date prévue tombe
+ * hors de la période courante, elle resterait invisible malgré le succès.
+ */
+function revealDate(date?: string | null): void {
+  if (!date) return
+  if (!dateDebut.value || date < dateDebut.value) dateDebut.value = date
+  if (!dateFin.value || date > dateFin.value) dateFin.value = date
+}
+
+defineExpose({ reload: load, revealDate })
 
 onMounted(load)
 </script>
@@ -352,17 +419,5 @@ onMounted(load)
 .labo-facturation__numero {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
-}
-
-.labo-facturation__externe {
-  display: inline-block;
-  margin-right: 4px;
-  padding: 0 4px;
-  border-radius: 2px;
-  background: #fdf3d8;
-  color: #8a6d1f;
-  font-size: 10px;
-  font-weight: 700;
-  vertical-align: middle;
 }
 </style>

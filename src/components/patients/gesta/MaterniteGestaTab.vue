@@ -346,7 +346,7 @@
                 <button
                   type="button"
                   class="history-th-btn history-field-btn"
-                  @click.stop="forwardHistory('bilanInitial.examenPhysique.imc')"
+                  @click.stop="forwardHistory('donneesMaternelles.pregestationnels.imc')"
                   :aria-label="'Voir historique IMC prégestationnel'"
                   :title="'Voir historique IMC prégestationnel'"
                 >
@@ -376,10 +376,21 @@
           </el-col>
           <el-col :span="8">
             <el-form-item label="Prise de poids (kg) — calculée">
-              <el-input
-                :model-value="prisePoidsDisplay(draft.examenPhysique.poids, maternelles.pregestationnels.poidsPregestationnel)"
-                disabled
-              />
+              <div class="field-history">
+                <el-input
+                  :model-value="prisePoidsDisplay(draft.examenPhysique.poids, maternelles.pregestationnels.poidsPregestationnel)"
+                  disabled
+                />
+                <button
+                  type="button"
+                  class="history-th-btn history-field-btn"
+                  @click.stop="forwardHistory('bilanInitial.examenPhysique.prisePoids')"
+                  :aria-label="'Voir historique Prise de poids'"
+                  :title="'Voir historique Prise de poids'"
+                >
+                  <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+                </button>
+              </div>
             </el-form-item>
           </el-col>
         </el-row>
@@ -406,6 +417,15 @@
             <span class="history-collapse__title">{{ vitalEditingKey ? 'Modifier la mesure' : 'Enregistrer une mesure' }}</span>
             <el-badge v-if="(bilan.vitalSignsHistory || []).length" :value="(bilan.vitalSignsHistory || []).length" class="history-collapse__badge" />
           </div>
+          <button
+            type="button"
+            class="history-th-btn history-multi-btn"
+            @click.stop="forwardMultiHistory('vitals')"
+            :aria-label="'Voir courbes — Vitaux'"
+            :title="'Voir courbes — Vitaux'"
+          >
+            Voir courbes <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+          </button>
           <el-icon class="history-collapse__arrow" :class="{ 'history-collapse__arrow--open': vitalFormOpen }">
             <ArrowDown />
           </el-icon>
@@ -492,7 +512,7 @@
               <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('bilanInitial.examenPhysique.taSystolique')" :aria-label="'Voir historique TA'" :title="'Voir historique TA'">TA (mmHg) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
               <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('bilanInitial.examenPhysique.frequenceCardiaque')" :aria-label="'Voir historique Fréquence cardiaque'" :title="'Voir historique Fréquence cardiaque'">FC (bpm) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
               <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('bilanInitial.examenPhysique.saO2')" :aria-label="'Voir historique SaO2'" :title="'Voir historique SaO2'">SaO₂ (%) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
-              <th>Prise de poids (kg)</th>
+              <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('bilanInitial.examenPhysique.prisePoids')" :aria-label="'Voir historique Prise de poids'" :title="'Voir historique Prise de poids'">Prise de poids (kg) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
               <th />
             </tr>
           </thead>
@@ -564,7 +584,7 @@
 
 <script setup lang="ts">
 /* eslint-disable vue/no-mutating-props -- Écritures volontaires dans les objets réactifs partagés (bilan.examenPhysique / vitalSignsHistory) déclenchées par émission explicite de 'change' */
-import { ref, computed, nextTick } from 'vue'
+import { ref, computed, nextTick, inject, type Ref } from 'vue'
 import { Plus, ArrowDown, Delete, Edit, Clock } from '@element-plus/icons-vue'
 import { ElMessageBox } from 'element-plus'
 import type {
@@ -591,6 +611,7 @@ const props = withDefaults(defineProps<{
   bilan: CrcGestaFormData['bilanInitial']
   readonly?: boolean
   patientId?: string
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
 })
@@ -598,11 +619,24 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   change: []
   'open-history': [path: string]
+  'open-multi-history': [group: string]
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 function forwardHistory(path: string) {
   emit('open-history', path)
 }
+
+function forwardMultiHistory(group: string) {
+  emit('open-multi-history', group)
+}
+
+// Posé par le formulaire pendant les écritures de synchronisation : ces
+// mutations ne doivent pas être enregistrées comme modifications utilisateur.
+const vitalSyncInProgress = inject<Ref<boolean> | undefined>('vitalSyncInProgress', undefined)
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -669,14 +703,62 @@ const pregestationnelsPreviewFields = computed<FormPreviewField[]>(() => {
   const p = props.maternelles.pregestationnels
   const imc = imcPregestationnel(p.poidsPregestationnel, props.bilan.examenPhysique.taille)
   return [
-    { label: 'Gestité', value: p.gestite },
-    { label: 'Parité', value: p.parite },
-    { label: 'Césarienne', value: p.cesarienne },
-    { label: 'Fausse couche', value: p.fausseCouche },
-    { label: 'DDR', value: p.ddr ? formatDate(p.ddr) : '' },
-    { label: 'DPA', value: p.dpa ? formatDate(p.dpa) : '' },
-    { label: 'Poids prégestationnel', value: fmtNum(p.poidsPregestationnel, 'kg') },
-    { label: 'IMC prégestationnel', value: imc != null ? `${imc} kg/m²` : '' },
+    {
+      label: 'Gestité',
+      value: p.gestite,
+      key: 'donneesMaternelles.pregestationnels.gestite',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.gestite'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Parité',
+      value: p.parite,
+      key: 'donneesMaternelles.pregestationnels.parite',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.parite'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Césarienne',
+      value: p.cesarienne,
+      key: 'donneesMaternelles.pregestationnels.cesarienne',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.cesarienne'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Fausse couche',
+      value: p.fausseCouche,
+      key: 'donneesMaternelles.pregestationnels.fausseCouche',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.fausseCouche'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'DDR',
+      value: p.ddr ? formatDate(p.ddr) : '',
+      key: 'donneesMaternelles.pregestationnels.ddr',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.ddr'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'DPA',
+      value: p.dpa ? formatDate(p.dpa) : '',
+      key: 'donneesMaternelles.pregestationnels.dpa',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.dpa'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Poids prégestationnel',
+      value: fmtNum(p.poidsPregestationnel, 'kg'),
+      key: 'donneesMaternelles.pregestationnels.poidsPregestationnel',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.poidsPregestationnel'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'IMC prégestationnel',
+      value: imc != null ? `${imc} kg/m²` : '',
+      key: 'donneesMaternelles.pregestationnels.poidsPregestationnel',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.poidsPregestationnel'),
+      tracked: !!props.fieldMeta,
+    },
   ]
 })
 
@@ -692,16 +774,76 @@ const jourPreviewFields = computed<FormPreviewField[]>(() => {
   const imcAct = imcActuel(d.poids, d.taille)
   const prise = prisePoids(d.poids, props.maternelles.pregestationnels.poidsPregestationnel)
   return [
-    { label: 'Terme', value: terme },
-    { label: 'Poids', value: fmtNum(d.poids, 'kg') },
-    { label: 'Taille', value: fmtNum(d.taille, 'cm') },
-    { label: 'TA Systolique', value: fmtNum(d.taSystolique, 'mmHg') },
-    { label: 'TA Diastolique', value: fmtNum(d.taDiastolique, 'mmHg') },
-    { label: 'Fréquence cardiaque', value: fmtNum(d.frequenceCardiaque, 'bpm') },
-    { label: 'SaO₂', value: fmtNum(d.saO2, '%') },
-    { label: 'IMC prégestationnel', value: imcPre != null ? `${imcPre} kg/m²` : '' },
-    { label: 'IMC actuel', value: imcAct != null ? `${imcAct} kg/m²` : '' },
-    { label: 'Prise de poids', value: prise != null ? `${prise} kg` : '' },
+    {
+      label: 'Terme',
+      value: terme,
+      key: 'bilanInitial.examenPhysique.termeSa',
+      updatedAt: metaFor('bilanInitial.examenPhysique.termeSa'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Poids',
+      value: fmtNum(d.poids, 'kg'),
+      key: 'bilanInitial.examenPhysique.poids',
+      updatedAt: metaFor('bilanInitial.examenPhysique.poids'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Taille',
+      value: fmtNum(d.taille, 'cm'),
+      key: 'bilanInitial.examenPhysique.taille',
+      updatedAt: metaFor('bilanInitial.examenPhysique.taille'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'TA Systolique',
+      value: fmtNum(d.taSystolique, 'mmHg'),
+      key: 'bilanInitial.examenPhysique.taSystolique',
+      updatedAt: metaFor('bilanInitial.examenPhysique.taSystolique'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'TA Diastolique',
+      value: fmtNum(d.taDiastolique, 'mmHg'),
+      key: 'bilanInitial.examenPhysique.taDiastolique',
+      updatedAt: metaFor('bilanInitial.examenPhysique.taDiastolique'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Fréquence cardiaque',
+      value: fmtNum(d.frequenceCardiaque, 'bpm'),
+      key: 'bilanInitial.examenPhysique.frequenceCardiaque',
+      updatedAt: metaFor('bilanInitial.examenPhysique.frequenceCardiaque'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'SaO₂',
+      value: fmtNum(d.saO2, '%'),
+      key: 'bilanInitial.examenPhysique.saO2',
+      updatedAt: metaFor('bilanInitial.examenPhysique.saO2'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'IMC prégestationnel',
+      value: imcPre != null ? `${imcPre} kg/m²` : '',
+      key: 'donneesMaternelles.pregestationnels.poidsPregestationnel',
+      updatedAt: metaFor('donneesMaternelles.pregestationnels.poidsPregestationnel'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'IMC actuel',
+      value: imcAct != null ? `${imcAct} kg/m²` : '',
+      key: 'bilanInitial.examenPhysique.poids',
+      updatedAt: metaFor('bilanInitial.examenPhysique.poids'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Prise de poids',
+      value: prise != null ? `${prise} kg` : '',
+      key: 'bilanInitial.examenPhysique.poids',
+      updatedAt: metaFor('bilanInitial.examenPhysique.poids'),
+      tracked: !!props.fieldMeta,
+    },
   ]
 })
 
@@ -711,8 +853,17 @@ const facteursPreviewFields = computed<FormPreviewField[]>(() => [
     value: props.maternelles.facteursRisque?.length
       ? props.maternelles.facteursRisque.map(f => FACTEUR_RISQUE_LABELS[f] ?? f).join(', ')
       : '',
+    key: 'donneesMaternelles.facteursRisque',
+    updatedAt: metaFor('donneesMaternelles.facteursRisque'),
+    tracked: !!props.fieldMeta,
   },
-  { label: 'Autres facteurs de risque', value: props.maternelles.facteursRisqueAutres },
+  {
+    label: 'Autres facteurs de risque',
+    value: props.maternelles.facteursRisqueAutres,
+    key: 'donneesMaternelles.facteursRisqueAutres',
+    updatedAt: metaFor('donneesMaternelles.facteursRisqueAutres'),
+    tracked: !!props.fieldMeta,
+  },
 ])
 
 const vitalFormOpen = ref(false)
@@ -768,14 +919,19 @@ function snapshotExamen(): ParametresJourGesta {
 
 function saveVitalEntry() {
   if (props.readonly) return
-  if (!props.bilan.vitalSignsHistory) props.bilan.vitalSignsHistory = []
   const record = snapshotExamen()
-  if (vitalEditingKey.value) {
-    const idx = props.bilan.vitalSignsHistory.findIndex(e => e._key === vitalEditingKey.value)
-    if (idx !== -1) props.bilan.vitalSignsHistory[idx] = { ...props.bilan.vitalSignsHistory[idx], ...record }
-    vitalEditingKey.value = null
-  } else {
-    props.bilan.vitalSignsHistory.push({ _key: crypto.randomUUID(), date: currentIsoDateTime(), ...record })
+  if (vitalSyncInProgress) vitalSyncInProgress.value = true
+  try {
+    if (!props.bilan.vitalSignsHistory) props.bilan.vitalSignsHistory = []
+    if (vitalEditingKey.value) {
+      const idx = props.bilan.vitalSignsHistory.findIndex(e => e._key === vitalEditingKey.value)
+      if (idx !== -1) props.bilan.vitalSignsHistory[idx] = { ...props.bilan.vitalSignsHistory[idx], ...record }
+      vitalEditingKey.value = null
+    } else {
+      props.bilan.vitalSignsHistory.push({ _key: crypto.randomUUID(), date: currentIsoDateTime(), ...record })
+    }
+  } finally {
+    if (vitalSyncInProgress) queueMicrotask(() => { vitalSyncInProgress.value = false })
   }
   vitalFormOpen.value = false
   emit('change')
@@ -785,16 +941,21 @@ function editVitalEntry(key: string) {
   if (props.readonly) return
   const entry = (props.bilan.vitalSignsHistory || []).find(e => e._key === key)
   if (!entry) return
-  vitalEditingKey.value = key
-  const src = props.bilan.examenPhysique
-  src.termeSa = entry.termeSa
-  src.termeJours = entry.termeJours
-  src.poids = entry.poids
-  src.taille = entry.taille
-  src.taSystolique = entry.taSystolique
-  src.taDiastolique = entry.taDiastolique
-  src.frequenceCardiaque = entry.frequenceCardiaque
-  src.saO2 = entry.saO2
+  if (vitalSyncInProgress) vitalSyncInProgress.value = true
+  try {
+    vitalEditingKey.value = key
+    const src = props.bilan.examenPhysique
+    src.termeSa = entry.termeSa
+    src.termeJours = entry.termeJours
+    src.poids = entry.poids
+    src.taille = entry.taille
+    src.taSystolique = entry.taSystolique
+    src.taDiastolique = entry.taDiastolique
+    src.frequenceCardiaque = entry.frequenceCardiaque
+    src.saO2 = entry.saO2
+  } finally {
+    if (vitalSyncInProgress) queueMicrotask(() => { vitalSyncInProgress.value = false })
+  }
   vitalFormOpen.value = true
 }
 
@@ -810,8 +971,13 @@ async function deleteVitalEntry(key: string) {
       type: 'warning', confirmButtonText: 'Supprimer', cancelButtonText: 'Annuler',
     })
   } catch { return }
-  const idx = (props.bilan.vitalSignsHistory || []).findIndex(e => e._key === key)
-  if (idx !== -1) props.bilan.vitalSignsHistory.splice(idx, 1)
+  if (vitalSyncInProgress) vitalSyncInProgress.value = true
+  try {
+    const idx = (props.bilan.vitalSignsHistory || []).findIndex(e => e._key === key)
+    if (idx !== -1) props.bilan.vitalSignsHistory.splice(idx, 1)
+  } finally {
+    if (vitalSyncInProgress) queueMicrotask(() => { vitalSyncInProgress.value = false })
+  }
   emit('change')
 }
 
@@ -836,7 +1002,8 @@ function emitChange() {
   flex: 1 1 auto;
   min-width: 0;
 }
-.history-field-btn {
+.history-field-btn,
+.history-multi-btn {
   flex-shrink: 0;
   width: auto;
 }

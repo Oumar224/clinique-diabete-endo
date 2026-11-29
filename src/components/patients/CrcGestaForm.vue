@@ -32,26 +32,6 @@
     <DossierPatientHeader :contact-display="contactDisplay" :admission="formData.admission" :prominent="hideHeader" />
 
     <el-tabs v-model="activeTab" type="border-card" class="crc-form__tabs">
-      <el-tab-pane name="identite">
-        <template #label>
-          <span class="tab-label">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <rect x="1.5" y="1.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="0.8"/>
-              <path d="M4.5 4.5H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-              <path d="M4.5 7H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-              <path d="M4.5 9.5H7.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-            </svg>
-            <span>Identité</span>
-          </span>
-        </template>
-        <IdentiteObesiteTab
-          :data="formData.admission"
-          :infos="formData.informationsComplementaires"
-          :date-entree="formData.admission.dateEntree"
-          :readonly="readonly"
-          @change="onFieldChange"
-        />
-      </el-tab-pane>
       <el-tab-pane name="motif">
         <template #label>
           <span class="tab-label">
@@ -62,7 +42,7 @@
             <span>Motif &amp; diagnostic</span>
           </span>
         </template>
-        <MotifDiagnosticGestaTab :motif="formData.motifConsultation" :diagnostic="formData.diagnosticDiabete" :readonly="readonly" @change="onFieldChange" />
+        <MotifDiagnosticGestaTab :motif="formData.motifConsultation" :diagnostic="formData.diagnosticDiabete" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="maternite">
         <template #label>
@@ -73,7 +53,7 @@
             <span>Maternité</span>
           </span>
         </template>
-        <MaterniteGestaTab :maternelles="formData.donneesMaternelles" :bilan="formData.bilanInitial" :readonly="readonly" :patient-id="activePatient?.id ? String(activePatient.id) : ''" @change="onFieldChange" @open-history="openParameterHistory" />
+        <MaterniteGestaTab :maternelles="formData.donneesMaternelles" :bilan="formData.bilanInitial" :readonly="readonly" :patient-id="activePatient?.id ? String(activePatient.id) : ''" :field-meta="fieldMeta" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="equilibre">
         <template #label>
@@ -87,7 +67,7 @@
             <span>Équilibre</span>
           </span>
         </template>
-        <EquilibreGlycemiqueGestaTab :data="formData.equilibreGlycemique" :readonly="readonly" @change="onFieldChange" />
+        <EquilibreGlycemiqueGestaTab :data="formData.equilibreGlycemique" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="echo">
         <template #label>
@@ -99,7 +79,7 @@
             <span>Écho &amp; alertes</span>
           </span>
         </template>
-        <EchoComplicationsGestaTab :echo="formData.echoObstetricale" :complications="formData.complications" :readonly="readonly" @change="onFieldChange" />
+        <EchoComplicationsGestaTab :echo="formData.echoObstetricale" :complications="formData.complications" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="prise">
         <template #label>
@@ -111,7 +91,7 @@
             <span>Prise en charge</span>
           </span>
         </template>
-        <PriseEnChargeGestaTab :data="formData.priseEnCharge" :examen-clinique-texte="formData.examenCliniqueTexte" :readonly="readonly" @change="onFieldChange" @update:examen-clinique-texte="onExamenCliniqueChange" />
+        <PriseEnChargeGestaTab :data="formData.priseEnCharge" :examen-clinique-texte="formData.examenCliniqueTexte" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" @update:examen-clinique-texte="onExamenCliniqueChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="conclusion">
         <template #label>
@@ -128,7 +108,7 @@
             <span>Conclusion &amp; CAT</span>
           </span>
         </template>
-        <ConclusionGestaTab :data="formData.conclusion" :readonly="readonly" @change="onFieldChange" />
+        <ConclusionGestaTab :data="formData.conclusion" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="examens">
         <template #label>
@@ -140,7 +120,7 @@
             <span>Examens compl.</span>
           </span>
         </template>
-        <ExamensComplementairesTab :data="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" :readonly="readonly" @change="onFieldChange" />
+        <ExamensComplementairesTab :data="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="ordonnance">
         <template #label>
@@ -159,6 +139,7 @@
           :readonly="readonly"
           :patient-id="activePatient?.id"
           :date-entree="formData.admission.dateEntree"
+          :field-meta="fieldMeta"
           @generate="onOrdonnanceGenerate"
           @generate-item="onOrdonnanceGenerateItem"
           @change="onFieldChange"
@@ -249,11 +230,18 @@
       :loading="historyLoading"
       :entries="historyEntries"
     />
+
+    <ParameterMultiHistoryDialog
+      v-model="multiHistoryDialogOpen"
+      :title="multiHistoryTitle"
+      :series="multiHistorySeries"
+      :loading="multiHistoryLoading"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { CrcGestaFormData } from '@/types/crc-gesta'
 import { createDefaultFormData } from '@/types/crc-gesta'
@@ -263,7 +251,7 @@ import { useEncounters } from '@/composables/useEncounters'
 import { useExport } from '@/composables/useExport'
 import { useAuth } from '@/composables/useAuth'
 import { formatMedecinName } from '@/composables/useMedicalStaff'
-import IdentiteObesiteTab from './obesite/IdentiteObesiteTab.vue'
+import { changedLeafPaths } from '@/utils/field-meta'
 import MotifDiagnosticGestaTab from './gesta/MotifDiagnosticGestaTab.vue'
 import MaterniteGestaTab from './gesta/MaterniteGestaTab.vue'
 import EquilibreGlycemiqueGestaTab from './gesta/EquilibreGlycemiqueGestaTab.vue'
@@ -274,10 +262,11 @@ import ExamensComplementairesTab from './ExamensComplementairesTab.vue'
 import OrdonnanceSortieTab from './OrdonnanceSortieTab.vue'
 import AnnexeTab from './AnnexeTab.vue'
 import ParameterHistoryDialog from './ParameterHistoryDialog.vue'
+import ParameterMultiHistoryDialog, { type MultiHistorySeries } from './ParameterMultiHistoryDialog.vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
 import DossierPatientHeader from './DossierPatientHeader.vue'
-import { fetchParameterHistory, type ParameterHistoryEntry } from '@/composables/useParameterHistory'
-import { getParameterMeta, getFieldValue } from '@/utils/parameter-history'
+import { fetchParameterHistory, fetchParametersHistory, type ParameterHistoryEntry } from '@/composables/useParameterHistory'
+import { getParameterMeta, getFieldValue, PARAMETER_GROUPS, type ParameterGroupKey } from '@/utils/parameter-history'
 import { formatDate } from '@/utils/date'
 import { useOrdonnanceLibre } from '@/composables/useOrdonnanceLibre'
 
@@ -311,6 +300,54 @@ const annexeDocumentId = computed<string | null>(() => props.documentId || null)
 
 const formData = ref<CrcGestaFormData>(createDefaultFormData())
 
+// Consommé par les onglets qui écrivent dans une collection d'historique :
+// tant que le flag est posé, l'écriture de synchronisation n'est PAS enregistrée
+// comme modification utilisateur dans meta.champs.
+const vitalSyncInProgress = ref(false)
+provide('vitalSyncInProgress', vitalSyncInProgress)
+
+let lastDataSnapshot = ''
+let trackingArmed = false
+
+function takeDataSnapshot(): string {
+  const copy = JSON.parse(JSON.stringify(formData.value)) as Record<string, unknown>
+  delete copy.meta
+  return JSON.stringify(copy)
+}
+
+const fieldMeta = computed<Record<string, string>>(() => {
+  const out: Record<string, string> = {}
+  const champs = formData.value.meta?.champs
+  if (champs) {
+    for (const [path, entry] of Object.entries(champs)) {
+      if (entry?.updatedAt) out[path] = entry.updatedAt
+    }
+  }
+  return out
+})
+
+watch(formData, () => {
+  const current = takeDataSnapshot()
+  if (!trackingArmed) {
+    lastDataSnapshot = current
+    return
+  }
+  if (current === lastDataSnapshot) return
+  if (vitalSyncInProgress.value) {
+    vitalSyncInProgress.value = false
+    lastDataSnapshot = current
+    return
+  }
+  const prev = lastDataSnapshot ? (JSON.parse(lastDataSnapshot) as Record<string, unknown>) : {}
+  const curr = JSON.parse(current) as Record<string, unknown>
+  const now = new Date().toISOString()
+  for (const path of changedLeafPaths(prev, curr)) {
+    const entry = formData.value.meta.champs[path] ?? (formData.value.meta.champs[path] = { updatedAt: now })
+    entry.updatedAt = now
+  }
+  lastDataSnapshot = current
+}, { deep: true })
+
 onMounted(async () => {
   if (user.value) {
     formData.value.admission.interneIPANom = formatMedecinName(user.value as any)
@@ -334,9 +371,12 @@ onMounted(async () => {
       formData.value.admission.serviceAccueil = encounter.service_name || ''
     }
   } catch { /* silent */ }
+
+  lastDataSnapshot = takeDataSnapshot()
+  trackingArmed = true
 })
 
-const activeTab = ref('identite')
+const activeTab = ref('motif')
 const saving = ref(false)
 const signing = ref(false)
 const pdfLoading = ref(false)
@@ -445,6 +485,7 @@ function mergeFormData(val: Record<string, any>) {
       }
     }
   }
+  lastDataSnapshot = takeDataSnapshot()
 }
 
 function flattenFormData(data: CrcGestaFormData): Record<string, any> {
@@ -485,6 +526,63 @@ async function openParameterHistory(path: string) {
     historyDialogOpen.value = false
   } finally {
     if (historyDialogPath.value === path) historyLoading.value = false
+  }
+}
+
+const MULTI_GROUP_TITLES: Record<ParameterGroupKey, string> = {
+  vitals: 'Vitaux',
+  glasgow: 'Glasgow',
+  douleur: 'Douleur',
+  ficheTabac: 'Tabac',
+  ficheSubstance: 'Substance',
+  traitementMeds: 'Traitement – Médicaments',
+  traitementHabituel: 'Traitement habituel',
+  surveillance: 'Surveillance glycémique',
+  obesiteEvolution: 'Évolution pondérale',
+  obesiteSuivi: 'Suivi obésité',
+  equilibreGesta: 'Équilibre glycémique (grossesse)',
+  insulinotherapieGesta: 'Insulinothérapie (grossesse)',
+  conclusionGesta: 'Conclusion (grossesse)',
+}
+
+const multiHistoryDialogOpen = ref(false)
+const multiHistoryTitle = ref('')
+const multiHistorySeries = ref<MultiHistorySeries[]>([])
+const multiHistoryLoading = ref(false)
+let multiHistoryRequestId = 0
+
+function extractUnit(label: string): string | undefined {
+  const match = label.match(/\(([^)]+)\)\s*$/)
+  return match ? match[1].trim() : undefined
+}
+
+async function openMultiHistory(group: string) {
+  if (!(group in PARAMETER_GROUPS)) return
+  const key = group as ParameterGroupKey
+  const paths = PARAMETER_GROUPS[key]
+  const requestId = ++multiHistoryRequestId
+  multiHistoryTitle.value = `Historique CRC — ${MULTI_GROUP_TITLES[key]}`
+  multiHistorySeries.value = []
+  multiHistoryDialogOpen.value = true
+  multiHistoryLoading.value = true
+  try {
+    const byPath = await fetchParametersHistory(activePatient.value?.id, CRC_DOCUMENT_TYPE_CODES, paths)
+    if (requestId !== multiHistoryRequestId) return
+    multiHistorySeries.value = paths.map((path) => {
+      const meta = getParameterMeta(path)
+      const label = meta?.label ?? path
+      return {
+        path,
+        label,
+        unit: extractUnit(label),
+        entries: mergeWithCurrentEntries(path, byPath[path] ?? []),
+      }
+    })
+  } catch {
+    if (requestId !== multiHistoryRequestId) return
+    multiHistoryDialogOpen.value = false
+  } finally {
+    if (requestId === multiHistoryRequestId) multiHistoryLoading.value = false
   }
 }
 

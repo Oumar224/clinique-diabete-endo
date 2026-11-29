@@ -208,11 +208,17 @@ const props = withDefaults(defineProps<{
   projet: CrcObesiteFormData['projetTherapeutique']
   examenPhysique: CrcObesiteFormData['bilanInitial']['examenPhysique']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
+  fieldMeta: undefined,
 })
 
 const emit = defineEmits<{ change: [] }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -263,7 +269,7 @@ watch(
 )
 
 const examenPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Examen clinique', value: props.data.examenClinique || null, key: 'conclusion.examenClinique' },
+  { label: 'Examen clinique', value: props.data.examenClinique || null, key: 'conclusion.examenClinique', updatedAt: metaFor('conclusion.examenClinique'), tracked: !!props.fieldMeta },
 ])
 
 const TYPE_LABELS: Record<string, string> = {
@@ -276,12 +282,14 @@ const conclusionPreviewFields = computed<FormPreviewField[]>(() => [
     label: 'Type de conclusion',
     value: props.data.typeConclusion ? (TYPE_LABELS[props.data.typeConclusion] ?? props.data.typeConclusion) : null,
     key: 'conclusion.typeConclusion',
+    updatedAt: metaFor('conclusion.typeConclusion'),
+    tracked: !!props.fieldMeta,
   },
-  { label: 'IMC', value: props.data.imc != null ? `${props.data.imc} kg/m²` : null, key: 'conclusion.imc' },
-  { label: 'Origine', value: props.data.origine || null, key: 'conclusion.origine' },
-  { label: 'Terrain', value: props.data.terrain || null, key: 'conclusion.terrain' },
-  { label: 'Facteurs aggravants', value: props.data.facteursAggravants || null, key: 'conclusion.facteursAggravants' },
-  { label: 'Commentaires', value: props.data.commentaires || null, key: 'conclusion.commentaires' },
+  { label: 'IMC', value: props.data.imc != null ? `${props.data.imc} kg/m²` : null, key: 'bilanInitial.examenPhysique.poids', updatedAt: metaFor('bilanInitial.examenPhysique.poids'), tracked: !!props.fieldMeta },
+  { label: 'Origine', value: props.data.origine || null, key: 'conclusion.origine', updatedAt: metaFor('conclusion.origine'), tracked: !!props.fieldMeta },
+  { label: 'Terrain', value: props.data.terrain || null, key: 'conclusion.terrain', updatedAt: metaFor('conclusion.terrain'), tracked: !!props.fieldMeta },
+  { label: 'Facteurs aggravants', value: props.data.facteursAggravants || null, key: 'conclusion.facteursAggravants', updatedAt: metaFor('conclusion.facteursAggravants'), tracked: !!props.fieldMeta },
+  { label: 'Commentaires', value: props.data.commentaires || null, key: 'conclusion.commentaires', updatedAt: metaFor('conclusion.commentaires'), tracked: !!props.fieldMeta },
 ])
 
 const ETAPES_OPTIONS: Array<{ value: string; label: string }> = [
@@ -314,6 +322,8 @@ const projetPreviewFields = computed<FormPreviewField[]>(() => {
       label: 'Parcours sélectionné',
       value: props.projet.niveau != null ? (NIVEAU_LABELS[String(props.projet.niveau)] ?? `Niveau ${props.projet.niveau}`) : null,
       key: 'projetTherapeutique.niveau',
+      updatedAt: metaFor('projetTherapeutique.niveau'),
+      tracked: !!props.fieldMeta,
     },
   ]
   for (const niv of NIVEAUX) {
@@ -322,11 +332,15 @@ const projetPreviewFields = computed<FormPreviewField[]>(() => {
       label: `${niv.title} — étapes`,
       value: n.etapes?.length ? n.etapes.map((e) => ETAPES_LABELS[e] ?? e).join(' ; ') : null,
       key: `projetTherapeutique.niveaux.${niv.key}.etapes`,
+      updatedAt: metaFor(`projetTherapeutique.niveaux.${niv.key}.etapes`),
+      tracked: !!props.fieldMeta,
     })
     fields.push({
       label: `${niv.title} — commentaire`,
       value: n.commentaire || null,
       key: `projetTherapeutique.niveaux.${niv.key}.commentaire`,
+      updatedAt: metaFor(`projetTherapeutique.niveaux.${niv.key}.commentaire`),
+      tracked: !!props.fieldMeta,
     })
   }
   return fields

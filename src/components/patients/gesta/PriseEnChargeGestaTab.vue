@@ -82,13 +82,24 @@
                   <el-input v-model="line.insuline" :disabled="readonly" placeholder="Insuline" />
                 </td>
                 <td>
-                  <el-input-number
-                    v-model="line.dose"
-                    :min="0"
-                    :precision="0"
-                    :disabled="readonly"
-                    controls-position="right"
-                  />
+                  <div class="field-history">
+                    <el-input-number
+                      v-model="line.dose"
+                      :min="0"
+                      :precision="0"
+                      :disabled="readonly"
+                      controls-position="right"
+                    />
+                    <button
+                      type="button"
+                      class="history-th-btn history-field-btn"
+                      @click.stop="forwardHistory('priseEnCharge.insulines.dose')"
+                      :aria-label="'Voir historique Insulines (doses)'"
+                      :title="'Voir historique Insulines (doses)'"
+                    >
+                      <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+                    </button>
+                  </div>
                 </td>
                 <td>
                   <el-input v-model="line.horaire" :disabled="readonly" placeholder="Horaire" />
@@ -135,6 +146,17 @@
       @save="emit('change')"
     >
       <template #default="{ draft }">
+        <div class="history-table-toolbar">
+          <button
+            type="button"
+            class="history-th-btn history-multi-btn"
+            @click.stop="forwardMultiHistory('insulinotherapieGesta')"
+            :aria-label="'Voir courbes — Insulinothérapie (grossesse)'"
+            :title="'Voir courbes — Insulinothérapie (grossesse)'"
+          >
+            Voir courbes <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+          </button>
+        </div>
         <el-form-item label="Variante du protocole">
           <el-radio-group v-model="draft.protocole.variante" :disabled="readonly">
             <el-radio value="insulatard">Insuline semi-lente Insulatard</el-radio>
@@ -145,26 +167,48 @@
         <el-row v-if="draft.protocole.variante === 'insulatard'" :gutter="16">
           <el-col :span="8">
             <el-form-item label="Insulatard — dose du matin (UI)">
-              <el-input-number
-                v-model="draft.protocole.insulatardMatin"
-                :min="0"
-                :precision="0"
-                controls-position="right"
-                style="width:100%"
-                :disabled="readonly"
-              />
+              <div class="field-history">
+                <el-input-number
+                  v-model="draft.protocole.insulatardMatin"
+                  :min="0"
+                  :precision="0"
+                  controls-position="right"
+                  style="width:100%"
+                  :disabled="readonly"
+                />
+                <button
+                  type="button"
+                  class="history-th-btn history-field-btn"
+                  @click.stop="forwardHistory('priseEnCharge.protocole.insulatardMatin')"
+                  :aria-label="'Voir historique Insulatard – matin'"
+                  :title="'Voir historique Insulatard – matin'"
+                >
+                  <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+                </button>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="8">
             <el-form-item label="Insulatard — dose du soir (UI)">
-              <el-input-number
-                v-model="draft.protocole.insulatardSoir"
-                :min="0"
-                :precision="0"
-                controls-position="right"
-                style="width:100%"
-                :disabled="readonly"
-              />
+              <div class="field-history">
+                <el-input-number
+                  v-model="draft.protocole.insulatardSoir"
+                  :min="0"
+                  :precision="0"
+                  controls-position="right"
+                  style="width:100%"
+                  :disabled="readonly"
+                />
+                <button
+                  type="button"
+                  class="history-th-btn history-field-btn"
+                  @click.stop="forwardHistory('priseEnCharge.protocole.insulatardSoir')"
+                  :aria-label="'Voir historique Insulatard – soir'"
+                  :title="'Voir historique Insulatard – soir'"
+                >
+                  <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+                </button>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -184,14 +228,25 @@
         <el-row v-if="draft.protocole.variante === 'lente'" :gutter="16">
           <el-col :span="8">
             <el-form-item label="Insuline lente — dose du soir (UI)">
-              <el-input-number
-                v-model="draft.protocole.lenteSoir"
-                :min="0"
-                :precision="0"
-                controls-position="right"
-                style="width:100%"
-                :disabled="readonly"
-              />
+              <div class="field-history">
+                <el-input-number
+                  v-model="draft.protocole.lenteSoir"
+                  :min="0"
+                  :precision="0"
+                  controls-position="right"
+                  style="width:100%"
+                  :disabled="readonly"
+                />
+                <button
+                  type="button"
+                  class="history-th-btn history-field-btn"
+                  @click.stop="forwardHistory('priseEnCharge.protocole.lenteSoir')"
+                  :aria-label="'Voir historique Insuline lente – soir'"
+                  :title="'Voir historique Insuline lente – soir'"
+                >
+                  <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+                </button>
+              </div>
             </el-form-item>
           </el-col>
           <el-col :span="8">
@@ -318,7 +373,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, reactive, ref, watch } from 'vue'
-import { Delete, Plus } from '@element-plus/icons-vue'
+import { Delete, Plus, Clock } from '@element-plus/icons-vue'
 import type { CrcGestaFormData, LigneInsulineGesta } from '@/types/crc-gesta'
 import { TRAITEMENT_LABELS } from '@/types/crc-gesta'
 import {
@@ -336,6 +391,7 @@ const props = withDefaults(defineProps<{
   data: CrcGestaFormData['priseEnCharge']
   examenCliniqueTexte: string
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
 })
@@ -343,7 +399,21 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   change: []
   'update:examenCliniqueTexte': [value: string]
+  'open-history': [path: string]
+  'open-multi-history': [group: string]
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
+
+function forwardHistory(path: string) {
+  emit('open-history', path)
+}
+
+function forwardMultiHistory(group: string) {
+  emit('open-multi-history', group)
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -369,10 +439,19 @@ const traitementPreviewFields = computed<FormPreviewField[]>(() => {
       value: props.data.traitements?.length
         ? props.data.traitements.map(t => TRAITEMENT_LABELS[t] ?? t).join(', ')
         : '',
+      key: 'priseEnCharge.traitements',
+      updatedAt: metaFor('priseEnCharge.traitements'),
+      tracked: !!props.fieldMeta,
     },
   ]
   if (props.data.autreDetail?.trim()) {
-    fields.push({ label: 'Autre traitement', value: props.data.autreDetail })
+    fields.push({
+      label: 'Autre traitement',
+      value: props.data.autreDetail,
+      key: 'priseEnCharge.autreDetail',
+      updatedAt: metaFor('priseEnCharge.autreDetail'),
+      tracked: !!props.fieldMeta,
+    })
   }
   return fields
 })
@@ -381,6 +460,9 @@ const insulinesPreviewFields = computed<FormPreviewField[]>(() =>
   (props.data.insulines ?? []).map((line, i) => ({
     label: `Insuline ${i + 1}`,
     value: `${line.insuline?.trim() || '—'} — ${line.dose != null ? `${line.dose} UI` : '—'} — ${line.horaire?.trim() || '—'}`,
+    key: 'priseEnCharge.insulines',
+    updatedAt: metaFor('priseEnCharge.insulines'),
+    tracked: !!props.fieldMeta,
   })),
 )
 
@@ -400,19 +482,49 @@ const protocolePreviewFields = computed<FormPreviewField[]>(() => {
     : p.variante === 'lente'
       ? `Soir : ${doseText(p.lenteSoir)}`
       : ''
+  const doseKey = p.variante === 'lente'
+    ? 'priseEnCharge.protocole.lenteSoir'
+    : 'priseEnCharge.protocole.insulatardMatin'
   return [
     {
       label: 'Variante',
       value: p.variante ? (VARIANTE_LABELS[p.variante] ?? p.variante) : '',
+      key: 'priseEnCharge.protocole.variante',
+      updatedAt: metaFor('priseEnCharge.protocole.variante'),
+      tracked: !!props.fieldMeta,
     },
-    { label: 'Doses', value: doses },
-    { label: 'Date de remise', value: p.dateRemise ? formatDate(p.dateRemise) : '' },
-    { label: 'Commentaires', value: p.commentaires },
+    {
+      label: 'Doses',
+      value: doses,
+      key: doseKey,
+      updatedAt: metaFor(doseKey),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Date de remise',
+      value: p.dateRemise ? formatDate(p.dateRemise) : '',
+      key: 'priseEnCharge.protocole.dateRemise',
+      updatedAt: metaFor('priseEnCharge.protocole.dateRemise'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Commentaires',
+      value: p.commentaires,
+      key: 'priseEnCharge.protocole.commentaires',
+      updatedAt: metaFor('priseEnCharge.protocole.commentaires'),
+      tracked: !!props.fieldMeta,
+    },
   ]
 })
 
 const examenPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Examen physique', value: props.examenCliniqueTexte },
+  {
+    label: 'Examen physique',
+    value: props.examenCliniqueTexte,
+    key: 'examenCliniqueTexte',
+    updatedAt: metaFor('examenCliniqueTexte'),
+    tracked: !!props.fieldMeta,
+  },
 ])
 
 // Mutation en place du tableau édité (le draft), comme addTentative dans
@@ -560,5 +672,55 @@ function onExamenSave() {
 .protocole-rules li {
   margin-bottom: 3px;
   line-height: 1.45;
+}
+.history-table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.field-history {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.field-history :deep(.el-input-number) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.history-field-btn,
+.history-multi-btn {
+  flex-shrink: 0;
+  width: auto;
+}
+.history-th-btn {
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.history-th-btn:hover .history-th-icon {
+  opacity: 0.7;
+}
+.history-th-btn:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.history-th-icon {
+  cursor: pointer;
+  color: var(--el-color-primary);
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.history-th-icon:hover {
+  opacity: 0.7;
 }
 </style>

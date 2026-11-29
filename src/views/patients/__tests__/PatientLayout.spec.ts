@@ -45,6 +45,7 @@ vi.mock('@element-plus/icons-vue', () => ({
   HomeFilled: { render: () => {} },
   Calendar: { render: () => {} },
   Money: { render: () => {} },
+  Document: { render: () => {} },
 }))
 
 vi.mock('@/composables/usePatientContext', () => ({

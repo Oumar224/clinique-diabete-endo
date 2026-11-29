@@ -51,6 +51,7 @@
           :style="iframeStyle"
           frameborder="0"
           sandbox="allow-same-origin"
+          @load="onIframeLoad"
         />
       </div>
       <el-empty v-else description="Aucun document à afficher" />
@@ -169,6 +170,9 @@ async function loadPreview() {
   const token = ++loadToken
   loading.value = true
   htmlContent.value = null
+  // Le conteneur d'aperçu conserve son scrollTop entre deux documents : sans
+  // ce reset, le haut de la page (en-tête / titre) reste hors du viewport.
+  if (contentRef.value) contentRef.value.scrollTop = 0
   manualZoom.value = false
   zoom.value = baseZoom.value
   try {
@@ -225,6 +229,19 @@ function printPreview() {
   if (iframeRef.value?.contentWindow) {
     iframeRef.value.contentWindow.print()
   }
+}
+
+/**
+ * L'aperçu doit toujours s'ouvrir en haut de page. Le navigateur peut
+ * restaurer une position de défilement sur le frame ou sur le conteneur
+ * lorsque le srcdoc change (ouverture successive de plusieurs documents) ;
+ * on la réinitialise dès que le nouveau document est prêt.
+ */
+function onIframeLoad() {
+  if (iframeRef.value?.contentWindow) {
+    iframeRef.value.contentWindow.scrollTo(0, 0)
+  }
+  if (contentRef.value) contentRef.value.scrollTop = 0
 }
 
 function handleClosed() {

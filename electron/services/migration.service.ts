@@ -117,6 +117,8 @@ import * as CreateLaboPaiements from '../migrations/122-create-labo-paiements'
 import * as LabExamPrix from '../migrations/123-lab-exam-prix'
 import * as SeedCrcObesite from '../migrations/124-seed-crc-obesite'
 import * as SeedCrcGesta from '../migrations/125-seed-crc-gesta'
+import * as CreateBlankForms from '../migrations/126-create-blank-forms'
+import * as SeedBlankFormTemplates from '../migrations/127-seed-blank-form-templates'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -237,6 +239,8 @@ export const MIGRATIONS: Record<string, Migration> = {
   '123-lab-exam-prix': LabExamPrix,
   '124-seed-crc-obesite': SeedCrcObesite,
   '125-seed-crc-gesta': SeedCrcGesta,
+  '126-create-blank-forms': CreateBlankForms,
+  '127-seed-blank-form-templates': SeedBlankFormTemplates,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

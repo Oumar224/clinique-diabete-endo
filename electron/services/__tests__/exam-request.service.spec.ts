@@ -327,6 +327,77 @@ describe('ExamRequestService', () => {
     await expect(service.delete(99999)).rejects.toThrow('Demande introuvable')
   })
 
+  // ─── Demandes déjà encaissées : analyses et suppression verrouillées ──
+
+  async function insertLaboPaiement(examRequestId: number): Promise<void> {
+    const db = container.resolve(AppDatabaseDatasource).getInstance()
+    await db
+      .insertInto('labo_paiements')
+      .values({
+        exam_request_id: examRequestId,
+        montant: 5_000,
+        mode_paiement: 'espece',
+        date_paiement: new Date().toISOString().slice(0, 10),
+      } as never)
+      .execute()
+  }
+
+  it('should refuse to change analyses of an already paid request', async () => {
+    const service = container.resolve(ExamRequestService)
+    const patientId = await createTestPatient()
+
+    const created = await service.create(ExamRequestEntity.fromDto({
+      patientId,
+      type: 'laboratoire',
+      statut: 'en_attente',
+      examIds: [1],
+    }))
+    await insertLaboPaiement(created.id!)
+
+    await expect(service.update(ExamRequestEntity.fromDto({
+      id: created.id,
+      patientId,
+      type: 'laboratoire',
+      examIds: [2],
+    }))).rejects.toThrow('Impossible de modifier les analyses : des encaissements existent déjà.')
+  })
+
+  it('should refuse to cancel an already paid request', async () => {
+    const service = container.resolve(ExamRequestService)
+    const patientId = await createTestPatient()
+
+    const created = await service.create(ExamRequestEntity.fromDto({
+      patientId,
+      type: 'laboratoire',
+      statut: 'en_attente',
+    }))
+    await insertLaboPaiement(created.id!)
+
+    await expect(service.update(ExamRequestEntity.fromDto({
+      id: created.id,
+      patientId,
+      type: 'laboratoire',
+      statut: 'annule',
+    }))).rejects.toThrow('Impossible d’annuler une demande déjà encaissée.')
+  })
+
+  it('should refuse to delete an already paid request', async () => {
+    const service = container.resolve(ExamRequestService)
+    const patientId = await createTestPatient()
+
+    const created = await service.create(ExamRequestEntity.fromDto({
+      patientId,
+      type: 'laboratoire',
+      statut: 'en_attente',
+    }))
+    await insertLaboPaiement(created.id!)
+
+    await expect(service.delete(created.id!)).rejects.toThrow(
+      'Impossible de supprimer une demande déjà encaissée.',
+    )
+    expect(await service.getById(created.id!)).not.toBeNull()
+  })
+
   // ─── Specialty join in listByPatient ─────────────────────────────
 
   it('should include specialty_name when listing avis requests', async () => {
@@ -378,6 +449,18 @@ describe('ExamRequestService', () => {
     expect(back.specialtyId).toBe(5)
     expect(back.specialite).toBe('Cardiologie')
     expect(back.statut).toBe('en_attente')
+  })
+
+  it('tolère un exam_ids corrompu sans lever d’erreur', () => {
+    const entity = new ExamRequestEntity()
+    entity.exam_ids = '{not-json'
+    expect(ExamRequestEntity.toDto(entity).examIds).toEqual([])
+
+    entity.exam_ids = '[1, "2", 0, -3, "x"]'
+    expect(ExamRequestEntity.toDto(entity).examIds).toEqual([1, 2])
+
+    entity.exam_ids = null as never
+    expect(ExamRequestEntity.toDto(entity).examIds).toEqual([])
   })
 
   // ─── FK Validation ───────────────────────────────────────────────

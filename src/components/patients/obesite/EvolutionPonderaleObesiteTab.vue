@@ -2,14 +2,25 @@
 <template>
   <el-form label-position="top" class="tab-form">
     <CollapsibleSection :ref="setSectionRefCapture" title="Évolution pondérale et de la répartition de l’obésité" :default-open="true">
+      <div class="history-table-toolbar">
+        <button
+          type="button"
+          class="history-th-btn history-multi-btn"
+          @click.stop="forwardMultiHistory('obesiteEvolution')"
+          :aria-label="'Voir courbes — Évolution pondérale'"
+          :title="'Voir courbes — Évolution pondérale'"
+        >
+          Voir courbes <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+        </button>
+      </div>
       <div class="history-table-wrap">
         <table class="history-table">
           <thead>
             <tr>
               <th>Date de consultation</th>
-              <th>Poids (kg)</th>
-              <th>IMC (kg/m²)</th>
-              <th>Tour de taille (cm)</th>
+              <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('evolutionPonderale.lignes.poids')" :aria-label="'Voir historique Poids'" :title="'Voir historique Poids'">Poids (kg) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
+              <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('evolutionPonderale.lignes.imc')" :aria-label="'Voir historique IMC'" :title="'Voir historique IMC'">IMC (kg/m²) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
+              <th><button type="button" class="history-th-btn" @click.stop="forwardHistory('evolutionPonderale.lignes.tourTaille')" :aria-label="'Voir historique Tour de taille'" :title="'Voir historique Tour de taille'">Tour de taille (cm) <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon></button></th>
               <th>Tour de hanche (cm)</th>
               <th>Commentaires</th>
               <th />
@@ -125,7 +136,7 @@
 <script setup lang="ts">
 /* eslint-disable vue/no-mutating-props -- Mutations en place du tableau de lignes partagé par référence avec le parent (push/splice/v-model), déclenchées par émission explicite de 'change' */
 import { ref, computed, nextTick } from 'vue'
-import { Plus, Delete } from '@element-plus/icons-vue'
+import { Plus, Delete, Clock } from '@element-plus/icons-vue'
 import type { CrcObesiteFormData, EvolutionPonderaleLigne } from '@/types/crc-obesite'
 import { calcIMC } from '@/utils/medical-calculations'
 import CollapsibleSection from '@/components/common/CollapsibleSection.vue'
@@ -134,11 +145,29 @@ import FormPreview, { type FormPreviewField } from '@/components/common/FormPrev
 const props = withDefaults(defineProps<{
   data: CrcObesiteFormData['evolutionPonderale']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
+  fieldMeta: undefined,
 })
 
-const emit = defineEmits<{ change: [] }>()
+const emit = defineEmits<{
+  change: []
+  'open-history': [path: string]
+  'open-multi-history': [group: string]
+}>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
+
+function forwardHistory(path: string) {
+  emit('open-history', path)
+}
+
+function forwardMultiHistory(group: string) {
+  emit('open-multi-history', group)
+}
 
 const sectionRef = ref<InstanceType<typeof CollapsibleSection> | null>(null)
 
@@ -176,7 +205,9 @@ const evolutionPreviewFields = computed<FormPreviewField[]>(() =>
     ]
       .filter(Boolean)
       .join(' · ') || null,
-    key: `evolutionPonderale.lignes.${l._key}`,
+    key: 'evolutionPonderale.lignes',
+    updatedAt: metaFor('evolutionPonderale.lignes'),
+    tracked: !!props.fieldMeta,
   })),
 )
 
@@ -235,6 +266,42 @@ function removeLigne(l: EvolutionPonderaleLigne): void {
   font-size: 11px;
   color: var(--el-text-color-secondary);
   font-style: italic;
+}
+.history-table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.history-multi-btn {
+  width: auto;
+}
+.history-th-btn {
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.history-th-btn:hover .history-th-icon {
+  opacity: 0.7;
+}
+.history-th-btn:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.history-th-icon {
+  cursor: pointer;
+  color: var(--el-color-primary);
+  vertical-align: middle;
+  margin-left: 4px;
 }
 .history-table-wrap {
   margin-bottom: 16px;

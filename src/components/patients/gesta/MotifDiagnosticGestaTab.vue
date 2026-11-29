@@ -204,6 +204,7 @@ const props = withDefaults(defineProps<{
   motif: CrcGestaFormData['motifConsultation']
   diagnostic: CrcGestaFormData['diagnosticDiabete']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
 })
@@ -211,6 +212,10 @@ const props = withDefaults(defineProps<{
 const emit = defineEmits<{
   change: []
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -239,11 +244,20 @@ const typePreviewFields = computed<FormPreviewField[]>(() => [
     value: props.motif.typeConsultation
       ? (TYPE_CONSULTATION_LABELS[props.motif.typeConsultation as keyof typeof TYPE_CONSULTATION_LABELS] ?? props.motif.typeConsultation)
       : '',
+    key: 'motifConsultation.typeConsultation',
+    updatedAt: metaFor('motifConsultation.typeConsultation'),
+    tracked: !!props.fieldMeta,
   },
 ])
 
 const plaintesPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Plaintes du jour', value: props.motif.plaintes },
+  {
+    label: 'Plaintes du jour',
+    value: props.motif.plaintes,
+    key: 'motifConsultation.plaintes',
+    updatedAt: metaFor('motifConsultation.plaintes'),
+    tracked: !!props.fieldMeta,
+  },
 ])
 
 const diagnosticPreviewFields = computed<FormPreviewField[]>(() => {
@@ -252,22 +266,58 @@ const diagnosticPreviewFields = computed<FormPreviewField[]>(() => {
     ? `${d.termeSaDiagnostic} SA${d.termeJoursDiagnostic ? ` + ${d.termeJoursDiagnostic} j` : ''}`
     : ''
   return [
-    { label: 'Date du diagnostic', value: d.dateDiagnostic ? formatDate(d.dateDiagnostic) : '' },
-    { label: 'Terme au diagnostic', value: terme },
+    {
+      label: 'Date du diagnostic',
+      value: d.dateDiagnostic ? formatDate(d.dateDiagnostic) : '',
+      key: 'diagnosticDiabete.dateDiagnostic',
+      updatedAt: metaFor('diagnosticDiabete.dateDiagnostic'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Terme au diagnostic',
+      value: terme,
+      key: 'diagnosticDiabete.termeSaDiagnostic',
+      updatedAt: metaFor('diagnosticDiabete.termeSaDiagnostic'),
+      tracked: !!props.fieldMeta,
+    },
     {
       label: 'Mode de diagnostic',
       value: d.modeDiagnostic?.length
         ? d.modeDiagnostic.map(m => MODE_DIAGNOSTIC_LABELS[m] ?? m).join(', ')
         : '',
+      key: 'diagnosticDiabete.modeDiagnostic',
+      updatedAt: metaFor('diagnosticDiabete.modeDiagnostic'),
+      tracked: !!props.fieldMeta,
     },
-    { label: 'Glycémie à jeun', value: fmtNum(d.glycemieJeun, 'g/L') },
-    { label: 'Glycémie PP à 1 heure', value: fmtNum(d.glycemiePost1h, 'g/L') },
-    { label: 'Glycémie PP à 2 heures', value: fmtNum(d.glycemiePost2h, 'g/L') },
+    {
+      label: 'Glycémie à jeun',
+      value: fmtNum(d.glycemieJeun, 'g/L'),
+      key: 'diagnosticDiabete.glycemieJeun',
+      updatedAt: metaFor('diagnosticDiabete.glycemieJeun'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Glycémie PP à 1 heure',
+      value: fmtNum(d.glycemiePost1h, 'g/L'),
+      key: 'diagnosticDiabete.glycemiePost1h',
+      updatedAt: metaFor('diagnosticDiabete.glycemiePost1h'),
+      tracked: !!props.fieldMeta,
+    },
+    {
+      label: 'Glycémie PP à 2 heures',
+      value: fmtNum(d.glycemiePost2h, 'g/L'),
+      key: 'diagnosticDiabete.glycemiePost2h',
+      updatedAt: metaFor('diagnosticDiabete.glycemiePost2h'),
+      tracked: !!props.fieldMeta,
+    },
     {
       label: 'Diagnostic retenu',
       value: d.diagnosticRetenu
         ? (DIAGNOSTIC_RETENU_LABELS[d.diagnosticRetenu as keyof typeof DIAGNOSTIC_RETENU_LABELS] ?? d.diagnosticRetenu)
         : '',
+      key: 'diagnosticDiabete.diagnosticRetenu',
+      updatedAt: metaFor('diagnosticDiabete.diagnosticRetenu'),
+      tracked: !!props.fieldMeta,
     },
   ]
 })

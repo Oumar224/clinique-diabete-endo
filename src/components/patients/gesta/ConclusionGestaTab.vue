@@ -46,14 +46,36 @@
       @save="emit('change')"
     >
       <template #default="{ draft }">
+        <div class="history-table-toolbar">
+          <button
+            type="button"
+            class="history-th-btn history-multi-btn"
+            @click.stop="forwardMultiHistory('conclusionGesta')"
+            :aria-label="'Voir courbes — Conclusion (grossesse)'"
+            :title="'Voir courbes — Conclusion (grossesse)'"
+          >
+            Voir courbes <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+          </button>
+        </div>
         <el-form-item label="Décision thérapeutique">
-          <el-radio-group v-model="draft.decision" :disabled="readonly">
-            <el-radio value="maintien">{{ DECISION_LABELS.maintien }}</el-radio>
-            <el-radio value="adaptation">{{ DECISION_LABELS.adaptation }}</el-radio>
-            <el-radio value="introduction_insuline">{{ DECISION_LABELS.introduction_insuline }}</el-radio>
-            <el-radio value="renforcement_mhd">{{ DECISION_LABELS.renforcement_mhd }}</el-radio>
-            <el-radio value="autre">{{ DECISION_LABELS.autre }}</el-radio>
-          </el-radio-group>
+          <div class="field-history">
+            <el-radio-group v-model="draft.decision" :disabled="readonly">
+              <el-radio value="maintien">{{ DECISION_LABELS.maintien }}</el-radio>
+              <el-radio value="adaptation">{{ DECISION_LABELS.adaptation }}</el-radio>
+              <el-radio value="introduction_insuline">{{ DECISION_LABELS.introduction_insuline }}</el-radio>
+              <el-radio value="renforcement_mhd">{{ DECISION_LABELS.renforcement_mhd }}</el-radio>
+              <el-radio value="autre">{{ DECISION_LABELS.autre }}</el-radio>
+            </el-radio-group>
+            <button
+              type="button"
+              class="history-th-btn history-field-btn"
+              @click.stop="forwardHistory('conclusion.decision')"
+              :aria-label="'Voir historique Décision thérapeutique'"
+              :title="'Voir historique Décision thérapeutique'"
+            >
+              <el-icon :size="14" class="history-th-icon" aria-hidden="true"><Clock /></el-icon>
+            </button>
+          </div>
         </el-form-item>
         <el-form-item v-if="draft.decision === 'autre'" label="Autre décision (préciser)">
           <el-input
@@ -206,6 +228,7 @@
 
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
+import { Clock } from '@element-plus/icons-vue'
 import type { CrcGestaFormData } from '@/types/crc-gesta'
 import { DECISION_LABELS, SUIVI_LABELS } from '@/types/crc-gesta'
 import { formatDate } from '@/utils/date'
@@ -216,13 +239,28 @@ import type { FormPreviewField } from '@/components/common/FormPreview.vue'
 const props = withDefaults(defineProps<{
   data: CrcGestaFormData['conclusion']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
 })
 
 const emit = defineEmits<{
   change: []
+  'open-history': [path: string]
+  'open-multi-history': [group: string]
 }>()
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
+
+function forwardHistory(path: string) {
+  emit('open-history', path)
+}
+
+function forwardMultiHistory(group: string) {
+  emit('open-multi-history', group)
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -242,7 +280,13 @@ async function openSection(key: string) {
 }
 
 const synthesePreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Synthèse clinique', value: props.data.syntheseClinique },
+  {
+    label: 'Synthèse clinique',
+    value: props.data.syntheseClinique,
+    key: 'conclusion.syntheseClinique',
+    updatedAt: metaFor('conclusion.syntheseClinique'),
+    tracked: !!props.fieldMeta,
+  },
 ])
 
 const decisionPreviewFields = computed<FormPreviewField[]>(() => {
@@ -252,10 +296,19 @@ const decisionPreviewFields = computed<FormPreviewField[]>(() => {
       value: props.data.decision
         ? (DECISION_LABELS[props.data.decision as keyof typeof DECISION_LABELS] ?? props.data.decision)
         : '',
+      key: 'conclusion.decision',
+      updatedAt: metaFor('conclusion.decision'),
+      tracked: !!props.fieldMeta,
     },
   ]
   if (props.data.decisionAutre?.trim()) {
-    fields.push({ label: 'Autre décision', value: props.data.decisionAutre })
+    fields.push({
+      label: 'Autre décision',
+      value: props.data.decisionAutre,
+      key: 'conclusion.decisionAutre',
+      updatedAt: metaFor('conclusion.decisionAutre'),
+      tracked: !!props.fieldMeta,
+    })
   }
   return fields
 })
@@ -265,16 +318,43 @@ function ouiNon(value: boolean): string {
 }
 
 const conseilsPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Conseils nutritionnels', value: ouiNon(props.data.conseilsNutritionnels) },
-  { label: 'Activité physique', value: ouiNon(props.data.activitePhysique) },
-  { label: 'Éducation autosurveillance / hypoglycémies', value: ouiNon(props.data.educationAutosurveillance) },
+  {
+    label: 'Conseils nutritionnels',
+    value: ouiNon(props.data.conseilsNutritionnels),
+    key: 'conclusion.conseilsNutritionnels',
+    updatedAt: metaFor('conclusion.conseilsNutritionnels'),
+    tracked: !!props.fieldMeta,
+  },
+  {
+    label: 'Activité physique',
+    value: ouiNon(props.data.activitePhysique),
+    key: 'conclusion.activitePhysique',
+    updatedAt: metaFor('conclusion.activitePhysique'),
+    tracked: !!props.fieldMeta,
+  },
+  {
+    label: 'Éducation autosurveillance / hypoglycémies',
+    value: ouiNon(props.data.educationAutosurveillance),
+    key: 'conclusion.educationAutosurveillance',
+    updatedAt: metaFor('conclusion.educationAutosurveillance'),
+    tracked: !!props.fieldMeta,
+  },
 ])
 
 const commentairesPreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Commentaires', value: props.data.commentaires },
+  {
+    label: 'Commentaires',
+    value: props.data.commentaires,
+    key: 'conclusion.commentaires',
+    updatedAt: metaFor('conclusion.commentaires'),
+    tracked: !!props.fieldMeta,
+  },
   {
     label: 'Prochain contrôle',
     value: props.data.prochainControle ? formatDate(props.data.prochainControle) : '',
+    key: 'conclusion.prochainControle',
+    updatedAt: metaFor('conclusion.prochainControle'),
+    tracked: !!props.fieldMeta,
   },
 ])
 
@@ -285,10 +365,19 @@ const suiviPreviewFields = computed<FormPreviewField[]>(() => {
       value: props.data.suiviPrevu?.length
         ? props.data.suiviPrevu.map(s => SUIVI_LABELS[s] ?? s).join(', ')
         : '',
+      key: 'conclusion.suiviPrevu',
+      updatedAt: metaFor('conclusion.suiviPrevu'),
+      tracked: !!props.fieldMeta,
     },
   ]
   if (props.data.suiviPrevuAutre?.trim()) {
-    fields.push({ label: 'Autre suivi', value: props.data.suiviPrevuAutre })
+    fields.push({
+      label: 'Autre suivi',
+      value: props.data.suiviPrevuAutre,
+      key: 'conclusion.suiviPrevuAutre',
+      updatedAt: metaFor('conclusion.suiviPrevuAutre'),
+      tracked: !!props.fieldMeta,
+    })
   }
   return fields
 })
@@ -297,5 +386,55 @@ const suiviPreviewFields = computed<FormPreviewField[]>(() => {
 <style scoped>
 .section-preview {
   margin: 8px 0 16px;
+}
+.history-table-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+.field-history {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.field-history :deep(.el-radio-group) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.history-field-btn,
+.history-multi-btn {
+  flex-shrink: 0;
+  width: auto;
+}
+.history-th-btn {
+  background: none;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.history-th-btn:hover .history-th-icon {
+  opacity: 0.7;
+}
+.history-th-btn:focus-visible {
+  outline: 2px solid var(--el-color-primary);
+  outline-offset: 1px;
+  border-radius: 4px;
+}
+.history-th-icon {
+  cursor: pointer;
+  color: var(--el-color-primary);
+  vertical-align: middle;
+  margin-left: 4px;
+}
+.history-th-icon:hover {
+  opacity: 0.7;
 }
 </style>

@@ -191,13 +191,21 @@ import type { FormPreviewField } from '@/components/common/FormPreview.vue'
 const props = withDefaults(defineProps<{
   data: CrcObesiteFormData['motifProfil']
   readonly?: boolean
+  fieldMeta?: Record<string, string>
 }>(), {
   readonly: false,
+  fieldMeta: undefined,
 })
 
 const emit = defineEmits<{
   change: []
 }>()
+
+const FIELD_PREFIX = 'motifProfil'
+
+function metaFor(key: string): string | null {
+  return props.fieldMeta?.[key] ?? null
+}
 
 const sectionRefs = ref<Record<string, InstanceType<typeof StagedCollapsibleSection> | null>>({})
 
@@ -228,20 +236,26 @@ const motifPreviewFields = computed<FormPreviewField[]>(() => [
     value: props.data.motifs?.length
       ? props.data.motifs.map(m => MOTIF_LABELS[m] ?? m).join(', ')
       : '',
+    key: `${FIELD_PREFIX}.motifs`,
+    updatedAt: metaFor(`${FIELD_PREFIX}.motifs`),
+    tracked: !!props.fieldMeta,
   },
 ])
 
 const histoirePreviewFields = computed<FormPreviewField[]>(() => [
-  { label: 'Prise de poids (mois)', value: props.data.prisePoidsMois },
-  { label: 'Prise de poids (année)', value: props.data.prisePoidsAnnee },
-  { label: 'Poids le plus bas (kg)', value: props.data.poidsPlusBas },
-  { label: 'Poids le plus haut (kg)', value: props.data.poidsPlusHaut },
+  { label: 'Prise de poids (mois)', value: props.data.prisePoidsMois, key: `${FIELD_PREFIX}.prisePoidsMois`, updatedAt: metaFor(`${FIELD_PREFIX}.prisePoidsMois`), tracked: !!props.fieldMeta },
+  { label: 'Prise de poids (année)', value: props.data.prisePoidsAnnee, key: `${FIELD_PREFIX}.prisePoidsAnnee`, updatedAt: metaFor(`${FIELD_PREFIX}.prisePoidsAnnee`), tracked: !!props.fieldMeta },
+  { label: 'Poids le plus bas (kg)', value: props.data.poidsPlusBas, key: `${FIELD_PREFIX}.poidsPlusBas`, updatedAt: metaFor(`${FIELD_PREFIX}.poidsPlusBas`), tracked: !!props.fieldMeta },
+  { label: 'Poids le plus haut (kg)', value: props.data.poidsPlusHaut, key: `${FIELD_PREFIX}.poidsPlusHaut`, updatedAt: metaFor(`${FIELD_PREFIX}.poidsPlusHaut`), tracked: !!props.fieldMeta },
 ])
 
 const tentativesPreviewFields = computed<FormPreviewField[]>(() =>
   (props.data.tentatives ?? []).map((t, i) => ({
     label: `Tentative ${i + 1}`,
     value: `${t.methode?.trim() || '—'} — ${t.resultatKg != null ? `${t.resultatKg} kg` : '—'}`,
+    key: `${FIELD_PREFIX}.tentatives`,
+    updatedAt: metaFor(`${FIELD_PREFIX}.tentatives`),
+    tracked: !!props.fieldMeta,
   })),
 )
 

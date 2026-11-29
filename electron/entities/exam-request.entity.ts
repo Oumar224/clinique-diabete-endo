@@ -3,6 +3,7 @@ import { EntityRegistry } from '../automerge/entity-registry'
 import { ExamRequestConverter } from '../automerge/converters/exam-request.converter'
 import type { AutomergeDocument } from '../automerge/utils/entity-types'
 import { SchemaField, buildDocumentSchema } from '../automerge/utils/schema-field'
+import { parseExamIds } from '../utils/exam-pricing'
 
 export class ExamRequestEntity {
   @SchemaField() id?: number
@@ -57,7 +58,7 @@ export class ExamRequestEntity {
       encounterId: entity.encounter_id ?? undefined,
       type: entity.type as ExamRequestDto['type'],
       examenId: entity.examen_id ?? undefined,
-      examIds: entity.exam_ids ? JSON.parse(entity.exam_ids) as number[] : [],
+      examIds: parseExamIds(entity.exam_ids),
       specialite: entity.specialite ?? undefined,
       specialtyId: entity.specialty_id ?? undefined,
       plannedHour: entity.planned_hour ?? undefined,

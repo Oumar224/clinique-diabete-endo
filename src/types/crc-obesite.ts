@@ -190,6 +190,14 @@ export interface EvolutionPonderaleData {
   lignes: EvolutionPonderaleLigne[]
 }
 
+export interface CrcChampMeta {
+  updatedAt: string
+}
+
+export interface CrcFormMeta {
+  champs: Record<string, CrcChampMeta>
+}
+
 export interface CrcObesiteFormData {
   admission: AdmissionData
   informationsComplementaires: InformationsComplementairesData
@@ -205,6 +213,7 @@ export interface CrcObesiteFormData {
   evolutionPonderale: EvolutionPonderaleData
   examensComplementaires: ExamensComplementairesData
   ordonnanceSortie: PrescriptionSortie[]
+  meta: CrcFormMeta
 }
 
 export function createDefaultFormData(): CrcObesiteFormData {
@@ -374,5 +383,6 @@ export function createDefaultFormData(): CrcObesiteFormData {
       bilanBio: { dateFrom: '', dateTo: '', results: [] },
     },
     ordonnanceSortie: [],
+    meta: { champs: {} },
   }
 }

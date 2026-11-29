@@ -14,7 +14,7 @@
           class="dynamic-form__col"
         >
           <el-form-item
-            :label="field.label"
+            :label="field.type === 'static' ? undefined : field.label"
             :required="field.required"
             :prop="field.key"
             :rules="buildRules(field)"
@@ -112,6 +112,47 @@
               style="width: 100%"
             />
 
+            <!-- Inert static text (formulaires vierges) -->
+            <div
+              v-else-if="field.type === 'static'"
+              class="dynamic-form__static"
+            >{{ field.text }}</div>
+
+            <!-- Repeatable group (formulaires vierges) -->
+            <div
+              v-else-if="field.type === 'repeatable'"
+              class="dynamic-form__repeatable"
+            >
+              <div
+                v-for="(row, rowIndex) in repeatableRows(field.key)"
+                :key="rowIndex"
+                class="dynamic-form__repeatable-row"
+              >
+                <DynamicFormRenderer
+                  :schema="field.fields ?? []"
+                  :model-value="row"
+                  :disabled="disabled"
+                  @update:model-value="updateRepeatableRow(field.key, rowIndex, $event)"
+                />
+                <el-button
+                  v-if="!disabled"
+                  size="small"
+                  text
+                  type="danger"
+                  @click="removeRepeatableRow(field.key, rowIndex)"
+                >
+                  Supprimer
+                </el-button>
+              </div>
+              <el-button
+                v-if="!disabled"
+                size="small"
+                @click="addRepeatableRow(field)"
+              >
+                Ajouter
+              </el-button>
+            </div>
+
             <!-- Help text -->
             <span
               v-if="field.helpText"
@@ -148,16 +189,18 @@ const emit = defineEmits<{
 
 const formRef = ref<InstanceType<typeof ElForm> | null>(null)
 
-// Local copy to avoid direct mutation of prop
-const localFormData = ref<Record<string, any>>({ ...props.modelValue })
+// Local copy to avoid direct mutation of prop.
+// Checkbox fields always get an array model so el-checkbox-group stays interactive
+// even when the schema/backend provides no default value.
+const localFormData = ref<Record<string, any>>(withCheckboxModels(props.modelValue, props.schema))
 
 watch(
   () => props.modelValue,
   (val) => {
     // Shallow merge: only update keys that changed, preserving local edits
-    const needsUpdate = Object.keys(val).some(k => localFormData.value[k] !== val[k])
+    const needsUpdate = Object.keys({ ...localFormData.value, ...val }).some(k => localFormData.value[k] !== val[k])
     if (needsUpdate) {
-      localFormData.value = { ...val }
+      localFormData.value = withCheckboxModels(val, props.schema)
     }
   },
   { deep: true },
@@ -265,6 +308,46 @@ function getFetchSuggestions(field: FormFieldSchema) {
   }
 }
 
+/**
+ * Blank-form checkbox fields need an array model for el-checkbox-group.
+ * Schema defaults are cloned so no array reference is shared across instances.
+ */
+function withCheckboxModels(
+  data: Record<string, any>,
+  schema: FormFieldSchema[],
+): Record<string, any> {
+  const result: Record<string, any> = { ...data }
+  for (const field of schema) {
+    if (field.type !== 'checkbox') continue
+    if (Array.isArray(result[field.key])) continue
+    result[field.key] = Array.isArray(field.defaultValue) ? [...field.defaultValue] : []
+  }
+  return result
+}
+
+function repeatableRows(key: string): Record<string, any>[] {
+  const rows = localFormData.value[key]
+  return Array.isArray(rows) ? rows : []
+}
+
+function addRepeatableRow(field: FormFieldSchema): void {
+  const row: Record<string, any> = {}
+  for (const sub of field.fields ?? []) {
+    if (sub.defaultValue !== undefined) row[sub.key] = sub.defaultValue
+  }
+  localFormData.value[field.key] = [...repeatableRows(field.key), row]
+}
+
+function updateRepeatableRow(key: string, index: number, value: Record<string, any>): void {
+  const rows = [...repeatableRows(key)]
+  rows[index] = { ...rows[index], ...value }
+  localFormData.value[key] = rows
+}
+
+function removeRepeatableRow(key: string, index: number): void {
+  localFormData.value[key] = repeatableRows(key).filter((_row, i) => i !== index)
+}
+
 function validate(): Promise<boolean> {
   return new Promise((resolve) => {
     if (!formRef.value) {
@@ -308,5 +391,23 @@ defineExpose({ validate, resetValidation, formRef })
   color: var(--el-text-color-secondary);
   margin-top: 2px;
   line-height: 1.4;
+}
+
+.dynamic-form__static {
+  white-space: pre-line;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--el-text-color-regular);
+}
+
+.dynamic-form__repeatable {
+  width: 100%;
+}
+
+.dynamic-form__repeatable-row {
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 4px;
+  padding: 8px;
+  margin-bottom: 8px;
 }
 </style>

@@ -207,6 +207,13 @@
         </template>
       </template>
       <template #footer>
+        <el-button
+          :icon="Document"
+          :disabled="detail?.id == null"
+          @click="openLaboPreview"
+        >
+          Aperçu / PDF
+        </el-button>
         <el-button @click="detailDialog = false">Fermer</el-button>
         <el-button
           v-if="detail && !['annulee', 'cloturee', 'livree'].includes(detail.statut ?? '')"
@@ -217,6 +224,15 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <HtmlPreviewDialog
+      ref="laboPreviewRef"
+      title="Bon de commande laboratoire"
+      channel="export:labo-commande-preview"
+      download-channel="export:labo-commande-pdf"
+      orientation="landscape"
+      :params="laboPreviewParams"
+    />
 
     <!-- Réception -->
     <el-dialog v-model="receptionDialog" title="Réception de commande" width="760px" :close-on-click-modal="false">
@@ -264,7 +280,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Plus, Refresh, Search } from '@element-plus/icons-vue'
+import { Document, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
   useLaboratoireStock,
   LABO_COMMANDE_STATUT_LABEL,
@@ -275,6 +291,7 @@ import {
   type LaboReceptionLigne,
 } from '@/composables/useLaboratoireStock'
 import { ipcInvoke } from '@/utils/ipc'
+import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
 import { useFournisseurs } from '@/composables/useFournisseurs'
 import { useAuth } from '@/composables/useAuth'
 
@@ -369,6 +386,14 @@ async function envoyer(row: LaboCommande): Promise<void> {
 const detailDialog = ref(false)
 const detail = ref<LaboCommande | null>(null)
 const receptions = ref<any[]>([])
+
+const laboPreviewRef = ref<InstanceType<typeof HtmlPreviewDialog> | null>(null)
+const laboPreviewParams = computed(() => ({ id: detail.value?.id ?? 0 }))
+
+function openLaboPreview(): void {
+  if (detail.value?.id == null) return
+  laboPreviewRef.value?.open()
+}
 
 async function openDetail(row: LaboCommande, reception?: boolean): Promise<void> {
   if (!row.id) return

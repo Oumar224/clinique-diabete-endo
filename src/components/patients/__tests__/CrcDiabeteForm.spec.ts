@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { ref } from 'vue'
+import { ref, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import { formatDate } from '@/utils/date'
 import type { PrescriptionSortie } from '@/types/crh-diabete'
@@ -103,7 +103,16 @@ vi.mock('@element-plus/icons-vue', () => ({
 
 const ChildTabStub = {
   template: '<div class="child-tab-stub" />',
-  props: ['data', 'readonly', 'documentId'],
+  props: ['data', 'readonly', 'documentId', 'fieldMeta'],
+  emits: ['change'],
+}
+
+// Stub dédié et NOMÉ pour AdmissionTab — nécessaire car VTU déduplique les
+// stubs partageant la même définition et n'hérite pas la clé comme `name`.
+const AdmissionTabStub: any = {
+  name: 'AdmissionTab',
+  template: '<div class="child-tab-stub" />',
+  props: ['data', 'readonly', 'documentId', 'fieldMeta'],
   emits: ['change'],
 }
 
@@ -112,7 +121,7 @@ const ChildTabStub = {
 const BilanInitialTabStub: any = {
   name: 'BilanInitialTab',
   template: '<div class="bilan-initial-stub" />',
-  props: ['data', 'readonly', 'documentId'],
+  props: ['data', 'readonly', 'documentId', 'fieldMeta'],
   emits: ['change', 'open-history', 'open-multi-history'],
 }
 
@@ -123,7 +132,7 @@ const BilanInitialTabStub: any = {
 const OrdonnanceSortieTabStub: any = {
   name: 'OrdonnanceSortieTab',
   template: '<div class="child-tab-stub" />',
-  props: ['data', 'readonly', 'documentId'],
+  props: ['data', 'readonly', 'documentId', 'fieldMeta'],
   emits: ['change'],
 }
 
@@ -150,7 +159,7 @@ const EL_STUBS: Record<string, any> = {
     template: '<div class="el-alert" :title="title" :type="type"><slot /></div>',
     props: ['title', 'type', 'showIcon', 'closable'],
   },
-  AdmissionTab: ChildTabStub,
+  AdmissionTab: AdmissionTabStub,
   ModeVieAtcdTab: ChildTabStub,
   FicheDiabeteTab: ChildTabStub,
   BilanInitialTab: BilanInitialTabStub,
@@ -971,5 +980,92 @@ describe('CrcDiabeteForm – onOrdonnanceGenerateItem (ordonnance individuelle)'
 
     expect(mockCreateOrReplaceFromGroup).toHaveBeenCalledTimes(1)
     expect(mockCreateOrReplaceFromGroup.mock.calls[0][0].sourceDocumentId).toBe('doc-abc:soins:k-soin-1')
+  })
+})
+
+describe('CRC Diabète — field meta (pattern CRH)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockActivePatient.value = null
+  })
+
+  function wrap(modelValue: Record<string, any> = {}) {
+    return mount(CrcDiabeteForm, {
+      props: {
+        modelValue,
+        readonly: false,
+        contactId: '42',
+        contactDisplay: 'Test Patient',
+        documentId: 'doc-abc',
+      },
+      global: { stubs: EL_STUBS },
+    })
+  }
+
+  it('enregistre un timestamp après une modification post-montage', async () => {
+    const wrapper = wrap()
+    await flushPromises()
+    const vm = wrapper.vm as any
+    vm.formData.admission.serviceAccueil = 'Cardiologie'
+    await nextTick()
+    const entry = vm.formData.meta.champs['admission.serviceAccueil']
+    expect(entry).toBeDefined()
+    expect(entry.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/)
+  })
+
+  it('ne timestamp pas les valeurs initialisées au montage', async () => {
+    const wrapper = wrap({ admission: { dateEntree: '2025-01-15', serviceAccueil: 'Cardiologie' } })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.formData.meta.champs['admission.dateEntree']).toBeUndefined()
+    expect(vm.formData.meta.champs['admission.serviceAccueil']).toBeUndefined()
+  })
+
+  it('préserve meta.champs lors du chargement initial', async () => {
+    const wrapper = wrap({
+      admission: { serviceAccueil: 'Cardiologie' },
+      meta: { champs: { 'admission.serviceAccueil': { updatedAt: '2026-01-01T10:00:00.000Z' } } },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.formData.meta.champs['admission.serviceAccueil']).toEqual({ updatedAt: '2026-01-01T10:00:00.000Z' })
+  })
+
+  it('ne timestamp aucun champ lors d\'un chargement POST-montage (re-baseline mergeFormData)', async () => {
+    const wrapper = wrap()
+    await flushPromises()
+    const vm = wrapper.vm as any
+
+    await wrapper.setProps({
+      modelValue: {
+        admission: { serviceAccueil: 'Cardiologie' },
+        meta: { champs: { 'admission.serviceAccueil': { updatedAt: '2026-01-01T10:00:00.000Z' } } },
+      },
+    })
+    await flushPromises()
+    await nextTick()
+
+    expect(vm.formData.meta.champs['admission.serviceAccueil']).toEqual({ updatedAt: '2026-01-01T10:00:00.000Z' })
+    expect(Object.keys(vm.formData.meta.champs)).toHaveLength(1)
+  })
+
+  it('expose fieldMeta et couvre toutes les clés de MULTI_GROUP_TITLES', async () => {
+    const wrapper = wrap({
+      meta: { champs: { 'admission.dateEntree': { updatedAt: '2026-01-01T10:00:00.000Z' } } },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.fieldMeta['admission.dateEntree']).toBe('2026-01-01T10:00:00.000Z')
+    expect(vm.MULTI_GROUP_TITLES).toMatchObject({
+      obesiteEvolution: 'Évolution pondérale',
+      obesiteSuivi: 'Suivi obésité',
+      equilibreGesta: 'Équilibre glycémique (grossesse)',
+      insulinotherapieGesta: 'Insulinothérapie (grossesse)',
+      conclusionGesta: 'Conclusion (grossesse)',
+    })
+
+    const expectedFieldMeta = { 'admission.dateEntree': '2026-01-01T10:00:00.000Z' }
+    expect(wrapper.findComponent({ name: 'AdmissionTab' }).props('fieldMeta')).toEqual(expectedFieldMeta)
+    expect(wrapper.findComponent({ name: 'BilanInitialTab' }).props('fieldMeta')).toEqual(expectedFieldMeta)
   })
 })

@@ -22,6 +22,7 @@ import { registerCareUnitHandlers } from './care-unit.handler'
 import { registerContactOriginHandlers } from './contact-origin.handler'
 import { registerInsuranceHandlers } from './insurance.handler'
 import { registerClinicalDocumentHandlers } from './clinical-document.handler'
+import { registerBlankFormHandlers } from './blank-form.handler'
 import { registerExamTypeHandlers } from './exam-type.handler'
 import { registerExamRequestHandlers } from './exam-request.handler'
 import { registerExamParameterHandlers } from './exam-parameter.handler'
@@ -69,6 +70,7 @@ export function registerAllHandlers(): void {
   registerContactOriginHandlers()
   registerInsuranceHandlers()
   registerClinicalDocumentHandlers()
+  registerBlankFormHandlers()
   registerExamTypeHandlers()
   registerExamRequestHandlers()
   registerExamParameterHandlers()

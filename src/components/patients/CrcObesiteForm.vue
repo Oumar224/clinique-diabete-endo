@@ -43,26 +43,6 @@
     </div>
 
     <el-tabs v-model="activeTab" type="border-card" class="crc-form__tabs">
-      <el-tab-pane name="identite">
-        <template #label>
-          <span class="tab-label">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <rect x="1.5" y="1.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="0.8"/>
-              <path d="M4.5 4.5H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-              <path d="M4.5 7H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-              <path d="M4.5 9.5H7.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-            </svg>
-            <span>Identité</span>
-          </span>
-        </template>
-        <IdentiteObesiteTab
-          :data="formData.admission"
-          :infos="formData.informationsComplementaires"
-          :date-entree="formData.admission.dateEntree"
-          :readonly="readonly"
-          @change="onFieldChange"
-        />
-      </el-tab-pane>
       <el-tab-pane name="motif">
         <template #label>
           <span class="tab-label">
@@ -73,7 +53,7 @@
             <span>Motif &amp; profil</span>
           </span>
         </template>
-        <MotifProfilObesiteTab :data="formData.motifProfil" :readonly="readonly" @change="onFieldChange" />
+        <MotifProfilObesiteTab :data="formData.motifProfil" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="antecedents">
         <template #label>
@@ -84,7 +64,7 @@
             <span>Antécédents</span>
           </span>
         </template>
-        <AntecedentsObesiteTab :data="formData.modeVieAtcd" :readonly="readonly" @change="onFieldChange" />
+        <AntecedentsObesiteTab :data="formData.modeVieAtcd" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="parametres">
         <template #label>
@@ -102,6 +82,7 @@
           :data="formData.bilanInitial"
           :readonly="readonly"
           :patient-id="activePatient?.id != null ? String(activePatient.id) : undefined"
+          :field-meta="fieldMeta"
           @change="onFieldChange"
           @open-history="openParameterHistory"
           @open-multi-history="openMultiHistory"
@@ -117,7 +98,7 @@
             <span>Alimentation</span>
           </span>
         </template>
-        <ComportementAlimentaireObesiteTab :data="formData.comportementAlimentaire" :readonly="readonly" @change="onFieldChange" />
+        <ComportementAlimentaireObesiteTab :data="formData.comportementAlimentaire" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="psy">
         <template #label>
@@ -129,7 +110,7 @@
             <span>Psy / Objectifs</span>
           </span>
         </template>
-        <PsySocialObjectifsObesiteTab :data="formData.psySocial" :objectifs="formData.objectifsPonderaux" :readonly="readonly" @change="onFieldChange" />
+        <PsySocialObjectifsObesiteTab :data="formData.psySocial" :objectifs="formData.objectifsPonderaux" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="conclusion">
         <template #label>
@@ -151,6 +132,7 @@
           :projet="formData.projetTherapeutique"
           :examen-physique="formData.bilanInitial.examenPhysique"
           :readonly="readonly"
+          :field-meta="fieldMeta"
           @change="onFieldChange"
         />
       </el-tab-pane>
@@ -169,7 +151,10 @@
           :data="formData.suivi"
           :vital-signs-history="formData.bilanInitial.vitalSignsHistory"
           :readonly="readonly"
+          :field-meta="fieldMeta"
           @change="onFieldChange"
+          @open-history="openParameterHistory"
+          @open-multi-history="openMultiHistory"
         />
       </el-tab-pane>
       <el-tab-pane name="evolution">
@@ -184,7 +169,7 @@
             <span>Évolution pondérale</span>
           </span>
         </template>
-        <EvolutionPonderaleObesiteTab :data="formData.evolutionPonderale" :readonly="readonly" @change="onFieldChange" />
+        <EvolutionPonderaleObesiteTab :data="formData.evolutionPonderale" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
       </el-tab-pane>
       <el-tab-pane name="examens">
         <template #label>
@@ -196,7 +181,7 @@
             <span>Examens compl.</span>
           </span>
         </template>
-        <ExamensComplementairesTab :data="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" :readonly="readonly" @change="onFieldChange" />
+        <ExamensComplementairesTab :data="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" :readonly="readonly" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
       <el-tab-pane name="ordonnance">
         <template #label>
@@ -215,6 +200,7 @@
           :readonly="readonly"
           :patient-id="activePatient?.id ?? null"
           :date-entree="formData.admission.dateEntree"
+          :field-meta="fieldMeta"
           @change="onFieldChange"
           @generate="onOrdonnanceGenerate"
           @generate-item="onOrdonnanceGenerateItem"
@@ -316,7 +302,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onUnmounted, provide } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { CrcObesiteFormData } from '@/types/crc-obesite'
 import { createDefaultFormData } from '@/types/crc-obesite'
@@ -327,7 +313,7 @@ import { useExport } from '@/composables/useExport'
 import { useAuth } from '@/composables/useAuth'
 import { usePatients } from '@/composables/usePatients'
 import { formatMedecinName } from '@/composables/useMedicalStaff'
-import IdentiteObesiteTab from './obesite/IdentiteObesiteTab.vue'
+import { changedLeafPaths } from '@/utils/field-meta'
 import MotifProfilObesiteTab from './obesite/MotifProfilObesiteTab.vue'
 import AntecedentsObesiteTab from './obesite/AntecedentsObesiteTab.vue'
 import ParametresCliniquesObesiteTab from './obesite/ParametresCliniquesObesiteTab.vue'
@@ -379,6 +365,54 @@ const annexeDocumentId = computed<string | null>(() => props.documentId || null)
 
 const formData = ref<CrcObesiteFormData>(createDefaultFormData())
 
+// Consommé par les onglets qui écrivent dans une collection d'historique :
+// tant que le flag est posé, l'écriture de synchronisation n'est PAS enregistrée
+// comme modification utilisateur dans meta.champs.
+const vitalSyncInProgress = ref(false)
+provide('vitalSyncInProgress', vitalSyncInProgress)
+
+let lastDataSnapshot = ''
+let trackingArmed = false
+
+function takeDataSnapshot(): string {
+  const copy = JSON.parse(JSON.stringify(formData.value)) as Record<string, unknown>
+  delete copy.meta
+  return JSON.stringify(copy)
+}
+
+const fieldMeta = computed<Record<string, string>>(() => {
+  const out: Record<string, string> = {}
+  const champs = formData.value.meta?.champs
+  if (champs) {
+    for (const [path, entry] of Object.entries(champs)) {
+      if (entry?.updatedAt) out[path] = entry.updatedAt
+    }
+  }
+  return out
+})
+
+watch(formData, () => {
+  const current = takeDataSnapshot()
+  if (!trackingArmed) {
+    lastDataSnapshot = current
+    return
+  }
+  if (current === lastDataSnapshot) return
+  if (vitalSyncInProgress.value) {
+    vitalSyncInProgress.value = false
+    lastDataSnapshot = current
+    return
+  }
+  const prev = lastDataSnapshot ? (JSON.parse(lastDataSnapshot) as Record<string, unknown>) : {}
+  const curr = JSON.parse(current) as Record<string, unknown>
+  const now = new Date().toISOString()
+  for (const path of changedLeafPaths(prev, curr)) {
+    const entry = formData.value.meta.champs[path] ?? (formData.value.meta.champs[path] = { updatedAt: now })
+    entry.updatedAt = now
+  }
+  lastDataSnapshot = current
+}, { deep: true })
+
 onMounted(async () => {
   if (user.value) {
     formData.value.admission.interneIPANom = formatMedecinName(user.value as any)
@@ -412,6 +446,9 @@ onMounted(async () => {
       return { libelle: a.libelle || '', type: a.type || 'Autre' as const }
     })
   }
+
+  lastDataSnapshot = takeDataSnapshot()
+  trackingArmed = true
 })
 
 // Sync allergies back to patient file
@@ -431,7 +468,7 @@ watch(() => formData.value.modeVieAtcd.allergies, async (newAllergies) => {
   }
 }, { deep: true })
 
-const activeTab = ref('identite')
+const activeTab = ref('motif')
 const saving = ref(false)
 const signing = ref(false)
 const pdfLoading = ref(false)
@@ -566,6 +603,7 @@ function mergeFormData(val: Record<string, any>) {
   // One-shot migration: drop the legacy key so a deliberately emptied
   // `antecedents` array is not re-seeded on every subsequent load.
   delete (mv as Record<string, unknown>).antecedentsMedicaux
+  lastDataSnapshot = takeDataSnapshot()
 }
 
 function flattenFormData(data: CrcObesiteFormData): Record<string, any> {
@@ -626,6 +664,11 @@ const MULTI_GROUP_TITLES: Record<ParameterGroupKey, string> = {
   traitementMeds: 'Traitement – Médicaments',
   traitementHabituel: 'Traitement habituel',
   surveillance: 'Surveillance glycémique',
+  obesiteEvolution: 'Évolution pondérale',
+  obesiteSuivi: 'Suivi obésité',
+  equilibreGesta: 'Équilibre glycémique (grossesse)',
+  insulinotherapieGesta: 'Insulinothérapie (grossesse)',
+  conclusionGesta: 'Conclusion (grossesse)',
 }
 
 const multiHistoryDialogOpen = ref(false)
