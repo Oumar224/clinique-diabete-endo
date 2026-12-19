@@ -6,6 +6,7 @@ import { autoUpdater } from 'electron-updater'
 import { AppDatabaseDatasource } from './sqlite-data-source'
 import { registerAllHandlers } from './handlers'
 import { AuditLogService } from './services/audit-log.service'
+import { AppointmentEmailService } from './services/appointment-email.service'
 import { LogoService } from './services/logo.service'
 import { AutomergeSyncService } from './automerge/automerge-sync.service'
 import { RemoteSyncService } from './automerge/remote-sync.service'
@@ -173,6 +174,12 @@ app.whenReady().then(async () => {
     auditLogService.startAutoPurge()
   } catch (error) {
     console.error('[CDE] Audit log auto-purge initialization error:', error)
+  }
+
+  try {
+    await container.resolve(AppointmentEmailService).startPolling()
+  } catch (error) {
+    console.error('[CDE] Appointment email polling initialization error:', error)
   }
 
   try {

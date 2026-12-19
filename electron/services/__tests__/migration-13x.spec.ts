@@ -25,6 +25,10 @@ import {
   up as up136,
   down as down136,
 } from '../../migrations/136-seed-cr-labo-crhdj'
+import {
+  up as up137,
+  down as down137,
+} from '../../migrations/137-appointment-email-ingestion'
 
 async function columnsOf(db: Kysely<any>, table: string): Promise<string[]> {
   const res = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(db)
@@ -50,6 +54,20 @@ describe('Migrations 132 & 133', () => {
         acte_id_declenche INTEGER,
         contact_types TEXT NOT NULL DEFAULT '[]',
         created_at TEXT DEFAULT (datetime('now'))
+      )
+    `.execute(db)
+    await sql`
+      CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)
+    `.execute(db)
+    await sql`
+      CREATE TABLE IF NOT EXISTS appointment (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        patient_id INTEGER NOT NULL,
+        date TEXT NOT NULL,
+        time TEXT NOT NULL,
+        motif TEXT,
+        status TEXT NOT NULL DEFAULT 'pending',
+        notes TEXT
       )
     `.execute(db)
     await sql`
@@ -263,6 +281,29 @@ describe('Migrations 132 & 133', () => {
       SELECT code FROM clinical_document_types WHERE code IN ('CR_LABO', 'CR_HDJ')
     `.execute(db)
     expect(after.rows).toHaveLength(0)
+  })
+
+  it('137 ajoute les colonnes externes RDV, la table de demandes e-mail et les réglages IMAP', async () => {
+    await up137(db)
+    await up137(db) // idempotent
+
+    const cols = await columnsOf(db, 'appointment')
+    expect(cols).toEqual(expect.arrayContaining(['external_source', 'external_id', 'synced_at']))
+    const tables = await sql<{ name: string }>`
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'email_appointment_requests'
+    `.execute(db)
+    expect(tables.rows).toHaveLength(1)
+    const settings = await sql<{ key: string; value: string }>`
+      SELECT key, value FROM app_settings WHERE key IN ('appointment_email_enabled', 'appointment_email_imap_port', 'appointment_email_imap_folder')
+    `.execute(db)
+    const map = new Map(settings.rows.map(r => [r.key, r.value]))
+    expect(map.get('appointment_email_enabled')).toBe('0')
+    expect(map.get('appointment_email_imap_port')).toBe('993')
+    expect(map.get('appointment_email_imap_folder')).toBe('INBOX')
+
+    await down137(db)
+    const colsAfter = await columnsOf(db, 'appointment')
+    expect(colsAfter).not.toContain('external_source')
   })
 
   it('133 down supprime les variantes et restaure les schémas seedés', async () => {

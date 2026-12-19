@@ -133,6 +133,18 @@
         </template>
         <AttachmentTypesTab />
       </el-tab-pane>
+      <el-tab-pane name="appointments-email">
+        <template #label>
+          <span class="tab-label">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <rect x="1.5" y="2.5" width="11" height="9" rx="1" stroke="currentColor" stroke-width="0.8" fill="currentColor" fill-opacity="0.1"/>
+              <path d="M2 3.5L7 7.5L12 3.5" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round"/>
+            </svg>
+            RDV e-mail
+          </span>
+        </template>
+        <AppointmentEmailSettings />
+      </el-tab-pane>
       <el-tab-pane name="system">
         <template #label>
           <span class="tab-label">
@@ -156,6 +168,7 @@
 import { ref } from 'vue'
 import AttachmentTypesTab from '@/components/settings/AttachmentTypesTab.vue'
 import CareUnitsTab from '@/components/settings/CareUnitsTab.vue'
+import AppointmentEmailSettings from '@/components/settings/AppointmentEmailSettings.vue'
 
 const activeTab = ref('sites')
 </script>
