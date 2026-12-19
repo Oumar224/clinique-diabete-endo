@@ -47,6 +47,7 @@ import { registerCommandeHandlers } from './commande.handler'
 import { registerApportHandlers } from './apport.handler'
 import { registerAuditLogHandlers } from './audit-log.handler'
 import { registerAppointmentEmailHandlers } from './appointment-email.handler'
+import { registerInternalAlertHandlers } from './internal-alert.handler'
 
 export function registerAllHandlers(): void {
   registerAuthHandlers()
@@ -96,5 +97,6 @@ export function registerAllHandlers(): void {
   registerApportHandlers()
   registerAuditLogHandlers()
   registerAppointmentEmailHandlers()
+  registerInternalAlertHandlers()
   registerSyncHandlers()
 }

@@ -42,6 +42,9 @@
         </div>
       </div>
     </template>
+    <div class="topbar__alerts">
+      <AlertCenterButton />
+    </div>
   </header>
 </template>
 
@@ -51,6 +54,7 @@ import { useRoute } from 'vue-router'
 import { usePatientContext } from '@/composables/usePatientContext'
 import { getCiviliteSymbol } from '@/utils/civilite'
 import { normalizeAllergies } from '@/utils/allergy-helpers'
+import AlertCenterButton from '@/components/alerts/AlertCenterButton.vue'
 
 const route = useRoute()
 const { activePatient, age, hasActivePatient } = usePatientContext()
@@ -193,5 +197,13 @@ function maskNir(nir: string | undefined | null): string {
   border: none;
   height: 20px;
   padding: 0 6px;
+}
+
+.topbar__alerts {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  padding-left: 8px;
+  flex-shrink: 0;
 }
 </style>

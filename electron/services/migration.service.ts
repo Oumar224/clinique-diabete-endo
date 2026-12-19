@@ -129,6 +129,7 @@ import * as SeedRemainingFormSchemas from '../migrations/134-seed-remaining-form
 import * as UpgradeOrdonnanceSchemasV2 from '../migrations/135-upgrade-ordonnance-schemas-v2'
 import * as SeedCrLaboCrHdj from '../migrations/136-seed-cr-labo-crhdj'
 import * as AppointmentEmailIngestion from '../migrations/137-appointment-email-ingestion'
+import * as CreateInternalAlerts from '../migrations/138-create-internal-alerts'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -261,6 +262,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '135-upgrade-ordonnance-schemas-v2': UpgradeOrdonnanceSchemasV2,
   '136-seed-cr-labo-crhdj': SeedCrLaboCrHdj,
   '137-appointment-email-ingestion': AppointmentEmailIngestion,
+  '138-create-internal-alerts': CreateInternalAlerts,
 }
 
 class StaticMigrationProvider implements MigrationProvider {
