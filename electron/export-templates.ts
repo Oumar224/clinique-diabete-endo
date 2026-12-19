@@ -3,6 +3,158 @@ import { commandeStatutLabel } from './utils/commande-statut'
 import type { ClinicalFormField, ClinicalFormSchemaV2, FormFieldSchema, ClinicalFormTab } from './dto/clinical-document-type.dto'
 import { CLINICAL_FORM_BASE_SCHEMAS } from './migrations/lib/clinical-form-schemas'
 
+/** Charte graphique PDF harmonisée (alignée sur la couleur primaire de l'application). */
+export const PDF_COLORS = {
+  primary: '#0E6B6A',
+  primaryDark: '#0A4B4A',
+  primaryDeep: '#073838',
+  primarySoft: '#EDF6F5',
+  primaryLine: '#BFDEDD',
+  accent: '#C8A24A',
+  accentSoft: '#FBF5E6',
+  ink: '#1F2933',
+  inkSoft: '#475467',
+  muted: '#667085',
+  border: '#D6E2E1',
+  borderSoft: '#E5EEED',
+  surface: '#F6FAFA',
+  success: '#1E7B4F',
+  warning: '#B45309',
+  danger: '#B42318',
+} as const
+
+/**
+ * Surcouche CSS professionnelle commune aux gabarits cliniques (CRH, CRC,
+ * documents génériques CR Labo/CRHDJ/protocoles). Injectée après les styles
+ * historiques pour unifier l'apparence sans casser les structures existantes.
+ */
+export function buildProfessionalPdfCss(): string {
+  const c = PDF_COLORS
+  return `
+  :root {
+    --pdf-primary: ${c.primary};
+    --pdf-primary-dark: ${c.primaryDark};
+    --pdf-primary-soft: ${c.primarySoft};
+    --pdf-accent: ${c.accent};
+    --pdf-ink: ${c.ink};
+    --pdf-muted: ${c.muted};
+    --pdf-border: ${c.border};
+  }
+  body {
+    font-family: "Segoe UI", "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+    color: ${c.ink};
+    background: #fff;
+    -webkit-font-smoothing: antialiased;
+  }
+  .crh-page { background: #fff; }
+  .crh-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 18px;
+    background: linear-gradient(135deg, ${c.primaryDark} 0%, ${c.primary} 100%);
+    color: #fff;
+    padding: 14px 18px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    border-bottom: 4px solid ${c.accent};
+  }
+  .crh-hdr-left, .crh-hdr-right { color: #fff; }
+  .crh-hdr-left .rep, .crh-hdr-left .inst-name { color: #fff; letter-spacing: .4px; }
+  .crh-hdr-left .devise, .crh-hdr-left .separator,
+  .crh-hdr-left .inst-detail, .crh-hdr-left .sec-label { color: #D8EEEE; }
+  .crh-hdr-left .inst-name { font-size: 13pt; margin-top: 2px; }
+  .crh-hdr-left .inst-detail { font-size: 8pt; opacity: .95; }
+  .crh-hdr-left img { background: #fff; border-radius: 8px; padding: 4px; height: 46px; width: auto; object-fit: contain; }
+  .crh-hdr-right { border-left: 1px solid rgba(255,255,255,.28); padding-left: 16px; min-width: 220px; }
+  .crh-hdr-right .pat-name { color: #fff; font-size: 11.5pt; }
+  .crh-hdr-right .pat-addr, .crh-hdr-right .pat-meta { color: #D8EEEE; }
+  .crh-title-block {
+    text-align: center;
+    margin: 0 0 14px;
+    padding: 10px 14px;
+    background: ${c.primarySoft};
+    border: 1px solid ${c.primaryLine};
+    border-top: 3px solid ${c.primary};
+    border-radius: 8px;
+  }
+  .crh-title { color: ${c.primaryDark}; font-size: 15pt; letter-spacing: .3px; }
+  .crh-subtitle { color: ${c.muted}; font-size: 8.5pt; }
+  .crh-section {
+    page-break-inside: avoid;
+    margin-top: 11px;
+    border: 1px solid ${c.border};
+    border-radius: 8px;
+    background: #fff;
+    overflow: hidden;
+  }
+  .crh-section-title {
+    margin: 0;
+    padding: 6px 11px;
+    background: linear-gradient(90deg, ${c.primarySoft} 0%, #FBFDFD 100%);
+    border-left: 4px solid ${c.primary};
+    border-bottom: 1px solid ${c.borderSoft};
+    color: ${c.primaryDark};
+    font-size: 9.8pt;
+    font-weight: 700;
+    letter-spacing: .35px;
+    text-transform: uppercase;
+  }
+  .crh-section-content { padding: 9px 12px; }
+  .crh-field {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 0;
+    padding: 4px 0;
+    border-bottom: 1px dashed ${c.borderSoft};
+    font-size: 9.4pt;
+    line-height: 1.5;
+  }
+  .crh-field:last-child { border-bottom: 0; }
+  .crh-label { color: ${c.muted}; font-weight: 600; min-width: 165px; }
+  .crh-value { color: ${c.ink}; }
+  .crh-para { font-size: 9.4pt; color: ${c.ink}; }
+  .crh-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 8.8pt; border-radius: 6px; overflow: hidden; }
+  .crh-table th { background: ${c.primarySoft}; color: ${c.primaryDark}; border: 1px solid ${c.border}; padding: 5px 7px; text-align: left; font-weight: 700; }
+  .crh-table td { border: 1px solid ${c.border}; padding: 5px 7px; vertical-align: top; }
+  .crh-table tbody tr:nth-child(even) td { background: #FAFDFD; }
+  .crh-alert { color: ${c.danger}; font-weight: 700; }
+  .badge-yes { background: #E8F5EE; color: ${c.success}; padding: 1px 7px; border-radius: 999px; font-weight: 700; font-size: 8.5pt; }
+  .badge-no { background: #F2F4F7; color: ${c.muted}; padding: 1px 7px; border-radius: 999px; font-weight: 600; font-size: 8.5pt; }
+  .signature-block {
+    margin-top: 18px;
+    padding: 12px 14px;
+    background: ${c.surface};
+    border: 1px solid ${c.border};
+    border-top: 3px solid ${c.primary};
+    border-radius: 8px;
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    page-break-inside: avoid;
+  }
+  .signature-col { font-size: 9pt; color: ${c.inkSoft}; line-height: 1.6; flex: 1; }
+  .signature-col strong { color: ${c.primaryDark}; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .4px; }
+  .crh-cover, .cde-cover { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+`
+}
+
+export function buildProfessionalOrdonnanceCss(): string {
+  const c = PDF_COLORS
+  return `
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: ${c.ink}; }
+  .orange-band { background: linear-gradient(180deg, ${c.primary} 0%, ${c.accent} 100%); }
+  .med-box { background: ${c.primarySoft}; border-color: ${c.primary}; border-radius: 10px; }
+  .patient-box, .cols-box { border-color: ${c.border}; border-radius: 8px; overflow: hidden; }
+  .patient-box > div { border-color: ${c.border}; }
+  .patient-left { background: ${c.primarySoft}; }
+  .medicine-item, .prescription-item { border-radius: 6px; }
+  .hr { border-top: 1px solid ${c.border}; }
+  .signature-line { border-top: 1px solid ${c.inkSoft}; }
+  .disclaimer { color: ${c.muted}; }
+`
+}
+
 /**
  * Résout un schéma v2 : héritage `extends`, onglets masqués `hiddenTabs` et
  * champs personnalisés. Fonction pure partagée par le service d'export afin
@@ -117,7 +269,7 @@ export function generateMedicalHeader(
 ): string {
   const logoHtml = logoBase64
     ? `<img src="${logoBase64}" style="height:65px;width:auto;margin-right:15px;flex-shrink:0;" alt="Logo établissement" />`
-    : `<div style="display:flex;align-items:center;justify-content:center;height:56px;min-width:56px;padding:0 10px;margin-right:15px;flex-shrink:0;font-weight:800;font-size:22px;color:#fff;background:#1a5fb4;border-radius:8px;letter-spacing:1px;">CDE</div>`
+    : `<div style="display:flex;align-items:center;justify-content:center;height:56px;min-width:56px;padding:0 10px;margin-right:15px;flex-shrink:0;font-weight:800;font-size:22px;color:#fff;background:#0E6B6A;border-radius:8px;letter-spacing:1px;">CDE</div>`
   const fullAddress = [hospital.address, hospital.city].filter(Boolean).join(', ')
   const displayDate = new Date().toLocaleDateString('fr-FR', {
     day: 'numeric', month: 'long', year: 'numeric',
@@ -184,48 +336,48 @@ export function generateCoverPageHtml(params: CoverPageParams): string {
     : (params.date || new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))
   const logoHtml = params.logo
     ? `<img src="${params.logo}" alt="Logo établissement" style="height:76px;width:auto;max-width:160px;object-fit:contain;" />`
-    : '<div style="width:76px;height:76px;border-radius:12px;background:#1a3c6e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;letter-spacing:1px;">CDE</div>'
+    : '<div style="width:76px;height:76px;border-radius:12px;background:#0E6B6A;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;letter-spacing:1px;">CDE</div>'
   const address = [hospital.address, hospital.city].filter(Boolean).join(' — ')
   const identifiant = patient.nip || patient.ipp
 
   return `
-<div class="cde-cover" style="page-break-after: always; break-after: page; width:210mm; min-height:297mm; padding:22mm 18mm; box-sizing:border-box; margin:0 auto; display:flex; flex-direction:column; justify-content:space-between; font-family:Arial, Helvetica, sans-serif; color:#1f2d3d; border-top:8px solid #1a3c6e;">
+<div class="cde-cover" style="page-break-after: always; break-after: page; width:210mm; min-height:297mm; padding:22mm 18mm; box-sizing:border-box; margin:0 auto; display:flex; flex-direction:column; justify-content:space-between; font-family:"Segoe UI", "Helvetica Neue", Arial, sans-serif; color:#1F2933; border-top:7px solid #0E6B6A; border-bottom:3px solid #C8A24A;">
   <div style="text-align:center;">
-    <div style="font-size:14pt;font-weight:700;letter-spacing:1.5px;color:#1a3c6e;">RÉPUBLIQUE DE GUINÉE</div>
-    <div style="font-size:10pt;font-weight:600;color:#666;margin-top:2px;">Travail — Justice — Solidarité</div>
-    <div style="font-size:11pt;color:#aaa;margin:8px 0;">✶ ✶ ✶</div>
+    <div style="font-size:14pt;font-weight:700;letter-spacing:1.5px;color:#0E6B6A;">RÉPUBLIQUE DE GUINÉE</div>
+    <div style="font-size:10pt;font-weight:600;color:#667085;margin-top:2px;">Travail — Justice — Solidarité</div>
+    <div style="font-size:11pt;color:#B7C3C2;margin:8px 0;">✶ ✶ ✶</div>
     <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-top:6px;">
       ${logoHtml}
       <div style="text-align:left;">
-        <div style="font-size:16pt;font-weight:700;color:#1a3c6e;">${escapeHtml(hospital.name || 'Clinique Diabète & Endocrinologie')}</div>
-        ${address ? `<div style="font-size:9.5pt;color:#555;margin-top:2px;">${escapeHtml(address)}</div>` : ''}
-        ${hospital.phone ? `<div style="font-size:9pt;color:#555;">Tél : ${escapeHtml(hospital.phone)}</div>` : ''}
-        ${hospital.email ? `<div style="font-size:9pt;color:#555;">Email : ${escapeHtml(hospital.email)}</div>` : ''}
-        ${hospital.regNumber ? `<div style="font-size:9pt;color:#555;">N° agrément : ${escapeHtml(hospital.regNumber)}</div>` : ''}
+        <div style="font-size:16pt;font-weight:700;color:#0A4B4A;">${escapeHtml(hospital.name || 'Clinique Diabète & Endocrinologie')}</div>
+        ${address ? `<div style="font-size:9.5pt;color:#475467;margin-top:2px;">${escapeHtml(address)}</div>` : ''}
+        ${hospital.phone ? `<div style="font-size:9pt;color:#475467;">Tél : ${escapeHtml(hospital.phone)}</div>` : ''}
+        ${hospital.email ? `<div style="font-size:9pt;color:#475467;">Email : ${escapeHtml(hospital.email)}</div>` : ''}
+        ${hospital.regNumber ? `<div style="font-size:9pt;color:#475467;">N° agrément : ${escapeHtml(hospital.regNumber)}</div>` : ''}
       </div>
     </div>
   </div>
 
   <div style="text-align:center;margin:24px 0;">
-    <div style="width:80px;height:4px;background:#1a3c6e;margin:0 auto 18px;"></div>
-    <div style="font-size:24pt;font-weight:800;color:#1a3c6e;letter-spacing:1px;line-height:1.25;">${escapeHtml(params.title)}</div>
-    ${params.subtitle ? `<div style="font-size:12pt;color:#555;margin-top:8px;">${escapeHtml(params.subtitle)}</div>` : ''}
-    ${params.reference ? `<div style="font-size:10pt;color:#777;margin-top:14px;">Référence : ${escapeHtml(params.reference)}</div>` : ''}
-    <div style="font-size:10pt;color:#777;margin-top:4px;">Établi le ${escapeHtml(dateValue)}</div>
+    <div style="width:84px;height:4px;background:#C8A24A;margin:0 auto 18px;border-radius:2px;"></div>
+    <div style="font-size:24pt;font-weight:800;color:#0A4B4A;letter-spacing:1px;line-height:1.25;">${escapeHtml(params.title)}</div>
+    ${params.subtitle ? `<div style="font-size:12pt;color:#475467;margin-top:8px;">${escapeHtml(params.subtitle)}</div>` : ''}
+    ${params.reference ? `<div style="font-size:10pt;color:#667085;margin-top:14px;">Référence : ${escapeHtml(params.reference)}</div>` : ''}
+    <div style="font-size:10pt;color:#667085;margin-top:4px;">Établi le ${escapeHtml(dateValue)}</div>
   </div>
 
-  <div style="max-width:150mm;margin:0 auto;width:100%;border:1px solid #c9d3df;border-radius:10px;padding:16px 20px;background:#f7f9fc;">
-    <div style="font-size:9pt;font-weight:700;color:#1a3c6e;letter-spacing:1px;margin-bottom:8px;">PATIENT</div>
-    <div style="font-size:13pt;font-weight:700;color:#1f2d3d;">${escapeHtml(patientName || '—')}</div>
-    <div style="font-size:9.5pt;color:#555;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 24px;">
+  <div style="max-width:150mm;margin:0 auto;width:100%;border:1px solid #D6E2E1;border-radius:10px;padding:16px 20px;background:#F6FAFA;">
+    <div style="font-size:9pt;font-weight:700;color:#0E6B6A;letter-spacing:1px;margin-bottom:8px;">PATIENT</div>
+    <div style="font-size:13pt;font-weight:700;color:#1F2933;">${escapeHtml(patientName || '—')}</div>
+    <div style="font-size:9.5pt;color:#475467;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 24px;">
       ${dob ? `<span>Né(e) le : ${escapeHtml(dob)}</span>` : ''}
       ${identifiant ? `<span>IPP : ${escapeHtml(String(identifiant))}</span>` : ''}
       ${patient.nip && patient.ipp && patient.nip !== patient.ipp ? `<span>NIP : ${escapeHtml(patient.nip)}</span>` : ''}
     </div>
   </div>
 
-  <div style="text-align:center;font-size:9.5pt;color:#666;border-top:1px solid #d7dee8;padding-top:12px;">
-    ${params.practitioner ? `<div style="font-weight:600;color:#1f2d3d;margin-bottom:4px;">${escapeHtml(params.practitioner)}</div>` : ''}
+  <div style="text-align:center;font-size:9.5pt;color:#667085;border-top:1px solid #D6E2E1;padding-top:12px;">
+    ${params.practitioner ? `<div style="font-weight:600;color:#1F2933;margin-bottom:4px;">${escapeHtml(params.practitioner)}</div>` : ''}
     <div>Document généré par CDE — Clinique Diabète &amp; Endocrinologie</div>
   </div>
 </div>`
@@ -285,23 +437,23 @@ export function generateUserListHtml(
     print-color-adjust: exact;
   }
   .republique { text-align: center; margin-bottom: 4px; }
-  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0b3b6b; }
+  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0A4B4A; }
   .rep-devise-sub { font-size: 10px; font-weight: 600; color: #555; letter-spacing: 0.8px; }
   .separator { text-align: center; font-size: 11px; color: #999; margin: 4px 0; }
   .header { display: flex; align-items: center; margin: 6px 0 4px; }
   .header-text { flex: 1; }
-  .institution-name { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .institution-name { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .institution-addr { font-size: 10px; color: #555; margin-top: 1px; }
   .institution-contact { font-size: 10px; color: #555; }
   .institution-reg { font-size: 10px; color: #555; }
   .doc-title-block { margin: 8px 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
-  .doc-title { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .doc-title { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .doc-meta { text-align: right; font-size: 9px; color: #777; line-height: 1.6; }
   .doc-ref { display: block; font-family: 'Courier New', Courier, monospace; font-weight: 600; color: #555; }
   .doc-date { display: block; }
   table { width: 100%; border-collapse: collapse; font-size: 9px; border: 1px solid #ccc; }
   thead { display: table-header-group; }
-  th { background: #0b3b6b; color: white; padding: 6px 5px; text-align: left; white-space: nowrap; font-weight: 600; border: 1px solid #0a2f55; font-size: 9px; }
+  th { background: #0A4B4A; color: white; padding: 6px 5px; text-align: left; white-space: nowrap; font-weight: 600; border: 1px solid #0A4B4A; font-size: 9px; }
   td { padding: 4px 5px; border: 1px solid #ddd; vertical-align: top; }
   tr.alt td { background: #f0f4fa; }
   tbody tr:hover td { background: #e2ecf9; }
@@ -368,34 +520,34 @@ export function generateUserProfileHtml(
     print-color-adjust: exact;
   }
   .republique { text-align: center; margin-bottom: 4px; }
-  .rep-devise { font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: #0b3b6b; }
+  .rep-devise { font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: #0A4B4A; }
   .rep-devise-sub { font-size: 10px; font-weight: 600; color: #555; letter-spacing: 0.8px; }
   .separator { text-align: center; font-size: 11px; color: #999; margin: 4px 0; }
   .header { display: flex; align-items: center; margin: 6px 0 4px; }
   .header-text { flex: 1; }
-  .institution-name { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .institution-name { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .institution-addr { font-size: 10px; color: #555; margin-top: 1px; }
   .institution-contact { font-size: 10px; color: #555; }
   .institution-reg { font-size: 10px; color: #555; }
   .doc-title-block { margin: 8px 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
-  .doc-title { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .doc-title { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .doc-meta { text-align: right; font-size: 9px; color: #777; line-height: 1.6; }
   .doc-ref { display: block; font-family: 'Courier New', Courier, monospace; font-weight: 600; color: #555; }
   .doc-date { display: block; }
-  .profile { display: flex; gap: 20px; margin: 10px 0 16px; padding: 12px 14px; background: #f7f9fc; border: 1px solid #e0e4ea; border-radius: 4px; }
+  .profile { display: flex; gap: 20px; margin: 10px 0 16px; padding: 12px 14px; background: #F6FAFA; border: 1px solid #D6E2E1; border-radius: 4px; }
   .profile-info { flex: 1; align-self: center; }
-  .profile-info h2 { margin: 0 0 3px; font-size: 18px; color: #0b3b6b; }
-  .profile-info .role { color: #0b3b6b; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
+  .profile-info h2 { margin: 0 0 3px; font-size: 18px; color: #0A4B4A; }
+  .profile-info .role { color: #0A4B4A; font-weight: 600; font-size: 13px; margin-bottom: 6px; }
   .section { margin-top: 16px; }
-  .section h3 { font-size: 13px; font-weight: 700; color: #0b3b6b; border-left: 4px solid #0b3b6b; padding-left: 8px; margin: 0 0 8px; }
+  .section h3 { font-size: 13px; font-weight: 700; color: #0A4B4A; border-left: 4px solid #0A4B4A; padding-left: 8px; margin: 0 0 8px; }
   .section-content { padding-left: 12px; }
   .field-row { display: flex; margin-bottom: 3px; }
   .field-label { font-weight: 600; color: #555; font-size: 10px; text-transform: uppercase; min-width: 120px; flex-shrink: 0; }
   .field-value { font-size: 11px; color: #222; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-  .tag { background: #e0eaf5; color: #0b3b6b; padding: 2px 9px; border-radius: 10px; font-size: 10px; font-weight: 500; }
+  .tag { background: #EDF6F5; color: #0A4B4A; padding: 2px 9px; border-radius: 10px; font-size: 10px; font-weight: 500; }
   .contrat-table { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 10px; }
-  .contrat-table th { background: #e0eaf5; color: #0b3b6b; padding: 5px 8px; text-align: left; font-weight: 600; border: 1px solid #cdd6e2; }
+  .contrat-table th { background: #EDF6F5; color: #0A4B4A; padding: 5px 8px; text-align: left; font-weight: 600; border: 1px solid #cdd6e2; }
   .contrat-table td { padding: 5px 8px; border: 1px solid #ddd; }
   .footer { text-align: center; font-size: 8px; color: #aaa; margin-top: 24px; border-top: 1px solid #ddd; padding-top: 6px; }
   @media print { body { margin: 0; padding: 0; } .section { page-break-inside: avoid; } }
@@ -503,31 +655,31 @@ export function generatePatientProfileHtml(
     @bottom-center { content: "\u2014 Page " counter(page) " / " counter(pages) " \u2014"; font-family: 'Segoe UI', Arial, sans-serif; font-size: 9px; color: #888; } }
   body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; color: #222; line-height: 1.5; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .republique { text-align: center; margin-bottom: 4px; }
-  .rep-devise { font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: #0b3b6b; }
+  .rep-devise { font-size: 14px; font-weight: 700; letter-spacing: 1.5px; color: #0A4B4A; }
   .rep-devise-sub { font-size: 10px; font-weight: 600; color: #555; letter-spacing: 0.8px; }
   .separator { text-align: center; font-size: 11px; color: #999; margin: 4px 0; }
   .header { display: flex; align-items: center; margin: 6px 0 4px; }
   .header-text { flex: 1; }
-  .institution-name { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .institution-name { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .institution-addr { font-size: 10px; color: #555; margin-top: 1px; }
   .institution-contact { font-size: 10px; color: #555; }
   .institution-reg { font-size: 10px; color: #555; }
   .doc-title-block { margin: 8px 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
-  .doc-title { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .doc-title { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .doc-meta { text-align: right; font-size: 9px; color: #777; line-height: 1.6; }
   .doc-ref { display: block; font-family: 'Courier New', Courier, monospace; font-weight: 600; color: #555; }
   .doc-date { display: block; }
-  .profile { display: flex; gap: 20px; margin: 10px 0 16px; padding: 12px 14px; background: #f7f9fc; border: 1px solid #e0e4ea; border-radius: 4px; }
+  .profile { display: flex; gap: 20px; margin: 10px 0 16px; padding: 12px 14px; background: #F6FAFA; border: 1px solid #D6E2E1; border-radius: 4px; }
   .profile-info { flex: 1; align-self: center; }
-  .profile-info h2 { margin: 0 0 3px; font-size: 18px; color: #0b3b6b; }
+  .profile-info h2 { margin: 0 0 3px; font-size: 18px; color: #0A4B4A; }
   .section { margin-top: 16px; }
-  .section h3 { font-size: 13px; font-weight: 700; color: #0b3b6b; border-left: 4px solid #0b3b6b; padding-left: 8px; margin: 0 0 8px; }
+  .section h3 { font-size: 13px; font-weight: 700; color: #0A4B4A; border-left: 4px solid #0A4B4A; padding-left: 8px; margin: 0 0 8px; }
   .section-content { padding-left: 12px; }
   .field-row { display: flex; margin-bottom: 3px; }
   .field-label { font-weight: 600; color: #555; font-size: 10px; text-transform: uppercase; min-width: 130px; flex-shrink: 0; }
   .field-value { font-size: 11px; color: #222; }
   .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
-  .tag { background: #e0eaf5; color: #0b3b6b; padding: 2px 9px; border-radius: 10px; font-size: 10px; font-weight: 500; }
+  .tag { background: #EDF6F5; color: #0A4B4A; padding: 2px 9px; border-radius: 10px; font-size: 10px; font-weight: 500; }
   .tag--danger { background: #fde8e8; color: #c0392b; }
   .footer { text-align: center; font-size: 8px; color: #aaa; margin-top: 24px; border-top: 1px solid #ddd; padding-top: 6px; }
   @media print { body { margin: 0; padding: 0; } .section { page-break-inside: avoid; } }
@@ -1267,7 +1419,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
   .crh-hdr-left .rep {
     font-size: 11pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     letter-spacing: 0.5px;
   }
   .crh-hdr-left .devise {
@@ -1283,7 +1435,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
   .crh-hdr-left .inst-name {
     font-size: 12pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     margin-top: 4px;
   }
   .crh-hdr-left .inst-detail {
@@ -1306,7 +1458,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
   .crh-hdr-right .pat-name {
     font-size: 11pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
   }
   .crh-hdr-right .pat-addr {
     font-size: 8.5pt;
@@ -1323,13 +1475,13 @@ const antecedentsRaw = modeVieAtcd.antecedents
     text-align: center;
     margin: 12px 0 10px;
     padding: 6px 0;
-    border-top: 2px solid #1a3c6e;
-    border-bottom: 2px solid #1a3c6e;
+    border-top: 2px solid #0E6B6A;
+    border-bottom: 2px solid #0E6B6A;
   }
   .crh-title {
     font-size: 14pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     letter-spacing: 0.5px;
   }
   .crh-subtitle {
@@ -1345,8 +1497,8 @@ const antecedentsRaw = modeVieAtcd.antecedents
   .crh-section-title {
     font-size: 10.5pt;
     font-weight: 700;
-    color: #1a3c6e;
-    border-left: 3px solid #1a3c6e;
+    color: #0E6B6A;
+    border-left: 3px solid #0E6B6A;
     padding: 2px 0 2px 8px;
     margin: 0 0 6px;
   }
@@ -1356,7 +1508,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
   .crh-ord-subtitle {
     font-size: 9.5pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     margin: 6px 0 4px;
   }
   .crh-field {
@@ -1376,7 +1528,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
     flex: 1;
   }
   .crh-alert {
-    color: #a0522d;
+    color: #0E6B6A;
     font-weight: 600;
   }
   .crh-para {
@@ -1417,12 +1569,12 @@ const antecedentsRaw = modeVieAtcd.antecedents
     margin: 6px 0;
   }
   .crh-table th {
-    background: #1a3c6e;
+    background: #0E6B6A;
     color: #fff;
     padding: 5px 7px;
     text-align: left;
     font-weight: 600;
-    border: 1px solid #15335c;
+    border: 1px solid #0A4B4A;
   }
   .crh-table td {
     padding: 4px 7px;
@@ -1430,7 +1582,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
     vertical-align: top;
   }
   .crh-table tr:nth-child(even) td {
-    background: #f7f9fc;
+    background: #F6FAFA;
   }
   .signature-block {
     margin-top: 24px;
@@ -1444,7 +1596,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
     line-height: 1.6;
   }
   .signature-col strong {
-    color: #1a3c6e;
+    color: #0E6B6A;
   }
   .badge-yes {
     color: #1a6e3c;
@@ -1457,6 +1609,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
     body { margin: 0; padding: 0; }
     .crh-section { page-break-inside: avoid; }
   }
+${buildProfessionalPdfCss()}
 </style></head><body>
 ${options?.includeCoverPage ? generateCoverPageHtml({
   title: options?.docTitle ?? "COMPTE-RENDU D'HOSPITALISATION — DIABÈTE",
@@ -1668,7 +1821,7 @@ ${options?.showEvolution !== false ? `
   <div class="crh-section-title">11. ÉVOLUTION ET AVIS</div>
   <div class="crh-section-content">
     ${(Array.isArray(evolutionMedicale.journalEvolution) && evolutionMedicale.journalEvolution.length)
-      ? `<p class="crh-para"><strong>Journal d'évolution :</strong></p><div class="crh-rich" style="background:#f7f9fc;padding:8px 10px;border-left:3px solid #1a3c6e;font-size:17px;white-space:pre-wrap;margin:4px 0;">${evolutionMedicale.journalEvolution.map((e: any) => {
+      ? `<p class="crh-para"><strong>Journal d'évolution :</strong></p><div class="crh-rich" style="background:#F6FAFA;padding:8px 10px;border-left:3px solid #0E6B6A;font-size:17px;white-space:pre-wrap;margin:4px 0;">${evolutionMedicale.journalEvolution.map((e: any) => {
         const stamp = e && (e.date || e.heure)
           ? `[${e.date ? dateFmt(e.date) : ''}${e.heure ? ` ${e.heure}` : ''}]${e.user ? ` · ${e.user}` : ''} `
           : ''
@@ -2191,7 +2344,7 @@ export function generateCrcObesiteHtml(
   .crh-hdr-left .rep {
     font-size: 11pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     letter-spacing: 0.5px;
   }
   .crh-hdr-left .devise {
@@ -2207,7 +2360,7 @@ export function generateCrcObesiteHtml(
   .crh-hdr-left .inst-name {
     font-size: 12pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     margin-top: 4px;
   }
   .crh-hdr-left .inst-detail {
@@ -2230,7 +2383,7 @@ export function generateCrcObesiteHtml(
   .crh-hdr-right .pat-name {
     font-size: 11pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
   }
   .crh-hdr-right .pat-addr {
     font-size: 8.5pt;
@@ -2246,13 +2399,13 @@ export function generateCrcObesiteHtml(
     text-align: center;
     margin: 12px 0 10px;
     padding: 6px 0;
-    border-top: 2px solid #1a3c6e;
-    border-bottom: 2px solid #1a3c6e;
+    border-top: 2px solid #0E6B6A;
+    border-bottom: 2px solid #0E6B6A;
   }
   .crh-title {
     font-size: 14pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     letter-spacing: 0.5px;
   }
   .crh-subtitle {
@@ -2267,8 +2420,8 @@ export function generateCrcObesiteHtml(
   .crh-section-title {
     font-size: 10.5pt;
     font-weight: 700;
-    color: #1a3c6e;
-    border-left: 3px solid #1a3c6e;
+    color: #0E6B6A;
+    border-left: 3px solid #0E6B6A;
     padding: 2px 0 2px 8px;
     margin: 0 0 6px;
   }
@@ -2278,7 +2431,7 @@ export function generateCrcObesiteHtml(
   .crh-ord-subtitle {
     font-size: 9.5pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     margin: 6px 0 4px;
   }
   .crh-field {
@@ -2298,7 +2451,7 @@ export function generateCrcObesiteHtml(
     flex: 1;
   }
   .crh-alert {
-    color: #a0522d;
+    color: #0E6B6A;
     font-weight: 600;
   }
   .crh-para {
@@ -2336,12 +2489,12 @@ export function generateCrcObesiteHtml(
     margin: 6px 0;
   }
   .crh-table th {
-    background: #1a3c6e;
+    background: #0E6B6A;
     color: #fff;
     padding: 5px 7px;
     text-align: left;
     font-weight: 600;
-    border: 1px solid #15335c;
+    border: 1px solid #0A4B4A;
   }
   .crh-table td {
     padding: 4px 7px;
@@ -2349,7 +2502,7 @@ export function generateCrcObesiteHtml(
     vertical-align: top;
   }
   .crh-table tr:nth-child(even) td {
-    background: #f7f9fc;
+    background: #F6FAFA;
   }
   .signature-block {
     margin-top: 24px;
@@ -2363,7 +2516,7 @@ export function generateCrcObesiteHtml(
     line-height: 1.6;
   }
   .signature-col strong {
-    color: #1a3c6e;
+    color: #0E6B6A;
   }
   .badge-yes {
     color: #1a6e3c;
@@ -2376,6 +2529,7 @@ export function generateCrcObesiteHtml(
     body { margin: 0; padding: 0; }
     .crh-section { page-break-inside: avoid; }
   }
+${buildProfessionalPdfCss()}
 </style></head><body>
 ${options?.includeCoverPage ? generateCoverPageHtml({
   title: options?.docTitle ?? 'COMPTE RENDU DE CONSULTATION — OBÉSITÉ',
@@ -3059,7 +3213,7 @@ export function generateCrcGestaHtml(
   .crh-hdr-left .rep {
     font-size: 11pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     letter-spacing: 0.5px;
   }
   .crh-hdr-left .devise {
@@ -3075,7 +3229,7 @@ export function generateCrcGestaHtml(
   .crh-hdr-left .inst-name {
     font-size: 12pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     margin-top: 4px;
   }
   .crh-hdr-left .inst-detail {
@@ -3098,7 +3252,7 @@ export function generateCrcGestaHtml(
   .crh-hdr-right .pat-name {
     font-size: 11pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
   }
   .crh-hdr-right .pat-addr {
     font-size: 8.5pt;
@@ -3114,13 +3268,13 @@ export function generateCrcGestaHtml(
     text-align: center;
     margin: 12px 0 10px;
     padding: 6px 0;
-    border-top: 2px solid #1a3c6e;
-    border-bottom: 2px solid #1a3c6e;
+    border-top: 2px solid #0E6B6A;
+    border-bottom: 2px solid #0E6B6A;
   }
   .crh-title {
     font-size: 14pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     letter-spacing: 0.5px;
   }
   .crh-subtitle {
@@ -3135,8 +3289,8 @@ export function generateCrcGestaHtml(
   .crh-section-title {
     font-size: 10.5pt;
     font-weight: 700;
-    color: #1a3c6e;
-    border-left: 3px solid #1a3c6e;
+    color: #0E6B6A;
+    border-left: 3px solid #0E6B6A;
     padding: 2px 0 2px 8px;
     margin: 0 0 6px;
   }
@@ -3146,7 +3300,7 @@ export function generateCrcGestaHtml(
   .crh-ord-subtitle {
     font-size: 9.5pt;
     font-weight: 700;
-    color: #1a3c6e;
+    color: #0E6B6A;
     margin: 6px 0 4px;
   }
   .crh-field {
@@ -3166,7 +3320,7 @@ export function generateCrcGestaHtml(
     flex: 1;
   }
   .crh-alert {
-    color: #a0522d;
+    color: #0E6B6A;
     font-weight: 600;
   }
   .crh-para {
@@ -3204,12 +3358,12 @@ export function generateCrcGestaHtml(
     margin: 6px 0;
   }
   .crh-table th {
-    background: #1a3c6e;
+    background: #0E6B6A;
     color: #fff;
     padding: 5px 7px;
     text-align: left;
     font-weight: 600;
-    border: 1px solid #15335c;
+    border: 1px solid #0A4B4A;
   }
   .crh-table td {
     padding: 4px 7px;
@@ -3217,7 +3371,7 @@ export function generateCrcGestaHtml(
     vertical-align: top;
   }
   .crh-table tr:nth-child(even) td {
-    background: #f7f9fc;
+    background: #F6FAFA;
   }
   .signature-block {
     margin-top: 24px;
@@ -3231,7 +3385,7 @@ export function generateCrcGestaHtml(
     line-height: 1.6;
   }
   .signature-col strong {
-    color: #1a3c6e;
+    color: #0E6B6A;
   }
   .badge-yes {
     color: #1a6e3c;
@@ -3244,6 +3398,7 @@ export function generateCrcGestaHtml(
     body { margin: 0; padding: 0; }
     .crh-section { page-break-inside: avoid; }
   }
+${buildProfessionalPdfCss()}
 </style></head><body>
 ${options?.includeCoverPage ? generateCoverPageHtml({
   title: options?.docTitle ?? 'COMPTE RENDU DE CONSULTATION — DIABÈTE GESTATIONNEL',
@@ -3655,20 +3810,46 @@ export function generateClinicalDocumentHtml(params: {
     return escapeHtml(str)
   }
 
-  const fieldsHtml = flatFields
-    .map((field) => {
-      // Titre de section (champ `static`) : rendu comme un intertitre, pas comme une valeur
-      if (field.type === 'static') {
-        if (!field.text) return ''
-        return `<div class="crh-section-title">${escapeHtml(field.text)}</div>`
-      }
+  const renderFieldRow = (field: any): string => {
+    const fieldKey = field.key ?? field.name ?? ''
+    if (!fieldKey) return ''
+    const valueHtml = formatValue(formData[fieldKey], field)
+    return `<div class="crh-field"><span class="crh-label">${escapeHtml(field.label || humanizeKey(fieldKey))}</span><span class="crh-value">${valueHtml}</span></div>`
+  }
 
-      const fieldKey = field.key ?? field.name ?? ''
-      if (!fieldKey) return ''
-      const valueHtml = formatValue(formData[fieldKey], field)
-      return `<div class="crh-field"><span class="crh-label">${escapeHtml(field.label || humanizeKey(fieldKey))}</span><span class="crh-value">${valueHtml}</span></div>`
-    })
-    .join('')
+  // Regroupe les champs en cartes de section : chaque champ `static` non vide
+  // ouvre une nouvelle section (au lieu d'un simple intertitre plat).
+  const sectionsHtml: string[] = []
+  let currentTitle = 'Informations'
+  let currentRows: string[] = []
+  const flushSection = (): void => {
+    if (currentRows.length === 0) return
+    sectionsHtml.push(
+      `<div class="crh-section">
+  <div class="crh-section-title">${escapeHtml(currentTitle)}</div>
+  <div class="crh-section-content">
+    ${currentRows.join('\n    ')}
+  </div>
+</div>`,
+    )
+    currentRows = []
+  }
+  for (const field of flatFields) {
+    if (field.type === 'static') {
+      const text = String(field.text ?? '').trim()
+      if (text) {
+        flushSection()
+        currentTitle = text
+      }
+      continue
+    }
+    const row = renderFieldRow(field)
+    if (row) currentRows.push(row)
+  }
+  flushSection()
+  const genericSectionsHtml = sectionsHtml.length > 0
+    ? sectionsHtml.join('\n')
+    : '<div class="crh-section"><div class="crh-section-title">Informations</div><div class="crh-section-content"><div class="crh-para">Aucune donnée saisie</div></div></div>'
 
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
@@ -3709,31 +3890,32 @@ export function generateClinicalDocumentHtml(params: {
   @media print { .crh-page { width: auto; min-height: auto; padding: 0; margin: 0; } }
   .crh-hdr { display: flex; justify-content: space-between; margin-bottom: 10px; }
   .crh-hdr-left { font-size: 9pt; color: #333; flex: 1; }
-  .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
+  .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #0E6B6A; letter-spacing: 0.5px; }
   .crh-hdr-left .devise { font-size: 9pt; font-weight: 600; color: #666; }
   .crh-hdr-left .separator { font-size: 10pt; color: #aaa; margin: 3px 0; }
-  .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #1a3c6e; margin-top: 4px; }
+  .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #0E6B6A; margin-top: 4px; }
   .crh-hdr-left .inst-detail { font-size: 8.5pt; color: #555; margin-top: 1px; }
   .crh-hdr-right { font-size: 9pt; color: #222; text-align: right; min-width: 240px; padding-left: 20px; }
-  .crh-hdr-right .pat-name { font-size: 11pt; font-weight: 700; color: #1a3c6e; }
+  .crh-hdr-right .pat-name { font-size: 11pt; font-weight: 700; color: #0E6B6A; }
   .crh-hdr-right .pat-addr { font-size: 8.5pt; color: #555; }
   .crh-hdr-right .pat-meta { font-size: 8.5pt; color: #444; margin-top: 4px; line-height: 1.5; }
-  .crh-title-block { text-align: center; margin: 12px 0 10px; padding: 6px 0; border-top: 2px solid #1a3c6e; border-bottom: 2px solid #1a3c6e; }
-  .crh-title { font-size: 14pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
+  .crh-title-block { text-align: center; margin: 12px 0 10px; padding: 6px 0; border-top: 2px solid #0E6B6A; border-bottom: 2px solid #0E6B6A; }
+  .crh-title { font-size: 14pt; font-weight: 700; color: #0E6B6A; letter-spacing: 0.5px; }
   .crh-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
   .crh-section { page-break-inside: avoid; margin-top: 12px; }
-  .crh-section-title { font-size: 10.5pt; font-weight: 700; color: #1a3c6e; border-left: 3px solid #1a3c6e; padding: 2px 0 2px 8px; margin: 0 0 6px; }
+  .crh-section-title { font-size: 10.5pt; font-weight: 700; color: #0E6B6A; border-left: 3px solid #0E6B6A; padding: 2px 0 2px 8px; margin: 0 0 6px; }
   .crh-section-content { padding-left: 12px; }
   .crh-field { display: flex; margin-bottom: 4px; font-size: 9.5pt; line-height: 1.5; }
   .crh-label { font-weight: 600; color: #555; min-width: 180px; flex-shrink: 0; }
   .crh-value { color: #222; flex: 1; white-space: pre-line; }
   .signature-block { margin-top: 24px; padding-top: 12px; border-top: 1px solid #ccc; display: flex; justify-content: space-between; }
   .signature-col { font-size: 9.5pt; line-height: 1.6; }
-  .signature-col strong { color: #1a3c6e; }
+  .signature-col strong { color: #0E6B6A; }
   @media print {
     body { margin: 0; padding: 0; }
     .crh-section { page-break-inside: avoid; }
   }
+${buildProfessionalPdfCss()}
 </style></head><body>
 ${params.includeCoverPage ? generateCoverPageHtml({
   title,
@@ -3750,12 +3932,7 @@ ${clinicalDocumentHeaderHtml(hospital, logo, patient)}
 ${clinicalTitleBlockHtml(title, printDate, printTime)}
 
 <!-- CONTENU -->
-<div class="crh-section">
-  <div class="crh-section-title">DÉTAILS DU DOCUMENT</div>
-  <div class="crh-section-content">
-    ${fieldsHtml || '<div class="crh-para">Aucune donnée saisie</div>'}
-  </div>
-</div>
+${genericSectionsHtml}
 
 <!-- SIGNATURES -->
 <div class="signature-block">
@@ -3980,7 +4157,7 @@ export function generateOrdonnanceHtml(params: {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: Arial, Helvetica, sans-serif; font-size: 12px; color: #000; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 
-  .orange-band { position: fixed; top: 0; right: 0; width: 6px; height: 100vh; background-color: #D9531E; }
+  .orange-band { position: fixed; top: 0; right: 0; width: 6px; height: 100vh; background-color: #0E6B6A; }
 
   .cols-box { display: flex; border: 1px solid #000; }
   .cols-box .col { flex: 1; padding: 8px; }
@@ -3991,8 +4168,8 @@ export function generateOrdonnanceHtml(params: {
   .patient-center { flex: 0 0 55%; padding: 8px; border-right: 1px solid #000; }
   .patient-right { flex: 1; padding: 8px; font-size: 0.85em; }
 
-  .med-box { border: 1px solid #000; border-radius: 8px; text-align: center; padding: 6px 12px; margin: 4px auto; width: 330px; background: #F0F0F0; }
-  .pill-icon { display: inline-block; width: 32px; height: 16px; border-radius: 8px; background: linear-gradient(to right, #D9531E 50%, #FFF 50%); border: 1px solid #000; }
+  .med-box { border: 1px solid #000; border-radius: 8px; text-align: center; padding: 6px 12px; margin: 4px auto; width: 330px; background: #F3F9F9; }
+  .pill-icon { display: inline-block; width: 32px; height: 16px; border-radius: 8px; background: linear-gradient(to right, #0E6B6A 50%, #FFF 50%); border: 1px solid #000; }
 
   .prescription-area { display: flex; position: relative; }
   .prescription-main { flex: 1; }
@@ -4002,6 +4179,7 @@ export function generateOrdonnanceHtml(params: {
 
   .disclaimer { font-size: 0.75em; color: #333; padding: 4px 0; }
   .page-info { text-align: right; font-size: 0.8em; margin-top: 4px; }
+${buildProfessionalOrdonnanceCss()}
 </style></head><body>
 ${params.includeCoverPage ? generateCoverPageHtml({
   title: 'Ordonnance médicale',
@@ -4567,23 +4745,23 @@ function renderBonCommandeDocument(
      alignés à droite sont rognés. */
   @media screen { body { padding: 12mm 12mm 18mm; } }
   .republique { text-align: center; margin-bottom: 4px; }
-  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0b3b6b; }
+  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0A4B4A; }
   .rep-devise-sub { font-size: 10px; font-weight: 600; color: #555; letter-spacing: .8px; }
   .separator { text-align: center; font-size: 11px; color: #999; margin: 4px 0; }
   .header { display: flex; align-items: center; margin: 6px 0 4px; }
   .header-text { flex: 1; }
-  .institution-name { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .institution-name { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .institution-addr, .institution-contact, .institution-reg { font-size: 10px; color: #555; margin-top: 1px; }
   .doc-title-block { margin: 8px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
-  .doc-title { font-size: 16px; font-weight: 800; color: #0b3b6b; letter-spacing: 1.5px; }
+  .doc-title { font-size: 16px; font-weight: 800; color: #0A4B4A; letter-spacing: 1.5px; }
   .doc-meta { text-align: right; font-size: 9px; color: #777; line-height: 1.6; }
   .doc-ref { display: block; font-family: 'Courier New', Courier, monospace; font-weight: 600; color: #555; }
   .doc-date { display: block; }
-  .recipient { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; border: 1px solid #cfd9e6; background: #f4f7fb; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-size: 9.5px; }
+  .recipient { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; border: 1px solid #D6E2E1; background: #f4f7fb; border-radius: 6px; padding: 6px 10px; margin-bottom: 8px; font-size: 9.5px; }
   .recipient__label { font-size: 8px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #6b7280; }
-  .recipient__name { font-weight: 800; color: #0b3b6b; }
+  .recipient__name { font-weight: 800; color: #0A4B4A; }
   .meta { display: flex; gap: 8px; margin-bottom: 10px; }
-  .meta__box { flex: 1; min-width: 0; border: 1px solid #cfd9e6; border-radius: 6px; padding: 6px 9px; }
+  .meta__box { flex: 1; min-width: 0; border: 1px solid #D6E2E1; border-radius: 6px; padding: 6px 9px; }
   .meta__label { font-size: 8px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #6b7280; }
   .meta__value { margin-top: 2px; font-size: 10px; font-weight: 700; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: 700; font-size: 8.5px; }
@@ -4591,14 +4769,14 @@ function renderBonCommandeDocument(
   .badge--normal { background: #dcfce7; color: #166534; }
   table.doc-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 2px; }
   .doc-table thead { display: table-header-group; }
-  .doc-table th { background: #0b3b6b; color: #fff; font-size: 8.5px; font-weight: 700; line-height: 1.25; letter-spacing: .2px; text-transform: uppercase; text-align: left; vertical-align: middle; padding: 6px 4px; border: 1px solid #0a2f55; overflow-wrap: anywhere; }
-  .doc-table td { padding: 6px 5px; border: 1px solid #d7dee8; vertical-align: middle; font-size: 9.5px; overflow-wrap: anywhere; }
-  .doc-table tbody tr.alt td { background: #f5f8fc; }
+  .doc-table th { background: #0A4B4A; color: #fff; font-size: 8.5px; font-weight: 700; line-height: 1.25; letter-spacing: .2px; text-transform: uppercase; text-align: left; vertical-align: middle; padding: 6px 4px; border: 1px solid #0A4B4A; overflow-wrap: anywhere; }
+  .doc-table td { padding: 6px 5px; border: 1px solid #D6E2E1; vertical-align: middle; font-size: 9.5px; overflow-wrap: anywhere; }
+  .doc-table tbody tr.alt td { background: #F6FAFA; }
   .doc-table .center { text-align: center; }
   .doc-table .right { text-align: right; }
   .doc-table .strong { font-weight: 700; }
-  .doc-table tfoot td { padding: 6px 5px; background: #eef4fb; border: 1px solid #d7dee8; font-weight: 700; }
-  .notes { margin-top: 10px; border: 1px solid #cfd9e6; border-radius: 6px; padding: 7px 10px; min-height: 34px; font-size: 9.5px; }
+  .doc-table tfoot td { padding: 6px 5px; background: #EDF6F5; border: 1px solid #D6E2E1; font-weight: 700; }
+  .notes { margin-top: 10px; border: 1px solid #D6E2E1; border-radius: 6px; padding: 7px 10px; min-height: 34px; font-size: 9.5px; }
   .notes__label { margin-bottom: 3px; font-size: 8px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #6b7280; }
   .signatures { display: flex; justify-content: space-between; gap: 20px; margin-top: 26px; }
   .signature { flex: 1; text-align: center; font-size: 9px; }
@@ -4776,32 +4954,32 @@ export function generateBonReceptionHtml(params: {
      padding écran, le contenu touche les bords et les textes sont rognés. */
   @media screen { body { padding: 12mm 12mm 18mm; } }
   .republique { text-align: center; margin-bottom: 4px; }
-  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0b3b6b; }
+  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0A4B4A; }
   .rep-devise-sub { font-size: 10px; font-weight: 600; color: #555; letter-spacing: .8px; }
   .separator { text-align: center; font-size: 11px; color: #999; margin: 4px 0; }
   .header { display: flex; align-items: center; margin: 6px 0 4px; }
   .header-text { flex: 1; }
-  .institution-name { font-size: 16px; font-weight: 700; color: #0b3b6b; }
+  .institution-name { font-size: 16px; font-weight: 700; color: #0A4B4A; }
   .institution-addr, .institution-contact, .institution-reg { font-size: 10px; color: #555; margin-top: 1px; }
   .doc-title-block { margin: 8px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
-  .doc-title { font-size: 16px; font-weight: 800; color: #0b3b6b; letter-spacing: 1.5px; }
+  .doc-title { font-size: 16px; font-weight: 800; color: #0A4B4A; letter-spacing: 1.5px; }
   .doc-meta { text-align: right; font-size: 9px; color: #777; line-height: 1.6; }
   .doc-ref { display: block; font-family: 'Courier New', Courier, monospace; font-weight: 600; color: #555; }
   .doc-date { display: block; }
   .meta { display: flex; gap: 8px; margin-bottom: 10px; }
-  .meta__box { flex: 1; min-width: 0; border: 1px solid #cfd9e6; border-radius: 6px; padding: 6px 9px; }
+  .meta__box { flex: 1; min-width: 0; border: 1px solid #D6E2E1; border-radius: 6px; padding: 6px 9px; }
   .meta__label { font-size: 8px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #6b7280; }
   .meta__value { margin-top: 2px; font-size: 10px; font-weight: 700; color: #111827; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   table.doc-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 2px; }
   .doc-table thead { display: table-header-group; }
-  .doc-table th { background: #0b3b6b; color: #fff; font-size: 8.5px; font-weight: 700; line-height: 1.25; letter-spacing: .2px; text-transform: uppercase; text-align: left; vertical-align: middle; padding: 6px 4px; border: 1px solid #0a2f55; overflow-wrap: anywhere; }
-  .doc-table td { padding: 6px 5px; border: 1px solid #d7dee8; vertical-align: middle; font-size: 9.5px; overflow-wrap: anywhere; }
-  .doc-table tbody tr.alt td { background: #f5f8fc; }
+  .doc-table th { background: #0A4B4A; color: #fff; font-size: 8.5px; font-weight: 700; line-height: 1.25; letter-spacing: .2px; text-transform: uppercase; text-align: left; vertical-align: middle; padding: 6px 4px; border: 1px solid #0A4B4A; overflow-wrap: anywhere; }
+  .doc-table td { padding: 6px 5px; border: 1px solid #D6E2E1; vertical-align: middle; font-size: 9.5px; overflow-wrap: anywhere; }
+  .doc-table tbody tr.alt td { background: #F6FAFA; }
   .doc-table .center { text-align: center; }
   .doc-table .right { text-align: right; }
   .doc-table .strong { font-weight: 700; }
-  .doc-table tfoot td { padding: 6px 5px; background: #eef4fb; border: 1px solid #d7dee8; font-weight: 700; }
-  .notes { margin-top: 10px; border: 1px solid #cfd9e6; border-radius: 6px; padding: 7px 10px; min-height: 34px; font-size: 9.5px; }
+  .doc-table tfoot td { padding: 6px 5px; background: #EDF6F5; border: 1px solid #D6E2E1; font-weight: 700; }
+  .notes { margin-top: 10px; border: 1px solid #D6E2E1; border-radius: 6px; padding: 7px 10px; min-height: 34px; font-size: 9.5px; }
   .notes__label { margin-bottom: 3px; font-size: 8px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #6b7280; }
   .signatures { display: flex; justify-content: space-between; gap: 20px; margin-top: 26px; }
   .signature { flex: 1; text-align: center; font-size: 9px; }
@@ -4929,14 +5107,14 @@ export function generateAdministrativeDocumentHtml(params: {
   /* En-tête partagé avec les documents cliniques et les formulaires vierges. */
   .crh-hdr { display: flex; justify-content: space-between; margin-bottom: 10px; }
   .crh-hdr-left { font-size: 9pt; color: #333; flex: 1; }
-  .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
+  .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #0E6B6A; letter-spacing: 0.5px; }
   .crh-hdr-left .devise { font-size: 9pt; font-weight: 600; color: #666; }
   .crh-hdr-left .separator { font-size: 10pt; color: #aaa; margin: 3px 0; }
-  .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #1a3c6e; margin-top: 4px; }
+  .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #0E6B6A; margin-top: 4px; }
   .crh-hdr-left .inst-detail { font-size: 8.5pt; color: #555; margin-top: 1px; }
   .crh-hdr-right { font-size: 9pt; color: #222; text-align: right; min-width: 240px; padding-left: 20px; }
-  .crh-title-block { text-align: center; margin: 12px 0 16px; padding: 6px 0; border-top: 2px solid #1a3c6e; border-bottom: 2px solid #1a3c6e; }
-  .crh-title { font-size: 14pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
+  .crh-title-block { text-align: center; margin: 12px 0 16px; padding: 6px 0; border-top: 2px solid #0E6B6A; border-bottom: 2px solid #0E6B6A; }
+  .crh-title { font-size: 14pt; font-weight: 700; color: #0E6B6A; letter-spacing: 0.5px; }
   .crh-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
   /* Corps administratif : HTML riche déjà nettoyé par sanitizeRichHtml. */
   .adm-page { display: flex; flex-direction: column; min-height: 261mm; }
@@ -5129,20 +5307,20 @@ export function generateIndicateursReportHtml(params: IndicateurReportParams): s
   }
   * { box-sizing: border-box; }
   body { font-family: Arial, Helvetica, sans-serif; color: #1f2d3d; margin: 0; padding: 0; font-size: 8.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .report-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid #1a3c6e; padding-bottom: 8px; margin-bottom: 12px; }
+  .report-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid #0E6B6A; padding-bottom: 8px; margin-bottom: 12px; }
   .report-institution { display: flex; align-items: center; gap: 12px; }
-  .report-inst-name { font-size: 13pt; font-weight: 700; color: #1a3c6e; }
+  .report-inst-name { font-size: 13pt; font-weight: 700; color: #0E6B6A; }
   .report-inst-detail { font-size: 8pt; color: #555; }
   .report-title-block { text-align: right; }
-  .report-title { font-size: 15pt; font-weight: 800; color: #1a3c6e; }
+  .report-title { font-size: 15pt; font-weight: 800; color: #0E6B6A; }
   .report-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
-  .section-title { font-size: 10.5pt; font-weight: 700; color: #1a3c6e; border-left: 3px solid #1a3c6e; padding-left: 7px; margin: 12px 0 6px; }
+  .section-title { font-size: 10.5pt; font-weight: 700; color: #0E6B6A; border-left: 3px solid #0E6B6A; padding-left: 7px; margin: 12px 0 6px; }
   .report-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
-  .report-table th, .report-table td { border: 1px solid #c9d3df; padding: 4px 5px; text-align: right; vertical-align: middle; }
-  .report-table thead th { background: #1a3c6e; color: #fff; font-weight: 600; text-align: center; white-space: normal; }
-  .report-table tbody th[scope="row"], .report-table tfoot th[scope="row"] { text-align: left; background: #f0f4f9; color: #1a3c6e; font-weight: 700; white-space: nowrap; }
+  .report-table th, .report-table td { border: 1px solid #D6E2E1; padding: 4px 5px; text-align: right; vertical-align: middle; }
+  .report-table thead th { background: #0E6B6A; color: #fff; font-weight: 600; text-align: center; white-space: normal; }
+  .report-table tbody th[scope="row"], .report-table tfoot th[scope="row"] { text-align: left; background: #f0f4f9; color: #0E6B6A; font-weight: 700; white-space: nowrap; }
   .report-table tbody tr:nth-child(even) td { background: #f8fafc; }
-  .report-table tfoot .total-row th, .report-table tfoot .total-row td { background: #e6edf6; font-weight: 700; }
+  .report-table tfoot .total-row th, .report-table tfoot .total-row td { background: #EDF6F5; font-weight: 700; }
   .total-cell { font-weight: 700; }
   .report-table--monthly { font-size: 7.2pt; }
   .report-legend { margin-top: 8px; font-size: 7pt; color: #666; }
