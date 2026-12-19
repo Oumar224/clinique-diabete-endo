@@ -95,7 +95,7 @@ const CLINICAL_EXPORT_ROUTES: Record<string, { renderer: 'crh' | 'crcObesite' | 
 
 // Options d'export déduites à partir du schéma formSchema (hiddenTabs)
 function resolveExportOptions(base: CrhDiabeteOptions, formSchema: unknown): CrhDiabeteOptions {
-  const options: CrhDiabeteOptions = { ...base }
+  const options: CrhDiabeteOptions = { includeCoverPage: true, ...base }
   if (formSchema && typeof formSchema === 'object' && !Array.isArray(formSchema)) {
     const resolved = resolveClinicalFormSchema(formSchema)
     if (resolved?.hiddenTabs) {
@@ -822,6 +822,7 @@ export class ExportService {
       logo,
       signedAt: doc.signedAt,
       signedByName,
+      includeCoverPage: doc.documentTypeCode === 'CR_LABO' || doc.documentTypeCode === 'CR_HDJ',
     })
     return { html, isCrh: false }
   }
@@ -1360,6 +1361,7 @@ export class ExportService {
       legalNotice: legalNoticeText,
       barcodes: { ordreSvg, agrementSvg },
       qrCodes: { dossierSvg: dossierQrSvg, notices: noticeQrCodes.length > 0 ? noticeQrCodes : undefined },
+      includeCoverPage: true,
     })
   }
 

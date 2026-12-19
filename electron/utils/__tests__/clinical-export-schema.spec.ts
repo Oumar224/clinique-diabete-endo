@@ -3,7 +3,9 @@ import {
   resolveClinicalFormSchema,
   clinicalSchemaToFields,
   generateCustomFieldsSectionHtml,
+  generateCoverPageHtml,
   generateCrhDiabeteHtml,
+  generateClinicalDocumentHtml,
 } from '../../export-templates'
 import {
   CLINICAL_DOCUMENT_TYPE_VARIANTS,
@@ -81,6 +83,56 @@ describe('Résolution de schéma pour les exports', () => {
     expect(withDiabete).toContain('7. DIABÈTE')
     expect(withoutDiabete).not.toContain('7. DIABÈTE')
     expect(withoutDiabete).toContain('11. ÉVOLUTION ET AVIS')
+  })
+
+  it('génère une page de garde harmonisée avec institution, titre et patient', () => {
+    const cover = generateCoverPageHtml({
+      title: 'COMPTE RENDU DE LABORATOIRE',
+      subtitle: 'Biologie',
+      reference: 'LAB-2026-001',
+      patient: { nom: 'Doe', prenom: 'Jane', date_naissance: '1990-05-12', nip: 'NIP123' },
+      hospital: { name: 'Clinique CDE', address: 'Conakry', phone: '620-000-000' },
+      logo: null,
+      practitioner: 'Dr Martin',
+    })
+    expect(cover).toContain('page-break-after: always')
+    expect(cover).toContain('COMPTE RENDU DE LABORATOIRE')
+    expect(cover).toContain('Jane DOE')
+    expect(cover).toContain('NIP123')
+    expect(cover).toContain('Clinique CDE')
+    expect(cover).toContain('Dr Martin')
+    expect(cover).toContain('Référence : LAB-2026-001')
+  })
+
+  it('insère la page de garde en tête du CRH uniquement quand demandé', () => {
+    const args: any[] = [
+      {},
+      { nom: 'Doe', prenom: 'Jane' },
+      {},
+      { name: 'Clinique CDE' },
+      null,
+    ]
+    const withoutCover = generateCrhDiabeteHtml(...args)
+    expect(withoutCover).not.toContain('class="cde-cover"')
+    const withCover = generateCrhDiabeteHtml(...args, undefined, undefined, { includeCoverPage: true })
+    expect(withCover).toContain('class="cde-cover"')
+    expect(withCover).toContain("COMPTE-RENDU D'HOSPITALISATION")
+  })
+
+  it('ajoute la page de garde au document clinique générique (CR Labo / CRHDJ)', () => {
+    const html = generateClinicalDocumentHtml({
+      title: 'Compte rendu de laboratoire',
+      formSchema: { version: 2, tabs: [{ key: 't', title: 'T', sections: [{ key: 's', title: 'S', fields: [{ key: 'conclusion', label: 'Conclusion', type: 'textarea' }] }] }], customFields: [] },
+      formData: { conclusion: 'RAS' },
+      patient: { nom: 'Doe', prenom: 'Jane' },
+      hospital: { name: 'Clinique CDE' },
+      logo: null,
+      includeCoverPage: true,
+    })
+    expect(html).toContain('class="cde-cover"')
+    expect(html).toContain('Compte rendu de laboratoire')
+    expect(html).toContain('RAS')
+    expect(html).toContain('@bottom-left')
   })
 
   it('masque la section 11. ÉVOLUTION à l’export si showEvolution=false', () => {

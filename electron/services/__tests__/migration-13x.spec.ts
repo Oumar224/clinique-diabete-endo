@@ -21,6 +21,10 @@ import {
   up as up135,
   down as down135,
 } from '../../migrations/135-upgrade-ordonnance-schemas-v2'
+import {
+  up as up136,
+  down as down136,
+} from '../../migrations/136-seed-cr-labo-crhdj'
 
 async function columnsOf(db: Kysely<any>, table: string): Promise<string[]> {
   const res = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(db)
@@ -236,6 +240,29 @@ describe('Migrations 132 & 133', () => {
     for (const row of after.rows) {
       expect(Array.isArray(JSON.parse(row.form_schema))).toBe(true)
     }
+  })
+
+  it('136 seed CR_LABO et CR_HDJ (v2) de façon idempotente', async () => {
+    await up132(db)
+    await up136(db)
+    await up136(db)
+
+    const res = await sql<{ code: string; form_schema: string; category: string; contact_types: string }>`
+      SELECT code, form_schema, category, contact_types FROM clinical_document_types
+      WHERE code IN ('CR_LABO', 'CR_HDJ')
+    `.execute(db)
+    expect(res.rows).toHaveLength(2)
+    for (const row of res.rows) {
+      const schema = JSON.parse(row.form_schema)
+      expect(schema.version).toBe(2)
+      expect(schema.tabs.length).toBeGreaterThanOrEqual(2)
+      expect(JSON.parse(row.contact_types)).toContain('consultation')
+    }
+    await down136(db)
+    const after = await sql<{ code: string }>`
+      SELECT code FROM clinical_document_types WHERE code IN ('CR_LABO', 'CR_HDJ')
+    `.execute(db)
+    expect(after.rows).toHaveLength(0)
   })
 
   it('133 down supprime les variantes et restaure les schémas seedés', async () => {

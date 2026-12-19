@@ -155,6 +155,82 @@ export function generateFooter(): string {
   return '<div class="footer">Document généré par CDE — Clinique Diabète &amp; Endocrinologie</div>'
 }
 
+export interface CoverPageParams {
+  title: string
+  subtitle?: string
+  reference?: string
+  patient?: { nom?: string; prenom?: string; date_naissance?: string; nip?: string; ipp?: string } | null
+  hospital?: { name?: string; address?: string; city?: string; phone?: string; email?: string; regNumber?: string } | null
+  logo?: string | null
+  practitioner?: string | null
+  date?: string | Date
+}
+
+/**
+ * Page de garde harmonisée (Lot 3) : en-tête institutionnel, titre du document,
+ * identité patient, référence/date et signature. Autonome (styles inline) afin
+ * d'être insérée telle quelle en tête des gabarits PDF (CRH, CRC, CR Labo,
+ * CRHDJ, Ordonnance) sans dépendre de leurs feuilles de style respectives.
+ */
+export function generateCoverPageHtml(params: CoverPageParams): string {
+  const hospital = params.hospital ?? {}
+  const patient = params.patient ?? {}
+  const patientName = [patient.prenom, (patient.nom || '').toUpperCase()].filter(Boolean).join(' ')
+  const dob = patient.date_naissance
+    ? clinicalDateFmt(patient.date_naissance)
+    : ''
+  const dateValue = params.date instanceof Date
+    ? params.date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+    : (params.date || new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }))
+  const logoHtml = params.logo
+    ? `<img src="${params.logo}" alt="Logo établissement" style="height:76px;width:auto;max-width:160px;object-fit:contain;" />`
+    : '<div style="width:76px;height:76px;border-radius:12px;background:#1a3c6e;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:24px;letter-spacing:1px;">CDE</div>'
+  const address = [hospital.address, hospital.city].filter(Boolean).join(' — ')
+  const identifiant = patient.nip || patient.ipp
+
+  return `
+<div class="cde-cover" style="page-break-after: always; break-after: page; width:210mm; min-height:297mm; padding:22mm 18mm; box-sizing:border-box; margin:0 auto; display:flex; flex-direction:column; justify-content:space-between; font-family:Arial, Helvetica, sans-serif; color:#1f2d3d; border-top:8px solid #1a3c6e;">
+  <div style="text-align:center;">
+    <div style="font-size:14pt;font-weight:700;letter-spacing:1.5px;color:#1a3c6e;">RÉPUBLIQUE DE GUINÉE</div>
+    <div style="font-size:10pt;font-weight:600;color:#666;margin-top:2px;">Travail — Justice — Solidarité</div>
+    <div style="font-size:11pt;color:#aaa;margin:8px 0;">✶ ✶ ✶</div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:16px;margin-top:6px;">
+      ${logoHtml}
+      <div style="text-align:left;">
+        <div style="font-size:16pt;font-weight:700;color:#1a3c6e;">${escapeHtml(hospital.name || 'Clinique Diabète & Endocrinologie')}</div>
+        ${address ? `<div style="font-size:9.5pt;color:#555;margin-top:2px;">${escapeHtml(address)}</div>` : ''}
+        ${hospital.phone ? `<div style="font-size:9pt;color:#555;">Tél : ${escapeHtml(hospital.phone)}</div>` : ''}
+        ${hospital.email ? `<div style="font-size:9pt;color:#555;">Email : ${escapeHtml(hospital.email)}</div>` : ''}
+        ${hospital.regNumber ? `<div style="font-size:9pt;color:#555;">N° agrément : ${escapeHtml(hospital.regNumber)}</div>` : ''}
+      </div>
+    </div>
+  </div>
+
+  <div style="text-align:center;margin:24px 0;">
+    <div style="width:80px;height:4px;background:#1a3c6e;margin:0 auto 18px;"></div>
+    <div style="font-size:24pt;font-weight:800;color:#1a3c6e;letter-spacing:1px;line-height:1.25;">${escapeHtml(params.title)}</div>
+    ${params.subtitle ? `<div style="font-size:12pt;color:#555;margin-top:8px;">${escapeHtml(params.subtitle)}</div>` : ''}
+    ${params.reference ? `<div style="font-size:10pt;color:#777;margin-top:14px;">Référence : ${escapeHtml(params.reference)}</div>` : ''}
+    <div style="font-size:10pt;color:#777;margin-top:4px;">Établi le ${escapeHtml(dateValue)}</div>
+  </div>
+
+  <div style="max-width:150mm;margin:0 auto;width:100%;border:1px solid #c9d3df;border-radius:10px;padding:16px 20px;background:#f7f9fc;">
+    <div style="font-size:9pt;font-weight:700;color:#1a3c6e;letter-spacing:1px;margin-bottom:8px;">PATIENT</div>
+    <div style="font-size:13pt;font-weight:700;color:#1f2d3d;">${escapeHtml(patientName || '—')}</div>
+    <div style="font-size:9.5pt;color:#555;margin-top:6px;display:flex;flex-wrap:wrap;gap:6px 24px;">
+      ${dob ? `<span>Né(e) le : ${escapeHtml(dob)}</span>` : ''}
+      ${identifiant ? `<span>IPP : ${escapeHtml(String(identifiant))}</span>` : ''}
+      ${patient.nip && patient.ipp && patient.nip !== patient.ipp ? `<span>NIP : ${escapeHtml(patient.nip)}</span>` : ''}
+    </div>
+  </div>
+
+  <div style="text-align:center;font-size:9.5pt;color:#666;border-top:1px solid #d7dee8;padding-top:12px;">
+    ${params.practitioner ? `<div style="font-weight:600;color:#1f2d3d;margin-bottom:4px;">${escapeHtml(params.practitioner)}</div>` : ''}
+    <div>Document généré par CDE — Clinique Diabète &amp; Endocrinologie</div>
+  </div>
+</div>`
+}
+
 export function generateUserListHtml(
   users: any[],
   hospital: { name?: string; address?: string; phone?: string; email?: string; regNumber?: string; city?: string },
@@ -517,6 +593,8 @@ export interface CrhDiabeteOptions {
   showEvolution?: boolean
   /** Champs personnalisés du schéma v2, rendus génériquement dans le PDF. */
   customFields?: ClinicalFormField[]
+  /** Ajoute une page de garde harmonisée en tête du PDF. Défaut : false. */
+  includeCoverPage?: boolean
 }
 
 export interface SoinsOrdonnanceItem {
@@ -1380,6 +1458,15 @@ const antecedentsRaw = modeVieAtcd.antecedents
     .crh-section { page-break-inside: avoid; }
   }
 </style></head><body>
+${options?.includeCoverPage ? generateCoverPageHtml({
+  title: options?.docTitle ?? "COMPTE-RENDU D'HOSPITALISATION — DIABÈTE",
+  subtitle: 'Compte rendu d’hospitalisation',
+  reference: options?.docRefPrefix,
+  patient: patient ?? {},
+  hospital,
+  logo: _logoBase64,
+  practitioner: signedBy ?? undefined,
+}) : ''}
 
 <div class="crh-page">
 <div class="crh-hdr">
@@ -2290,6 +2377,15 @@ export function generateCrcObesiteHtml(
     .crh-section { page-break-inside: avoid; }
   }
 </style></head><body>
+${options?.includeCoverPage ? generateCoverPageHtml({
+  title: options?.docTitle ?? 'COMPTE RENDU DE CONSULTATION — OBÉSITÉ',
+  subtitle: 'Compte rendu de consultation',
+  reference: options?.docRefPrefix,
+  patient,
+  hospital,
+  logo: _logoBase64,
+  practitioner: signedBy ?? undefined,
+}) : ''}
 
 <div class="crh-page">
 <div class="crh-hdr">
@@ -3149,6 +3245,15 @@ export function generateCrcGestaHtml(
     .crh-section { page-break-inside: avoid; }
   }
 </style></head><body>
+${options?.includeCoverPage ? generateCoverPageHtml({
+  title: options?.docTitle ?? 'COMPTE RENDU DE CONSULTATION — DIABÈTE GESTATIONNEL',
+  subtitle: 'Compte rendu de consultation',
+  reference: options?.docRefPrefix,
+  patient,
+  hospital,
+  logo: _logoBase64,
+  practitioner: signedBy ?? undefined,
+}) : ''}
 
 <div class="crh-page">
 <div class="crh-hdr">
@@ -3494,6 +3599,7 @@ export function generateClinicalDocumentHtml(params: {
   logo?: string | null
   signedAt?: string
   signedByName?: string
+  includeCoverPage?: boolean
 }): string {
   const { title, formSchema, formData, patient, hospital, signedAt, signedByName } = params
 
@@ -3570,7 +3676,19 @@ export function generateClinicalDocumentHtml(params: {
   @page {
     size: A4 portrait;
     margin: 18mm 15mm 22mm 15mm;
+    @bottom-left {
+      content: "${escapeHtml((hospital && hospital.name) || 'Clinique Diabète & Endocrinologie')} — Patient : ${escapeHtml([patient?.prenom, (patient?.nom || '').toUpperCase()].filter(Boolean).join(' ') || '—')}";
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 7.5pt;
+      color: #555;
+    }
     @bottom-center {
+      content: "Imprimé le ${printDate} à ${printTime}";
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 7.5pt;
+      color: #999;
+    }
+    @bottom-right {
       content: "Page " counter(page) " / " counter(pages);
       font-family: Arial, Helvetica, sans-serif;
       font-size: 7.5pt;
@@ -3617,6 +3735,14 @@ export function generateClinicalDocumentHtml(params: {
     .crh-section { page-break-inside: avoid; }
   }
 </style></head><body>
+${params.includeCoverPage ? generateCoverPageHtml({
+  title,
+  patient: patient ?? {},
+  hospital,
+  logo,
+  practitioner: signedByName ?? undefined,
+  date: params.signedAt,
+}) : ''}
 
 <div class="crh-page">
 ${clinicalDocumentHeaderHtml(hospital, logo, patient)}
@@ -3666,6 +3792,7 @@ export function generateOrdonnanceHtml(params: {
   legalNotice: string
   barcodes: { ordreSvg: string; agrementSvg: string }
   qrCodes: { dossierSvg: string; notices?: Array<{ medicament: string; svg: string; sousTitre: string; url?: string }> }
+  includeCoverPage?: boolean
 }): string {
   const {
     clinique, medecin, structure, patient,
@@ -3876,6 +4003,27 @@ export function generateOrdonnanceHtml(params: {
   .disclaimer { font-size: 0.75em; color: #333; padding: 4px 0; }
   .page-info { text-align: right; font-size: 0.8em; margin-top: 4px; }
 </style></head><body>
+${params.includeCoverPage ? generateCoverPageHtml({
+  title: 'Ordonnance médicale',
+  subtitle: `N° ${numeroOrdonnance}`,
+  reference: numeroOrdonnance,
+  patient: {
+    nom: patient.nom,
+    prenom: patient.prenom,
+    date_naissance: patient.dateNaissance,
+    nip: patient.numeroDossier,
+  },
+  hospital: {
+    name: structure.nom,
+    address: structure.adresse,
+    city: structure.ville,
+    phone: structure.telephone,
+    regNumber: structure.numeroAgrement,
+  },
+  logo: clinique.logoUrl,
+  practitioner: [medecin.prenom, medecin.nom].filter(Boolean).join(' '),
+  date: dateEmission,
+}) : ''}
 
 <div class="orange-band"></div>
 
