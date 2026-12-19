@@ -64,7 +64,7 @@ import { AuditLogService } from '../audit-log.service'
 async function createDb(): Promise<Kysely<any>> {
   const db = new Kysely<any>({ dialect: new NodeSqliteDialect(':memory:') })
   await sql`CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)`.execute(db)
-  await sql`CREATE TABLE patient (id INTEGER PRIMARY KEY, nom TEXT, prenom TEXT, telephone TEXT, email TEXT)`.execute(db)
+  await sql`CREATE TABLE patient (id INTEGER PRIMARY KEY, civilite TEXT, nom TEXT, prenom TEXT, date_naissance TEXT, nir TEXT, telephone TEXT, email TEXT)`.execute(db)
   await sql`
     CREATE TABLE appointment (
       id INTEGER PRIMARY KEY AUTOINCREMENT, patient_id INTEGER, date TEXT, time TEXT, motif TEXT,

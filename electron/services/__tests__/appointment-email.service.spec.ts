@@ -21,8 +21,11 @@ async function createDb(): Promise<Kysely<any>> {
     CREATE TABLE patient (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nomin TEXT,
+      civilite TEXT,
       nom TEXT,
       prenom TEXT,
+      date_naissance TEXT,
+      nir TEXT,
       telephone TEXT,
       email TEXT
     )
@@ -273,17 +276,58 @@ describe('AppointmentEmailService — configuration et ingestion', () => {
     expect(count.rows[0].c).toBe(1)
   })
 
-  it('marque pending_patient et ne crée pas de RDV si patient introuvable', async () => {
+  it('crée automatiquement la fiche patient et le RDV si aucun patient ne correspond', async () => {
     const outcome = await service.ingestParsedEmail({
       messageId: '<unknown@site>',
       from: 'inconnu@example.com',
       subject: 'RDV',
       text: 'Nom : Personne Inconnue\nTéléphone : 699999999\nDate : 20/04/2026\nHeure : 11h00',
     })
-    expect(outcome.status).toBe('pending_patient')
-    expect(createdAppointments).toHaveLength(0)
+    expect(outcome.status).toBe('created')
+    expect(outcome.patientCreated).toBe(true)
+    expect(outcome.patientId).toBeTruthy()
+    expect(createdAppointments).toHaveLength(1)
+    expect(createdAppointments[0].patient_id).toBe(outcome.patientId)
+    expect(createdAppointments[0].notes).toContain('Fiche patient créée automatiquement')
+
+    const patient = await sql<any>`SELECT * FROM patient WHERE id = ${outcome.patientId}`.execute(db)
+    expect(patient.rows).toHaveLength(1)
+    expect(patient.rows[0].prenom).toBe('Personne')
+    expect(patient.rows[0].nom).toBe('Inconnue')
+    expect(patient.rows[0].telephone).toBe('699999999')
+    expect(patient.rows[0].email).toBe('inconnu@example.com')
+    expect(patient.rows[0].nir).toMatch(/^AUTO-/)
+    expect(patient.rows[0].date_naissance).toBe('')
+
     const requests = await service.listRequests()
-    expect(requests[0].status).toBe('pending_patient')
+    expect(requests[0].status).toBe('created')
+    expect(requests[0].matchedPatientId).toBe(outcome.patientId)
+
+    // Un second message du même patient (même téléphone) réutilise la fiche créée
+    const followUp = await service.ingestParsedEmail({
+      messageId: '<unknown-2@site>',
+      from: 'inconnu@example.com',
+      subject: 'RDV',
+      text: 'Nom : Personne Inconnue\nTéléphone : 699999999\nDate : 21/04/2026\nHeure : 09h00',
+    })
+    expect(followUp.status).toBe('created')
+    expect(followUp.patientCreated).toBe(false)
+    expect(followUp.patientId).toBe(outcome.patientId)
+    const count = await sql<{ c: number }>`SELECT count(*) AS c FROM patient`.execute(db)
+    expect(count.rows[0].c).toBe(1)
+  })
+
+  it('déduit une fiche patient lisible depuis l’adresse e-mail quand le nom est absent', async () => {
+    const outcome = await service.ingestParsedEmail({
+      messageId: '<noname@site>',
+      from: 'aissatou.diallo@example.com',
+      subject: 'RDV',
+      text: 'Date : 20/04/2026\nHeure : 11h00',
+    })
+    expect(outcome.status).toBe('pending_confirmation')
+    expect(outcome.patientCreated).toBe(true)
+    const patient = await sql<any>`SELECT prenom, nom, email FROM patient WHERE id = ${outcome.patientId}`.execute(db)
+    expect(patient.rows[0]).toMatchObject({ prenom: 'Aissatou', nom: 'Diallo', email: 'aissatou.diallo@example.com' })
   })
 
   it('applique le filtre expéditeur', async () => {

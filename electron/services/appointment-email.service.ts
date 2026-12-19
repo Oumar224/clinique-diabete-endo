@@ -263,6 +263,51 @@ function matchesSenderFilter(fromAddress: string, fromName: string, filter: stri
   return tokens.some(token => address === token || address.endsWith(`@${token}`) || address.includes(token) || name.includes(token))
 }
 
+function titleCaseWords(value: string): string {
+  return value
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ')
+}
+
+/**
+ * Décompose un nom libre (« Nom et prénoms ») en civilité, prénom et nom.
+ * Le dernier mot est considéré comme le nom de famille, le reste comme le prénom.
+ * Si aucun nom n'est fourni, on dérive un nom lisible depuis l'adresse e-mail.
+ */
+export function splitPatientName(
+  rawName: string | null | undefined,
+  fallbackEmail?: string | null,
+): { civilite: '' | 'M' | 'Mme' | 'Mlle'; prenom: string; nom: string } {
+  let value = String(rawName ?? '').trim().replace(/\s+/g, ' ')
+  let civilite: '' | 'M' | 'Mme' | 'Mlle' = ''
+  const civMatch = value.match(/^(mme|mlle|m\.?|mr\.?)\s+/i)
+  if (civMatch) {
+    const token = civMatch[1].toLowerCase()
+    civilite = token.startsWith('mme') ? 'Mme' : token.startsWith('mlle') ? 'Mlle' : 'M'
+    value = value.slice(civMatch[0].length).trim()
+  }
+  value = value.replace(/[<>]/g, '').trim()
+  if (!value && fallbackEmail) {
+    const local = String(fallbackEmail).split('@')[0] ?? ''
+    const cleaned = local.replace(/[._-]+/g, ' ').replace(/[^a-zA-ZÀ-ÿ\s]/g, '').trim()
+    if (cleaned) value = titleCaseWords(cleaned)
+  }
+  if (!value) {
+    return { civilite, prenom: 'Patient', nom: 'À identifier' }
+  }
+  const parts = value.split(' ').filter(Boolean)
+  if (parts.length === 1) {
+    return { civilite, prenom: parts[0], nom: '' }
+  }
+  return {
+    civilite,
+    prenom: parts.slice(0, -1).join(' '),
+    nom: parts[parts.length - 1],
+  }
+}
+
 @singleton()
 export class AppointmentEmailService {
   public db: Kysely<DB>
@@ -450,6 +495,44 @@ export class AppointmentEmailService {
     return null
   }
 
+  /** Crée une fiche patient minimale à partir des informations de l'e-mail. */
+  private async createPatientFromEmail(fields: ExtractedAppointmentFields, fallbackFrom: string): Promise<number> {
+    const fallbackEmail = fallbackFrom.includes('@') ? fallbackFrom : null
+    const email = fields.email || fallbackEmail
+    const { civilite, prenom, nom } = splitPatientName(fields.name, email)
+    const telephone = fields.phone ? String(fields.phone).trim() : ''
+    const nir = `AUTO-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    const res = await this.db
+      .insertInto('patient' as any)
+      .values({
+        civilite,
+        nom,
+        prenom,
+        date_naissance: '',
+        nir,
+        telephone,
+        email,
+      } as any)
+      .returning('id' as any)
+      .executeTakeFirst()
+    const id = Number((res as any)?.id ?? 0)
+    if (!id) throw new Error('Échec de la création de la fiche patient.')
+    return id
+  }
+
+  private async auditPatientCreation(patientId: number): Promise<void> {
+    try {
+      await container.resolve(AuditLogService).record({
+        model: 'patients',
+        resId: patientId,
+        method: 'create',
+        channel: 'appointments:email-ingest',
+        actionLabel: 'Création automatique d’une fiche patient depuis un e-mail',
+        status: 'success',
+      })
+    } catch { /* l'audit ne bloque jamais l'ingestion */ }
+  }
+
   private async requestExists(messageId: string): Promise<boolean> {
     const res = await sql<{ id: number }>`
       SELECT id FROM email_appointment_requests WHERE message_id = ${messageId} LIMIT 1
@@ -519,7 +602,7 @@ export class AppointmentEmailService {
   async ingestParsedEmail(
     parsed: ParsedAppointmentEmailInput,
     options: { senderFilter?: string } = {},
-  ): Promise<{ status: EmailAppointmentRequestDTO['status'] | 'duplicate'; appointmentId?: number; patientId?: number | null; messageId: string }> {
+  ): Promise<{ status: EmailAppointmentRequestDTO['status'] | 'duplicate'; appointmentId?: number; patientId?: number | null; patientCreated?: boolean; messageId: string }> {
     const messageId = (parsed.messageId || '').trim() || `generated:${Date.now()}:${Math.random().toString(36).slice(2)}`
     if (await this.requestExists(messageId)) {
       return { status: 'duplicate', messageId }
@@ -546,21 +629,30 @@ export class AppointmentEmailService {
       return { status: 'ignored', messageId }
     }
 
-    const patientId = await this.matchPatient(aiFields)
+    let patientId = await this.matchPatient(aiFields)
+    let patientCreated = false
     if (!patientId) {
-      await this.insertRequest({
-        messageId,
-        sender: from || null,
-        subject: parsed.subject ?? null,
-        receivedAt,
-        rawExcerpt: aiFields.textExcerpt,
-        fields: aiFields,
-        matchedPatientId: null,
-        appointmentId: null,
-        status: 'pending_patient',
-      })
-      await this.auditIngestion(null, 'Demande de rendez-vous e-mail — patient à identifier', 'error')
-      return { status: 'pending_patient', patientId: null, messageId }
+      try {
+        patientId = await this.createPatientFromEmail(aiFields, from)
+        patientCreated = true
+        await this.auditPatientCreation(patientId)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        await this.insertRequest({
+          messageId,
+          sender: from || null,
+          subject: parsed.subject ?? null,
+          receivedAt,
+          rawExcerpt: aiFields.textExcerpt,
+          fields: aiFields,
+          matchedPatientId: null,
+          appointmentId: null,
+          status: 'pending_patient',
+          errorMessage: `Création de la fiche patient impossible : ${message}`,
+        })
+        await this.auditIngestion(null, 'Demande de rendez-vous e-mail — patient à identifier', 'error', message)
+        return { status: 'pending_patient', patientId: null, messageId }
+      }
     }
 
     try {
@@ -574,6 +666,7 @@ export class AppointmentEmailService {
 
       const noteParts = [
         'Demande reçue par e-mail (formulaire de contact WordPress / site).',
+        patientCreated ? 'Fiche patient créée automatiquement depuis l’e-mail — date de naissance et NIR à compléter dans le dossier patient.' : null,
         aiFields.name ? `Nom indiqué : ${aiFields.name}` : null,
         aiFields.phone ? `Téléphone : ${aiFields.phone}` : null,
         aiFields.email ? `E-mail : ${aiFields.email}` : null,
@@ -625,11 +718,11 @@ export class AppointmentEmailService {
       )
       await notifyInternalAlert({
         title: 'Nouvelle demande de rendez-vous par e-mail',
-        message: `${aiFields.name || 'Un patient'} — ${date} à ${time}${incomplete ? ' (à confirmer : informations incomplètes ou conflit)' : ''}.`,
+        message: `${aiFields.name || 'Un patient'} — ${date} à ${time}${incomplete ? ' (à confirmer : informations incomplètes ou conflit)' : ''}${patientCreated ? ' — nouvelle fiche patient créée automatiquement.' : '.'}`,
         severity: incomplete ? 'warning' : 'info',
         targetRoles: ['SECRETAIRE', 'ADMIN'],
       })
-      return { status, appointmentId: created.id, patientId, messageId }
+      return { status, appointmentId: created.id, patientId, messageId, patientCreated }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)
       await this.insertRequest({

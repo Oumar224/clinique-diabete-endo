@@ -1,6 +1,6 @@
 {
   "name": "cde",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "description": "CDE — Clinique Diabète & Endocrinologie : gestion clinique interne",
   "author": "Oumar224",
   "main": "dist-electron/main.js",
