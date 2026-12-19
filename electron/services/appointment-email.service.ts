@@ -13,6 +13,7 @@ import type {
   AppointmentEmailPollResult,
   EmailAppointmentRequestDTO,
 } from '../dto/appointment-email.dto'
+import { notifyInternalAlert } from '../utils/notify-internal'
 
 const SETTINGS_KEYS = {
   enabled: 'appointment_email_enabled',
@@ -566,6 +567,12 @@ export class AppointmentEmailService {
           : 'Création d’un rendez-vous depuis un e-mail',
         'success',
       )
+      await notifyInternalAlert({
+        title: 'Nouvelle demande de rendez-vous par e-mail',
+        message: `${aiFields.name || 'Un patient'} — ${date} à ${time}${incomplete ? ' (à confirmer : informations incomplètes ou conflit)' : ''}.`,
+        severity: incomplete ? 'warning' : 'info',
+        targetRoles: ['SECRETAIRE', 'ADMIN'],
+      })
       return { status, appointmentId: created.id, patientId, messageId }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

@@ -5,6 +5,7 @@ import type { DB } from '../entities/database'
 import type { PatientActeEntity } from '../entities/patient-acte.entity'
 import type { PatientActeCreateDto } from '../dto/patient-acte.dto'
 import { validateForeignKeys } from './utils/fk-validator'
+import { notifyInternalAlert } from '../utils/notify-internal'
 
 @singleton()
 export class PatientActeService {
@@ -140,6 +141,15 @@ export class PatientActeService {
 
       const updated = await this.getById(id)
       if (!updated) throw new Error('Acte patient introuvable après mise à jour')
+      if (statut === 'PAYE' && existing.statut_paiement !== 'PAYE') {
+        const acteLabel = (updated as any).acte_label || (updated as any).acte_code || ''
+        await notifyInternalAlert({
+          title: 'Activité complétée (acte réglé)',
+          message: `L’acte #${id}${acteLabel ? ` — ${acteLabel}` : ''} a été réglé.`,
+          severity: 'info',
+          targetRoles: ['ADMIN', 'COMPTABLE', 'SECRETAIRE'],
+        })
+      }
       return updated
     } catch (err: any) {
       if (err?.message?.includes('no such table') || err?.message?.includes('no such column')) {

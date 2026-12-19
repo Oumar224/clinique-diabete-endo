@@ -4,6 +4,7 @@ import { AppDatabaseDatasource } from '../sqlite-data-source'
 import type { DB } from '../entities/database'
 import type { ExamResultEntity } from '../entities/exam-result.entity'
 import { entityEventBus } from '../automerge/event-bus'
+import { notifyInternalAlert } from '../utils/notify-internal'
 
 interface PatientResultFilters {
   typeId?: number
@@ -163,5 +164,11 @@ export class ExamResultService {
       .execute()
 
     entityEventBus.emitEntityChange({ entityType: 'exam_result', action: 'created', id: examRequestId, entity: { examRequestId, count: results.length }, source: 'local', timestamp: Date.now() })
+    await notifyInternalAlert({
+      title: 'Résultats d’examens validés',
+      message: `La demande d’examens #${examRequestId} a été validée : ${results.length} résultat(s) disponible(s).`,
+      severity: 'info',
+      targetRoles: ['MEDECIN', 'SECRETAIRE', 'ADMIN'],
+    })
   }
 }

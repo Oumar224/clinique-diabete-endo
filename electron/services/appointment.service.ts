@@ -7,6 +7,7 @@ import type { AppointmentEntity } from '../entities/appointment.entity'
 import type { AppointmentDto } from '../dto/appointment.dto'
 import { validateForeignKeys } from './utils/fk-validator'
 import { entityEventBus } from '../automerge/event-bus'
+import { notifyInternalAlert } from '../utils/notify-internal'
 
 @singleton()
 export class AppointmentService {
@@ -347,5 +348,13 @@ export class AppointmentService {
       .set({ status })
       .where('id', '=', id)
       .execute()
+    if (status === 'done') {
+      await notifyInternalAlert({
+        title: 'Rendez-vous terminé',
+        message: `Le rendez-vous #${id} a été marqué comme terminé.`,
+        severity: 'info',
+        targetRoles: ['MEDECIN', 'SECRETAIRE', 'ADMIN'],
+      })
+    }
   }
 }

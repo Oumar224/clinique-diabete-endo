@@ -8,6 +8,7 @@ import { ExamRequestAttachmentEntity } from '../entities/exam-request-attachment
 import { validateForeignKeys } from './utils/fk-validator'
 import { getBase64DecodedSize } from '../utils/file-utils'
 import { entityEventBus } from '../automerge/event-bus'
+import { notifyInternalAlert } from '../utils/notify-internal'
 import type { CreateExamRequestAttachmentDto } from '../dto/exam-request-attachment.dto'
 import { nextExamRequestNumero } from '../utils/exam-request-numero'
 import { parseExamIds, resolveExamMontant } from '../utils/exam-pricing'
@@ -261,6 +262,12 @@ export class ExamRequestService {
     const updated = await this.getById(entity.id)
     if (!updated) throw new Error('Échec de la mise à jour')
     entityEventBus.emitEntityChange({ entityType: 'exam_request', action: 'updated', id: entity.id!, entity: updated, source: 'local', timestamp: Date.now() })
+    await notifyInternalAlert({
+      title: 'Demande d’examens réalisée',
+      message: `La demande d’examens #${entity.id} a été marquée comme réalisée.`,
+      severity: 'info',
+      targetRoles: ['MEDECIN', 'SECRETAIRE', 'ADMIN'],
+    })
     return updated
   }
 

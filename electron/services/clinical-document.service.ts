@@ -9,6 +9,7 @@ import { ClinicalDocumentTypeEntity } from '../entities/clinical-document-type.e
 import type { ClinicalDocumentTypeDTO, ClinicalFormSchemaV2 } from '../dto/clinical-document-type.dto'
 import { validateForeignKeys } from './utils/fk-validator'
 import { entityEventBus } from '../automerge/event-bus'
+import { notifyInternalAlert } from '../utils/notify-internal'
 
 export interface CreateDocumentParams {
   contactId: string
@@ -710,6 +711,12 @@ export class ClinicalDocumentService {
     } catch (error) {
       console.warn('[pharmacie] createFromDocument après signature ignoré', { documentId: id, error: (error as Error)?.message })
     }
+    await notifyInternalAlert({
+      title: 'Document signé',
+      message: `${signed.title || 'Document clinique'} signé et verrouillé.`,
+      severity: 'info',
+      targetRoles: ['MEDECIN', 'SECRETAIRE', 'ADMIN'],
+    })
     return signed
   }
 

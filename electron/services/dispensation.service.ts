@@ -4,6 +4,7 @@ import { AppDatabaseDatasource } from '../sqlite-data-source'
 import type { DB } from '../entities/database'
 import { DelivranceEntity, DelivranceLigneEntity } from '../entities/delivrance.entity'
 import { VentePharmaciePaiementEntity } from '../entities/vente-pharmacie-paiement.entity'
+import { notifyInternalAlert } from '../utils/notify-internal'
 import type {
   DelivranceDto,
   DelivranceLigneDto,
@@ -541,6 +542,17 @@ export class DispensationService {
         }
         entityEventBus.emitEntityChange({ entityType: 'delivrance', action: 'created', id: created.id!, entity: created, source: 'local', timestamp: Date.now() })
         return { delivrance: DelivranceEntity.toDto(created as unknown as DelivranceEntity), created: true }
+      })
+      .then(async (result) => {
+        if (result?.created) {
+          await notifyInternalAlert({
+            title: 'Ordonnance transférée à la pharmacie',
+            message: `Ordonnance #${result.delivrance.id} (${doc.title || 'Ordonnance Libre'}) transférée à la pharmacie — à délivrer.`,
+            severity: 'warning',
+            targetRoles: ['PHARMACIEN', 'ADMIN', 'SECRETAIRE'],
+          })
+        }
+        return result
       })
     } catch (error) {
       if (isUniqueViolation(error)) {
