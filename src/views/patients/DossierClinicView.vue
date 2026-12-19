@@ -301,6 +301,13 @@
             >
               {{ selectedDocument.status === 'signed' ? 'Signé' : 'Brouillon' }}
             </el-tag>
+            <el-button
+              size="small"
+              data-test="send-document"
+              @click="openSendDocument(selectedDocument)"
+            >
+              Envoyer
+            </el-button>
           </div>
         </div>
         <div class="dossier-clinic__full-page-body">
@@ -321,6 +328,13 @@
     </template>
 
     <DossierOrdonnanceTab v-else-if="activeTab === 'ordonnances'" />
+
+    <SendDocumentDialog
+      v-model="sendVisible"
+      :document-id="sendDocument?.id ?? null"
+      :document-title="sendDocument?.documentType?.label || sendDocument?.title || 'Document clinique'"
+      :default-recipient="sendDefaultRecipient"
+    />
   </div>
 </template>
 
@@ -332,6 +346,7 @@ import { usePatientContext } from '@/composables/usePatientContext'
 import { useClinicalDocuments, type ClinicalDocumentDTO } from '@/composables/useClinicalDocuments'
 import { useAuth } from '@/composables/useAuth'
 import { useEncounters, type EncounterDto } from '@/composables/useEncounters'
+import SendDocumentDialog from '@/components/documents/SendDocumentDialog.vue'
 import { ipcInvoke } from '@/utils/ipc'
 import {
   resolveClinicalDocumentTypeForEncounter,
@@ -395,6 +410,18 @@ const creatingDoc = ref(false)
 const fullPageMode = ref(false)
 const showTypeDialog = ref(false)
 const showImportDialog = ref(false)
+const sendVisible = ref(false)
+const sendDocument = ref<ClinicalDocumentDTO | null>(null)
+
+const sendDefaultRecipient = computed(() => {
+  const p: any = activePatient.value
+  return p?.email || p?.telephone || null
+})
+
+function openSendDocument(doc: ClinicalDocumentDTO): void {
+  sendDocument.value = doc
+  sendVisible.value = true
+}
 const selectedTypeId = ref('')
 const autoResolvedTypeId = ref('')
 const userOverrodeTypeSelection = ref(false)

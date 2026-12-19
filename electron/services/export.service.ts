@@ -741,6 +741,34 @@ export class ExportService {
     return html
   }
 
+  /**
+   * Génère le PDF d'un document clinique en mémoire (sans boîte de dialogue),
+   * utilisé par la diffusion Email / WhatsApp (Lot 7).
+   */
+  async generateClinicalDocumentPdfBuffer(documentId: string): Promise<{
+    buffer: Buffer
+    fileName: string
+    title: string
+    patientId: number
+  }> {
+    const doc = await this.clinicalDocumentService.getDocumentById(documentId)
+    if (!doc) throw new Error('Document introuvable')
+    const patientId = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
+    const docType = doc.documentTypeId
+      ? await this.clinicalDocumentService.getDocumentTypeById(doc.documentTypeId)
+      : null
+    const { html, isCrh } = await this.buildClinicalDocumentHtml(documentId)
+    const buffer = isCrh ? await this.generatePdf(html, CRH_MARGINS) : await this.generatePdf(html)
+    const title = doc.title || docType?.label || 'Document clinique'
+    const slug = title
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60) || 'document'
+    return { buffer, fileName: `${slug}.pdf`, title, patientId }
+  }
+
   async exportClinicalDocumentPdf(documentId: string): Promise<string> {
     const { html, isCrh } = await this.buildClinicalDocumentHtml(documentId)
     const buffer = isCrh ? await this.generatePdf(html, CRH_MARGINS) : await this.generatePdf(html)

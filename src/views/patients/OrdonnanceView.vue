@@ -58,6 +58,9 @@
         </el-table-column>
         <el-table-column label="Actions" width="240" align="center">
           <template #default="{ row }">
+            <el-button size="small" text type="primary" @click.stop="openSend(row)">
+              Envoyer
+            </el-button>
             <el-tooltip content="Voir PDF" placement="top" :show-after="400">
               <el-button size="small" text type="primary" aria-label="Voir le PDF" @click.stop="viewPdf(row)">
                 <el-icon><View /></el-icon>
@@ -122,6 +125,13 @@
       :patient-display="patientDisplay"
       @created="loadData"
     />
+
+    <SendDocumentDialog
+      v-model="sendVisible"
+      :document-id="sendDoc ? String(sendDoc.id) : null"
+      :document-title="sendDoc?.title || 'Ordonnance Libre'"
+      :default-recipient="sendDefaultRecipient"
+    />
   </div>
 </template>
 
@@ -135,6 +145,7 @@ import { useDispensations } from '@/composables/useDispensations'
 import { usePatientContext } from '@/composables/usePatientContext'
 import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
 import OrdonnanceCreateDialog from '@/components/prescriptions/OrdonnanceCreateDialog.vue'
+import SendDocumentDialog from '@/components/documents/SendDocumentDialog.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
 
 const route = useRoute()
@@ -143,12 +154,24 @@ const { createFromDocument, error: dispError } = useDispensations()
 const { activePatient } = usePatientContext()
 const transferringId = ref<number | null>(null)
 const createVisible = ref(false)
+const sendVisible = ref(false)
+const sendDoc = ref<OrdonnanceLibreRecord | null>(null)
 
 const patientDisplay = computed(() => {
   const p: any = activePatient?.value
   if (!p) return null
   return [p.prenom, p.nom].filter(Boolean).join(' ') || null
 })
+
+const sendDefaultRecipient = computed(() => {
+  const p: any = activePatient?.value
+  return p?.email || p?.telephone || null
+})
+
+function openSend(row: OrdonnanceLibreRecord): void {
+  sendDoc.value = row
+  sendVisible.value = true
+}
 
 const patientId = computed(() => {
   const id = Number(route.params.id)

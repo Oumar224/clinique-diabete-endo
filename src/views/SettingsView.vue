@@ -145,6 +145,17 @@
         </template>
         <AppointmentEmailSettings />
       </el-tab-pane>
+      <el-tab-pane name="document-delivery">
+        <template #label>
+          <span class="tab-label">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+              <path d="M1.5 7L12.5 2L9.5 12L7 8L1.5 7Z" stroke="currentColor" stroke-width="0.8" stroke-linejoin="round" fill="currentColor" fill-opacity="0.1"/>
+            </svg>
+            Diffusion
+          </span>
+        </template>
+        <DocumentDeliverySettings />
+      </el-tab-pane>
       <el-tab-pane name="system">
         <template #label>
           <span class="tab-label">
@@ -169,6 +180,7 @@ import { ref } from 'vue'
 import AttachmentTypesTab from '@/components/settings/AttachmentTypesTab.vue'
 import CareUnitsTab from '@/components/settings/CareUnitsTab.vue'
 import AppointmentEmailSettings from '@/components/settings/AppointmentEmailSettings.vue'
+import DocumentDeliverySettings from '@/components/settings/DocumentDeliverySettings.vue'
 
 const activeTab = ref('sites')
 </script>
