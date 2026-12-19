@@ -126,6 +126,7 @@ import * as CreateAuditLogs from '../migrations/131-create-audit-logs'
 import * as AddClinicalDocumentTypeMatching from '../migrations/132-add-clinical-document-type-matching'
 import * as SeedClinicalFormSchemas from '../migrations/133-seed-clinical-form-schemas'
 import * as SeedRemainingFormSchemas from '../migrations/134-seed-remaining-form-schemas'
+import * as UpgradeOrdonnanceSchemasV2 from '../migrations/135-upgrade-ordonnance-schemas-v2'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -255,6 +256,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '132-add-clinical-document-type-matching': AddClinicalDocumentTypeMatching,
   '133-seed-clinical-form-schemas': SeedClinicalFormSchemas,
   '134-seed-remaining-form-schemas': SeedRemainingFormSchemas,
+  '135-upgrade-ordonnance-schemas-v2': UpgradeOrdonnanceSchemasV2,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

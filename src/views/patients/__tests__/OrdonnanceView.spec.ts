@@ -44,6 +44,16 @@ vi.mock('@element-plus/icons-vue', () => ({
   Delete: { render: () => {} },
   View: { render: () => {} },
   Refresh: { render: () => {} },
+  Plus: { render: () => {} },
+}))
+
+vi.mock('@/components/prescriptions/OrdonnanceCreateDialog.vue', () => ({
+  default: {
+    name: 'OrdonnanceCreateDialog',
+    props: ['modelValue', 'patientId', 'patientDisplay'],
+    emits: ['update:modelValue', 'created'],
+    template: '<div v-if="modelValue" class="ordonnance-create-dialog-stub" />',
+  },
 }))
 
 vi.mock('@/composables/useOrdonnanceLibre', async () => {

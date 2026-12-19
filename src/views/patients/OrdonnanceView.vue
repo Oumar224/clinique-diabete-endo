@@ -1,6 +1,9 @@
 <template>
   <div class="ordonnance-view cde">
     <PatientPageToolbar>
+      <el-button type="primary" :icon="Plus" @click="createVisible = true">
+        Nouveau document
+      </el-button>
       <el-button :icon="Refresh" :loading="loading" @click="loadData">
         Rafraîchir
       </el-button>
@@ -111,23 +114,41 @@
       :ordonnance-items="previewOrdonnanceItems"
       @close="() => {}"
     />
+
+    <!-- Création unifiée : ordonnance libre & protocoles d'insuline (moteur dynamique) -->
+    <OrdonnanceCreateDialog
+      v-model="createVisible"
+      :patient-id="patientId"
+      :patient-display="patientDisplay"
+      @created="loadData"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { Delete, View, Refresh } from '@element-plus/icons-vue'
+import { Delete, View, Refresh, Plus } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useOrdonnanceLibre, type OrdonnanceLibreRecord } from '@/composables/useOrdonnanceLibre'
 import { useDispensations } from '@/composables/useDispensations'
+import { usePatientContext } from '@/composables/usePatientContext'
 import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
+import OrdonnanceCreateDialog from '@/components/prescriptions/OrdonnanceCreateDialog.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
 
 const route = useRoute()
 const { ordonnances, loading, fetchOrdonnances, deleteOrdonnance } = useOrdonnanceLibre()
 const { createFromDocument, error: dispError } = useDispensations()
+const { activePatient } = usePatientContext()
 const transferringId = ref<number | null>(null)
+const createVisible = ref(false)
+
+const patientDisplay = computed(() => {
+  const p: any = activePatient?.value
+  if (!p) return null
+  return [p.prenom, p.nom].filter(Boolean).join(' ') || null
+})
 
 const patientId = computed(() => {
   const id = Number(route.params.id)

@@ -17,6 +17,10 @@ import {
   up as up134,
   down as down134,
 } from '../../migrations/134-seed-remaining-form-schemas'
+import {
+  up as up135,
+  down as down135,
+} from '../../migrations/135-upgrade-ordonnance-schemas-v2'
 
 async function columnsOf(db: Kysely<any>, table: string): Promise<string[]> {
   const res = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(db)
@@ -186,6 +190,52 @@ describe('Migrations 132 & 133', () => {
       WHERE code IN ('CRC_OBESITE', 'CRC_GESTA', 'ORDONNANCE_LIBRE')
     `.execute(db)
     expect(after.rows.every(r => r.form_schema === '[]')).toBe(true)
+  })
+
+  it('135 convertit les schémas legacy des protocoles/ordonnances en v2 sans écraser les personnalisations', async () => {
+    await sql`
+      INSERT INTO clinical_document_types (id, code, label, form_schema, category)
+      VALUES ('P1', 'protocole-insuline-lente', 'Protocole LENTE', '[]', 'other'),
+             ('P2', 'protocole-insuline-semi-lente', 'Protocole SEMI-LENTE', '[]', 'other'),
+             ('O1', 'ordo-groupes', 'Ordo groupes', '[]', 'other'),
+             ('CUSTOM', 'ordo-sortie', 'Ordo perso', '[{"key":"custom","type":"text"}]', 'other')
+    `.execute(db)
+
+    await up135(db)
+    await up135(db) // idempotent
+
+    const res = await sql<{ code: string; form_schema: string }>`
+      SELECT code, form_schema FROM clinical_document_types
+      WHERE code IN ('protocole-insuline-lente', 'protocole-insuline-semi-lente', 'ordo-groupes', 'ordo-sortie')
+    `.execute(db)
+    const map = new Map(res.rows.map(r => [r.code, r.form_schema]))
+
+    const lente = JSON.parse(map.get('protocole-insuline-lente')!)
+    expect(lente.version).toBe(2)
+    expect(lente.tabs.map((t: any) => t.title)).toEqual(['Identité', 'Protocole'])
+    const sections = lente.tabs.flatMap((t: any) => t.sections)
+    expect(sections.map((s: any) => s.title)).toEqual(
+      expect.arrayContaining(['Identité', 'Grille d’ajustement', 'Insulatard (basal)', 'Règles d’ajustement']),
+    )
+    const fields = sections.flatMap((s: any) => s.fields.map((f: any) => f.key))
+    expect(fields).toContain('range_0')
+    expect(fields).toContain('insulatardSoir')
+
+    const semi = JSON.parse(map.get('protocole-insuline-semi-lente')!)
+    expect(semi.tabs.flatMap((t: any) => t.sections).flatMap((s: any) => s.fields.map((f: any) => f.key)))
+      .toContain('insulatardMatin')
+
+    // Personnalisation préservée
+    expect(JSON.parse(map.get('ordo-sortie')!)).toEqual([{ key: 'custom', type: 'text' }])
+
+    await down135(db)
+    const after = await sql<{ code: string; form_schema: string }>`
+      SELECT code, form_schema FROM clinical_document_types
+      WHERE code IN ('protocole-insuline-lente', 'protocole-insuline-semi-lente', 'ordo-groupes')
+    `.execute(db)
+    for (const row of after.rows) {
+      expect(Array.isArray(JSON.parse(row.form_schema))).toBe(true)
+    }
   })
 
   it('133 down supprime les variantes et restaure les schémas seedés', async () => {

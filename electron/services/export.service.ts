@@ -785,6 +785,23 @@ export class ExportService {
       }
     }
 
+    // Ordonnance libre : rendu via le gabarit ordonnance (4 groupes de prescriptions)
+    if (doc.documentTypeCode === 'ORDONNANCE_LIBRE') {
+      const pid = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
+      const formData = doc.formData ? JSON.parse(doc.formData) : {}
+      const items = Array.isArray(formData.ordonnanceSortie) ? formData.ordonnanceSortie : []
+      const html = await this.generateOrdonnancePreview(
+        items.length > 0
+          ? { patientId: pid, ordonnanceItems: items }
+          : {
+              patientId: pid,
+              prescriptionIds: Array.isArray(formData.linkedPrescriptionIds) ? formData.linkedPrescriptionIds : undefined,
+              inlinePrescriptions: Array.isArray(formData.inlinePrescriptions) ? formData.inlinePrescriptions : undefined,
+            },
+      )
+      return { html, isCrh: false }
+    }
+
     // générique : document non configuré via le routage
     const formData = doc.formData ? JSON.parse(doc.formData) : {}
     const pid = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
