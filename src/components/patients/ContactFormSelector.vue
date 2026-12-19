@@ -111,6 +111,8 @@ import { useEncounters } from '@/composables/useEncounters'
 
 const props = defineProps<{
   contactId: string
+  /** Restreint le catalogue à ces codes de types de documents (undefined = tous). */
+  filterCodes?: string[]
 }>()
 
 const emit = defineEmits<{
@@ -142,14 +144,21 @@ const contactType = ref<string>('')
 
 // Filter document types based on contact_type using DB-driven contactTypes array
 const filteredDocumentTypes = computed(() => {
-  const ct = contactType.value
-  if (!ct) return allDocumentTypes.value
+  const byContactType = (() => {
+    const ct = contactType.value
+    if (!ct) return allDocumentTypes.value
 
-  return allDocumentTypes.value.filter(dt => {
-    const supported = dt.contactTypes
-    if (!supported || supported.length === 0) return true
-    return supported.includes(ct)
-  })
+    return allDocumentTypes.value.filter(dt => {
+      const supported = dt.contactTypes
+      if (!supported || supported.length === 0) return true
+      return supported.includes(ct)
+    })
+  })()
+
+  // Optional code restriction (ex: onglets Fiches / Lettres du dossier clinic)
+  const codes = props.filterCodes
+  if (!codes || codes.length === 0) return byContactType
+  return byContactType.filter(dt => codes.includes(dt.code))
 })
 
 // Group document types by category, optionally filtered by service

@@ -133,20 +133,6 @@
         </template>
         <AttachmentTypesTab />
       </el-tab-pane>
-      <el-tab-pane name="blank-form-templates">
-        <template #label>
-          <span class="tab-label">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <rect x="2.5" y="1.5" width="9" height="11" rx="1" stroke="currentColor" stroke-width="0.8" fill="currentColor" fill-opacity="0.1"/>
-              <path d="M5 4.5H9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-              <path d="M5 7H9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-              <path d="M5 9.5H7.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
-            </svg>
-            Formulaires Vierges
-          </span>
-        </template>
-        <BlankFormTemplateManager />
-      </el-tab-pane>
       <el-tab-pane name="system">
         <template #label>
           <span class="tab-label">

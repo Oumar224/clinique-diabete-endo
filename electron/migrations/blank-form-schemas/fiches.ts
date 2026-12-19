@@ -1,4 +1,4 @@
-import type { BlankFormFieldSchema, FormSchema } from '../../dto/blank-form.dto'
+import type { BlankFormFieldSchema, FormSchema } from './form-schema.types'
 
 const OUI_NON = [
   { label: 'Oui', value: 'oui' },

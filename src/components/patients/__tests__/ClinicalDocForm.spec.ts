@@ -1,16 +1,39 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, flushPromises } from '@vue/test-utils'
+import { computed, nextTick, ref } from 'vue'
 import type { ClinicalDocumentDTO, ClinicalDocumentTypeDTO } from '@/composables/useClinicalDocuments'
 
 // ─── Mock Element Plus ─────────────────────────────────────────────
 
-const { mockConfirm } = vi.hoisted(() => ({
+const { mockConfirm, mockPreviewOpen, mockIpcInvoke } = vi.hoisted(() => ({
   mockConfirm: vi.fn(),
+  mockPreviewOpen: vi.fn(),
+  mockIpcInvoke: vi.fn(),
 }))
 vi.mock('element-plus', () => ({
   ElMessage: { success: vi.fn(), warning: vi.fn(), error: vi.fn() },
   ElMessageBox: { confirm: mockConfirm },
+}))
+
+vi.mock('@/composables/usePatientContext', () => ({
+  usePatientContext: () => ({
+    activePatient: ref({
+      id: 42,
+      nom: 'Doe',
+      prenom: 'John',
+      civilite: 'M',
+      telephone: '620-000-000',
+      adresse: 'Conakry',
+      profession: 'Enseignant',
+      medecin_traitant: 'Dr. Camara',
+    }),
+    age: ref(45),
+  }),
+}))
+
+vi.mock('@/utils/ipc', () => ({
+  ipcInvoke: mockIpcInvoke,
 }))
 
 // ─── Stubs ─────────────────────────────────────────────────────────
@@ -24,6 +47,24 @@ const DynamicFormRendererStub = {
     validate: vi.fn().mockResolvedValue(true),
     resetValidation: vi.fn(),
   },
+}
+
+const ClinicalDocSectionStub = {
+  name: 'ClinicalDocSection',
+  template: '<div class="clinical-doc-section-stub" />',
+  props: ['label', 'keys', 'fields', 'modelValue', 'readonly', 'defaultOpen'],
+  methods: {
+    validate: vi.fn().mockResolvedValue(true),
+    resetValidation: vi.fn(),
+    open: vi.fn(),
+  },
+}
+
+const FormPreviewStub = {
+  name: 'FormPreview',
+  template: '<div class="form-preview-stub" />',
+  props: ['title', 'fields', 'variant', 'emptyText', 'hideHeader', 'deletable'],
+  emits: ['edit', 'delete'],
 }
 
 const EL_STUBS: Record<string, any> = {
@@ -43,6 +84,24 @@ const EL_STUBS: Record<string, any> = {
     template: '<button class="el-button" :disabled="disabled" :type="type" :loading="loading" @click="$emit(\'click\', $event)"><slot /></button>',
     props: ['disabled', 'type', 'size', 'text', 'loading'],
     emits: ['click'],
+  },
+  'el-tabs': {
+    name: 'ElTabsStub',
+    template: '<div class="el-tabs"><slot /></div>',
+    props: ['modelValue', 'type'],
+    provide() { return { activeSectionTab: computed(() => this.modelValue) } },
+  },
+  'el-tab-pane': {
+    name: 'ElTabPaneStub',
+    template: '<div class="el-tab-pane" :data-active="name === activeSectionTab"><slot /></div>',
+    props: ['label', 'name'],
+    inject: { activeSectionTab: { default: () => ref('') } },
+  },
+  HtmlPreviewDialog: {
+    name: 'HtmlPreviewDialog',
+    template: '<div class="html-preview-dialog-stub" />',
+    props: ['title', 'channel', 'downloadChannel', 'docDownloadChannel', 'params'],
+    methods: { open: mockPreviewOpen },
   },
 }
 
@@ -172,6 +231,8 @@ describe('ClinicalDocForm', () => {
     mockConfirm.mockResolvedValue(true)
     DynamicFormRendererStub.methods.validate.mockResolvedValue(true)
     DynamicFormRendererStub.methods.resetValidation.mockReset()
+    ClinicalDocSectionStub.methods.validate.mockResolvedValue(true)
+    ClinicalDocSectionStub.methods.resetValidation.mockReset()
   })
 
   function createWrapper({
@@ -193,6 +254,8 @@ describe('ClinicalDocForm', () => {
         stubs: {
           ...EL_STUBS,
           DynamicFormRenderer: DynamicFormRendererStub,
+          HtmlPreviewDialog: EL_STUBS.HtmlPreviewDialog,
+          ClinicalDocSection: ClinicalDocSectionStub,
         },
       },
       attachTo: document.body,
@@ -248,12 +311,12 @@ describe('ClinicalDocForm', () => {
       expect(wrapper.text()).toContain('Dr. Diallo')
     })
 
-    it('renders the DynamicFormRenderer with the correct schema', () => {
+    it('renders the section with the correct schema', () => {
       const wrapper = createWrapper({ document: draftDocument, docType: documentType })
-      const renderer = wrapper.findComponent({ name: 'DynamicFormRenderer' })
-      expect(renderer.exists()).toBe(true)
-      expect(renderer.props('schema')).toEqual(documentType.formSchema)
-      expect(renderer.props('disabled')).toBe(false)
+      const section = wrapper.findComponent(ClinicalDocSectionStub)
+      expect(section.exists()).toBe(true)
+      expect(section.props('fields')).toEqual(documentType.formSchema)
+      expect(section.props('readonly')).toBe(false)
     })
 
     it('shows save button for draft documents', () => {
@@ -274,24 +337,31 @@ describe('ClinicalDocForm', () => {
   // ─── Read-only / lock alert ──────────────────────────────────────
 
   describe('readonly state', () => {
-    it('forwards readonly as disabled to the dynamic form renderer', () => {
+    it('forwards readonly as disabled to the section', () => {
       const wrapper = createWrapper({ document: signedDocument, docType: documentType, readonly: true })
-      const renderer = wrapper.findComponent(DynamicFormRendererStub)
-      expect(renderer.exists()).toBe(true)
-      expect(renderer.props('disabled')).toBe(true)
+      const section = wrapper.findComponent(ClinicalDocSectionStub)
+      expect(section.exists()).toBe(true)
+      expect(section.props('readonly')).toBe(true)
     })
 
-    it('does not disable the dynamic form renderer when not readonly', () => {
+    it('does not disable the section when not readonly', () => {
       const wrapper = createWrapper({ document: draftDocument, docType: documentType, readonly: false })
-      const renderer = wrapper.findComponent(DynamicFormRendererStub)
-      expect(renderer.exists()).toBe(true)
-      expect(renderer.props('disabled')).toBe(false)
+      const section = wrapper.findComponent(ClinicalDocSectionStub)
+      expect(section.exists()).toBe(true)
+      expect(section.props('readonly')).toBe(false)
     })
 
-    it('does not show action buttons when readonly', () => {
+    it('disables editing controls when readonly', () => {
       const wrapper = createWrapper({ document: signedDocument, docType: documentType, readonly: true })
-      expect(wrapper.text()).not.toContain('Enregistrer')
+      // Plus de bouton Signer au niveau document
       expect(wrapper.text()).not.toContain('Signer')
+      // Le bouton document "Enregistrer Brouillon" est désactivé
+      const draftBtn = wrapper.findAll('.el-button').find(b => b.text().includes('Enregistrer Brouillon'))
+      expect(draftBtn).toBeDefined()
+      expect(draftBtn!.attributes('disabled')).toBeDefined()
+      // La section est en lecture seule
+      const section = wrapper.findComponent(ClinicalDocSectionStub)
+      expect(section.props('readonly')).toBe(true)
     })
   })
 
@@ -313,8 +383,8 @@ describe('ClinicalDocForm', () => {
     })
 
     it('does not emit save when validation fails', async () => {
-      // Make DynamicFormRenderer.validate return false
-      DynamicFormRendererStub.methods.validate.mockResolvedValue(false)
+      // Make ClinicalDocSection.validate return false
+      ClinicalDocSectionStub.methods.validate.mockResolvedValue(false)
 
       const wrapper = createWrapper({ document: draftDocument, docType: documentType })
 
@@ -327,7 +397,7 @@ describe('ClinicalDocForm', () => {
     })
 
     it('shows warning message when validation fails', async () => {
-      DynamicFormRendererStub.methods.validate.mockResolvedValue(false)
+      ClinicalDocSectionStub.methods.validate.mockResolvedValue(false)
 
       const wrapper = createWrapper({ document: draftDocument, docType: documentType })
 
@@ -378,7 +448,7 @@ describe('ClinicalDocForm', () => {
     })
 
     it('does not emit sign when validation fails', async () => {
-      DynamicFormRendererStub.methods.validate.mockResolvedValue(false)
+      ClinicalDocSectionStub.methods.validate.mockResolvedValue(false)
       const wrapper = createWrapper({ document: draftDocument, docType: documentType })
 
       const signBtn = wrapper.findAll('.el-button').find(b => b.text().includes('Signer'))
@@ -583,6 +653,265 @@ describe('ClinicalDocForm', () => {
       const wrapper = createWrapper({ document: importedImageDoc, docType: null })
       const img = wrapper.find('img.doc-form__image-viewer')
       expect(img.attributes('src')).toBe('file:///path/to/radio.jpg')
+    })
+  })
+
+  // ─── Onglets de navigation + sous-sections (modèles fusionnés) ────────────
+
+  describe('sectioned documents', () => {
+    const sectionedDocType: ClinicalDocumentTypeDTO = {
+      id: 'dt-proto',
+      code: 'protocole-insuline-lente',
+      label: 'Protocole insulinothérapie LENTE',
+      description: '',
+      formSchema: [
+        { key: 'section_identite', label: 'Identité', type: 'static', text: 'Identité' },
+        { key: 'typeInsuline', label: "Type d'insuline", type: 'select', options: [{ label: 'LENTE', value: 'LENTE' }, { label: 'SEMI-LENTE', value: 'SEMI-LENTE' }] },
+        { key: 'date', label: 'Date', type: 'date', required: true },
+        { key: 'nomPrenoms', label: 'Nom et Prénoms', type: 'text', required: true },
+        { key: 'consignes', label: 'Consignes', type: 'static', text: 'Respecter les horaires de repas.' },
+        { key: 'section_grille', label: "Grille d'ajustement", type: 'static', text: "Grille d'ajustement" },
+        { key: 'grilleEntete', label: 'Grille', type: 'static', text: 'Glycémie mésurée | Petit-déjeuner | Déjeuner | Dîner' },
+        { key: 'dose_0_0', label: '<0,80 — Petit-déjeuner', type: 'number' },
+      ],
+      category: 'other',
+    }
+
+    const protoDocument: ClinicalDocumentDTO = {
+      ...draftDocument,
+      id: 'doc-proto',
+      documentTypeId: 'dt-proto',
+      formData: { typeInsuline: 'LENTE', dose_0_0: 4 },
+    }
+
+    const hdjDocType: ClinicalDocumentTypeDTO = {
+      ...sectionedDocType,
+      id: 'dt-hdj',
+      code: 'fiche-pratique-hdj',
+      label: 'Fiche pratique HDJ',
+      formSchema: [
+        { key: 'section_identite', label: 'Identité', type: 'static', text: 'Identité' },
+        { key: 'motif', label: 'Motif', type: 'select' },
+        { key: 'section_holterGlycemique', label: 'Section A — Holter glycémique', type: 'static', text: 'Section A — Holter glycémique' },
+        { key: 'holterGlycemiqueResultats', label: 'Résultats', type: 'textarea' },
+        { key: 'section_holterTensionnel', label: 'Section B — Holter tensionnel', type: 'static', text: 'Section B — Holter tensionnel' },
+        { key: 'holterTensionnelResultats', label: 'Résultats', type: 'textarea' },
+        { key: 'section_ips', label: 'Section C — IPS', type: 'static', text: 'Section C — IPS' },
+        { key: 'ipsResultats', label: 'Résultats', type: 'textarea' },
+        { key: 'section_ecg', label: 'Section D — ECG', type: 'static', text: 'Section D — ECG' },
+        { key: 'ecgResultats', label: 'Résultats', type: 'textarea' },
+        { key: 'section_hypotensionOrthostatique', label: "Section E — Test d'hypotension orthostatique", type: 'static', text: "Section E — Test d'hypotension orthostatique" },
+        { key: 'hypotensionResultats', label: 'Résultats', type: 'textarea' },
+        { key: 'section_bilanBiologique', label: 'Section F — Bilan sanguin / urinaire', type: 'static', text: 'Section F — Bilan sanguin / urinaire' },
+        { key: 'bilanResultats', label: 'Résultats', type: 'textarea' },
+        { key: 'section_commentaires', label: 'Commentaires', type: 'static', text: 'Commentaires' },
+        { key: 'commentaire', label: 'Commentaire', type: 'textarea' },
+        { key: 'section_prochainsRdv', label: 'Prochains RDV', type: 'static', text: 'Prochains RDV' },
+        { key: 'prochainRdv', label: 'Prochain RDV', type: 'date' },
+      ],
+    }
+
+    const sectionLabels = (wrapper: any) =>
+      wrapper.findAllComponents(ClinicalDocSectionStub).map((s: any) => s.props('label'))
+
+    it('splits semantically unrelated sections into navigation tabs', () => {
+      const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
+      const tabs = wrapper.findAll('.el-tab-pane')
+      expect(tabs).toHaveLength(2)
+      expect(wrapper.vm.activeTab).toBe('tab-Identité')
+      expect(sectionLabels(wrapper)).toEqual(['Identité', "Grille d'ajustement"])
+    })
+
+    it('groups the HDJ fiche sections by theme', () => {
+      const wrapper = createWrapper({
+        document: { ...protoDocument, documentTypeId: 'dt-hdj' },
+        docType: hdjDocType,
+      })
+      const vm = wrapper.vm as any
+      expect(vm.formTabs.map((t: any) => t.label)).toEqual(['Identité', 'Examens', 'Suivi'])
+      expect(vm.formTabs[1].sections).toHaveLength(6)
+      expect(vm.formTabs[2].sections).toHaveLength(2)
+    })
+
+    it('keeps a single stack when the document type has no grouping', () => {
+      const wrapper = createWrapper({ document: draftDocument, docType: documentType })
+      expect(wrapper.find('.el-tabs').exists()).toBe(false)
+      expect(sectionLabels(wrapper)).toEqual(['Compte rendu de consultation'])
+    })
+
+    it('isolates unconfigured sections in their own tab', () => {
+      const wrapper = createWrapper({
+        document: protoDocument,
+        docType: {
+          ...sectionedDocType,
+          formSchema: [
+            ...sectionedDocType.formSchema,
+            { key: 'section_personnalise', label: 'Section personnalisée', type: 'static', text: 'Section personnalisée' },
+            { key: 'champLibre', label: 'Champ libre', type: 'text' },
+          ],
+        },
+      })
+      const vm = wrapper.vm as any
+      expect(vm.formTabs.map((t: any) => t.label)).toEqual([
+        'Identité',
+        'Protocole',
+        'Section personnalisée',
+      ])
+    })
+
+    it('opens the first section by default', () => {
+      const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
+      const sections = wrapper.findAllComponents(ClinicalDocSectionStub)
+      expect(sections[0].props('defaultOpen')).toBe(true)
+      expect(sections[1].props('defaultOpen')).toBe(false)
+    })
+
+    it('hides auto-retrievable fields from the form but keeps them in the document data', () => {
+      const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
+      const sections = wrapper.findAllComponents(ClinicalDocSectionStub)
+      const identitySection = sections.find((s: any) => s.props('label') === 'Identité')
+      expect(identitySection!.props('fields').map((f: any) => f.key)).toEqual(['typeInsuline', 'consignes'])
+
+      // Les valeurs auto-récupérables sont injectées dans les données (donc dans le PDF)
+      const vm = wrapper.vm as any
+      expect(vm.localFormData.date).toBe('2024-06-15')
+      expect(vm.localFormData.nomPrenoms).toBe('John Doe')
+    })
+
+    it('fills auto-retrievable fields when the document type arrives after the document', async () => {
+      const wrapper = createWrapper({ document: protoDocument, docType: null })
+      const vm = wrapper.vm as any
+      expect(vm.localFormData.date).toBeUndefined()
+
+      await wrapper.setProps({ documentType: sectionedDocType })
+      await flushPromises()
+      await nextTick()
+      expect(vm.localFormData.date).toBe('2024-06-15')
+      expect(vm.localFormData.nomPrenoms).toBe('John Doe')
+    })
+
+    it('validates all mounted sections before saving', async () => {
+      const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
+      await nextTick()
+
+      ClinicalDocSectionStub.methods.validate.mockClear()
+      ClinicalDocSectionStub.methods.validate.mockResolvedValue(true)
+      await (wrapper.vm as any).handleSaveDraft()
+      expect(ClinicalDocSectionStub.methods.validate).toHaveBeenCalledTimes(2)
+    })
+
+    it('does not emit save when a section fails validation', async () => {
+      const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
+      await nextTick()
+
+      ClinicalDocSectionStub.methods.validate.mockReset()
+      ClinicalDocSectionStub.methods.validate.mockResolvedValue(false)
+      await (wrapper.vm as any).handleSaveDraft()
+      expect(wrapper.emitted('save')).toBeFalsy()
+    })
+  })
+
+  // ─── Champs dérivés / auto-récupérables (HDJ) ─────────────────────────────
+
+  describe('derived fields', () => {
+    const hdjIdentityType: ClinicalDocumentTypeDTO = {
+      id: 'dt-hdj',
+      code: 'fiche-pratique-hdj',
+      label: 'Fiche pratique HDJ',
+      description: '',
+      formSchema: [
+        { key: 'section_identite', label: 'Identité', type: 'static', text: 'Identité' },
+        { key: 'nom', label: 'Nom', type: 'text', required: true },
+        { key: 'prenom', label: 'Prénom', type: 'text', required: true },
+        { key: 'age', label: 'Age', type: 'number', required: true },
+        { key: 'ageSecond', label: 'Age', type: 'number' },
+        { key: 'sexe', label: 'Sexe', type: 'select', options: [{ label: 'M', value: 'M' }, { label: 'F', value: 'F' }] },
+        { key: 'residence', label: 'Résidence', type: 'text' },
+        { key: 'tel', label: 'Tél', type: 'text' },
+        { key: 'date', label: 'Date', type: 'date', required: true },
+        { key: 'motif', label: 'Motif', type: 'select', options: [{ label: 'Diabète', value: 'diabete' }] },
+        { key: 'poids', label: 'Poids (kg)', type: 'number' },
+        { key: 'taille', label: 'Taille (cm)', type: 'number' },
+        { key: 'imc', label: 'IMC', type: 'number' },
+      ],
+      category: 'consultation',
+    }
+
+    const hdjDocument: ClinicalDocumentDTO = {
+      ...draftDocument,
+      id: 'doc-hdj',
+      documentTypeId: 'dt-hdj',
+      formData: { poids: 70, taille: 175 },
+    }
+
+    it('hides auto-retrievable identity fields from the form', () => {
+      const wrapper = createWrapper({ document: hdjDocument, docType: hdjIdentityType })
+      const section = wrapper.findComponent(ClinicalDocSectionStub)
+      expect(section.props('fields').map((f: any) => f.key)).toEqual(['motif', 'poids', 'taille'])
+    })
+
+    it('injects the patient age (including the duplicate age field) into the data', () => {
+      const wrapper = createWrapper({ document: hdjDocument, docType: hdjIdentityType })
+      const vm = wrapper.vm as any
+      expect(vm.localFormData.age).toBe(45)
+      expect(vm.localFormData.ageSecond).toBe(45)
+      expect(vm.localFormData.nom).toBe('Doe')
+      expect(vm.localFormData.date).toBe('2024-06-15')
+    })
+
+    it('computes IMC from weight and height', () => {
+      const wrapper = createWrapper({ document: hdjDocument, docType: hdjIdentityType })
+      expect((wrapper.vm as any).localFormData.imc).toBe(22.9)
+    })
+
+    it('recomputes IMC when weight or height changes', async () => {
+      const wrapper = createWrapper({ document: hdjDocument, docType: hdjIdentityType })
+      const vm = wrapper.vm as any
+      vm.localFormData.poids = 80
+      await nextTick()
+      expect(vm.localFormData.imc).toBe(26.1)
+
+      vm.localFormData.taille = 180
+      await nextTick()
+      expect(vm.localFormData.imc).toBe(24.7)
+    })
+
+    it('does not compute IMC without weight and height', () => {
+      const wrapper = createWrapper({
+        document: { ...hdjDocument, formData: {} },
+        docType: hdjIdentityType,
+      })
+      expect((wrapper.vm as any).localFormData.imc).toBeUndefined()
+    })
+  })
+
+  // ─── Aperçu et export PDF (footer du formulaire, comme CRC) ───────────────
+
+  describe('preview and pdf', () => {
+    it('opens the inline preview dialog', async () => {
+      const wrapper = createWrapper({ document: draftDocument, docType: documentType })
+      const previewBtn = wrapper.findAll('.el-button').find(b => b.text().includes('Prévisualisation'))
+      expect(previewBtn).toBeDefined()
+      await previewBtn!.trigger('click')
+      expect(mockPreviewOpen).toHaveBeenCalled()
+    })
+
+    it('passes the document id to the preview dialog', () => {
+      const wrapper = createWrapper({ document: draftDocument, docType: documentType })
+      const dialog = wrapper.findComponent({ name: 'HtmlPreviewDialog' })
+      expect(dialog.props('channel')).toBe('clinical-documents:preview')
+      expect(dialog.props('downloadChannel')).toBe('clinical-documents:export-pdf')
+      expect(dialog.props('params')).toEqual({ docId: 'doc-001' })
+    })
+
+    it('exports the PDF through the clinical export channel', async () => {
+      mockIpcInvoke.mockResolvedValue('/tmp/doc.pdf')
+      const wrapper = createWrapper({ document: draftDocument, docType: documentType })
+      const pdfBtn = wrapper.findAll('.el-button').find(b => b.text().includes('Télécharger PDF'))
+      await pdfBtn!.trigger('click')
+      await nextTick()
+
+      expect(mockIpcInvoke).toHaveBeenCalledWith('clinical-documents:export-pdf', { docId: 'doc-001' })
     })
   })
 })

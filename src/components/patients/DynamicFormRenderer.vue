@@ -394,10 +394,17 @@ defineExpose({ validate, resetValidation, formRef })
 }
 
 .dynamic-form__static {
+  /* Notice / avertissement : texte inerte, jamais une section de saisie */
   white-space: pre-line;
-  font-size: 13px;
-  line-height: 1.45;
+  font-size: 12.5px;
+  line-height: 1.5;
   color: var(--el-text-color-regular);
+  background: var(--el-color-warning-light-9);
+  border: 1px solid var(--el-color-warning-light-8);
+  border-left: 3px solid var(--el-color-warning);
+  border-radius: 4px;
+  padding: 8px 12px;
+  margin: 4px 0 8px;
 }
 
 .dynamic-form__repeatable {

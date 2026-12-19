@@ -18,6 +18,10 @@ export const PATIENT_SECTION_TABS: Record<string, readonly PatientSectionTab[]> 
     { name: 'vital-check', label: 'Vital Check' },
     { name: 'diagramme', label: 'Diagramme de Synthèse' },
   ],
+  'patient-dossier-clinic': [
+    { name: 'documents', label: 'Documents' },
+    { name: 'ordonnances', label: 'Ordonnances' },
+  ],
 }
 
 /**

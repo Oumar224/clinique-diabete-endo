@@ -119,6 +119,9 @@ import * as SeedCrcObesite from '../migrations/124-seed-crc-obesite'
 import * as SeedCrcGesta from '../migrations/125-seed-crc-gesta'
 import * as CreateBlankForms from '../migrations/126-create-blank-forms'
 import * as SeedBlankFormTemplates from '../migrations/127-seed-blank-form-templates'
+import * as CreateAdministrativeDocuments from '../migrations/128-create-administrative-documents'
+import * as SeedAdministrativeDocumentTypes from '../migrations/129-seed-administrative-document-types'
+import * as FuseBlankFormsIntoClinicalDocuments from '../migrations/130-fuse-blank-forms-into-clinical-documents'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -241,6 +244,9 @@ export const MIGRATIONS: Record<string, Migration> = {
   '125-seed-crc-gesta': SeedCrcGesta,
   '126-create-blank-forms': CreateBlankForms,
   '127-seed-blank-form-templates': SeedBlankFormTemplates,
+  '128-create-administrative-documents': CreateAdministrativeDocuments,
+  '129-seed-administrative-document-types': SeedAdministrativeDocumentTypes,
+  '130-fuse-blank-forms-into-clinical-documents': FuseBlankFormsIntoClinicalDocuments,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

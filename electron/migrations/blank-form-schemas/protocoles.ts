@@ -1,4 +1,4 @@
-import type { BlankFormFieldSchema, FormSchema } from '../../dto/blank-form.dto'
+import type { BlankFormFieldSchema, FormSchema } from './form-schema.types'
 
 /** Literal decimal-comma glycemic ranges — configurable through the schema (G4). */
 export const INSULINE_RANGES: string[] = [

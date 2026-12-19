@@ -51,14 +51,6 @@ export const LABO_CASHIER_ROLES: readonly AppRole[] = ['ADMIN', 'COMPTABLE', 'SE
 /** Facturation du laboratoire : consultation des factures depuis la comptabilité. */
 export const LABO_FACTURES_ROLES: readonly AppRole[] = ['ADMIN', 'COMPTABLE', 'SECRETAIRE']
 
-/** Formulaires vierges : lecture depuis le dossier patient (tous les rôles dossier). */
-export const BLANK_FORM_READ_ROLES: readonly AppRole[] = [
-  'MEDECIN', 'SECRETAIRE', 'PHARMACIEN', 'COMPTABLE', 'ADMIN', 'INFIRMIER',
-]
-
-/** Formulaires vierges : création, signature et gestion des modèles. */
-export const BLANK_FORM_WRITE_ROLES: readonly AppRole[] = ['MEDECIN', 'SECRETAIRE', 'ADMIN']
-
 /** Acteur authentifié, résolu par le processus principal. */
 export interface AuthenticatedActor {
   userId: number

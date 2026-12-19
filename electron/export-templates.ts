@@ -1,6 +1,5 @@
 import { roleLabel } from './utils/role-labels'
 import { commandeStatutLabel } from './utils/commande-statut'
-import { BLANK_FORM_BODY_CSS, isBodyField, isKnownBlankFormBody, renderBlankFormBody } from './blank-form-body'
 
 /** Single source for HTML detection — mirrors `src/utils/rich-text.ts:isHtml` */
 function isHtml(value: string | null | undefined): boolean {
@@ -3329,7 +3328,7 @@ function clinicalDateFmt(d: string): string {
 
 /**
  * The generic clinical-document letterhead, emitted verbatim. Shared by
- * generateClinicalDocumentHtml and generateBlankFormHtml so the two headers
+ * generateClinicalDocumentHtml so the clinical headers
  * cannot drift. The logo is emitted as-is here; callers that accept untrusted
  * logo strings must escape them before passing them in.
  */
@@ -3375,7 +3374,7 @@ function clinicalTitleBlockHtml(title: string, printedAt: string, printedTime: s
 
 export function generateClinicalDocumentHtml(params: {
   title: string
-  formSchema: { key?: string; name?: string; label: string; type: string }[]
+  formSchema: { key?: string; name?: string; label: string; type: string; text?: string }[]
   formData: Record<string, any>
   patient?: { nom?: string; prenom?: string; date_naissance?: string; nip?: string; adresse?: string; region?: string } | null
   hospital?: any
@@ -3434,6 +3433,12 @@ export function generateClinicalDocumentHtml(params: {
 
   const fieldsHtml = formSchema
     .map((field) => {
+      // Titre de section (champ `static`) : rendu comme un intertitre, pas comme une valeur
+      if (field.type === 'static') {
+        if (!field.text) return ''
+        return `<div class="crh-section-title">${escapeHtml(field.text)}</div>`
+      }
+
       const fieldKey = field.key ?? field.name ?? ''
       if (!fieldKey) return ''
       const valueHtml = formatValue(formData[fieldKey], field)
@@ -4627,175 +4632,35 @@ export function generateBonReceptionHtml(params: {
 </html>`
 }
 
-// ─── Formulaires vierges (domain blank-forms) ──────────────────────────────
 
-/** Source-copied strings still used by the blank-form signatures and footer. */
-const BLANK_FORM_LETTERHEAD = {
-  footerAddress: "Clinique Diabète & Endocrinologie. Guinée >> Conakry >> Tombolia >> Rond Point T5 >> Carrefour dennaboodji, derrière l'usine de tôle, en face de la mosquée Kegnekoo",
-  doctor: 'Dr BAH Elhadj Zainoul',
-} as const
-
-const BLANK_FORM_TITLES: Record<string, string> = {
-  'fiche-pratique-hdj': "Compte rendu d'hôpital de jour",
-  'fiche-reference-patient': 'Fiche de référence de patient',
-  'lettre-bilan-oph-cardio': "Lettre d'adressage",
-  'lettre-demande-avis': "Lettre adressage/demande d'avis",
-  'ordo-groupes': 'ORDONNANCE MÉDICALE',
-  'ordo-sortie': 'ORDONNANCE MÉDICALE',
-  'protocole-insuline-lente': "Protocole d'insulinothérapie",
-  'protocole-insuline-semi-lente': "Protocole d'insulinothérapie",
-}
-
-/** Thin green rule + centred address line from the source documents. */
-function blankFormFooter(hospital: { name?: string; city?: string; address?: string } | null | undefined): string {
-  const name = hospital?.name?.trim()
-  const city = hospital?.city?.trim()
-  const address = hospital?.address?.trim()
-  const parts: string[] = []
-  if (name) parts.push(name)
-  // Avoid "Conakry >> Conakry, République de Guinée" when the address already
-  // embeds the city (case-insensitive).
-  if (city && !(address && address.toLowerCase().includes(city.toLowerCase()))) parts.push(city)
-  if (address) parts.push(address)
-  const footerAddress = parts.length > 0
-    ? parts.join(' >> ')
-    : BLANK_FORM_LETTERHEAD.footerAddress
-  return `
-  <div class="bf-footer">
-    <hr class="bf-footer-rule" />
-    <div>${escapeHtml(footerAddress)}</div>
-  </div>`
-}
-
-function blankFormSignatureDate(signedAt?: string | null): string {
-  const raw = signedAt?.trim()
-  // Date-only strings parse as UTC in ECMAScript; anchor them at local noon so the
-  // calendar day cannot shift across time zones.
-  const normalized = raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? `${raw}T12:00:00` : raw
-  const parsed = normalized ? new Date(normalized) : new Date()
-  return (Number.isNaN(parsed.getTime()) ? new Date() : parsed).toLocaleDateString('fr-FR')
-}
-
-/** Right-aligned signature variant keyed by template code. */
-function blankFormSignature(code: string, signedAt?: string | null): string {
-  const doctor = escapeHtml(BLANK_FORM_LETTERHEAD.doctor)
-  const block = (inner: string) => `<div class="bf-signature">${inner}</div>`
-  if (code === 'fiche-pratique-hdj') return ''
-  if (code === 'fiche-reference-patient') {
-    return block(`
-      <div>Fait à Conakry, le ____/____/202__</div>
-      <div>À ___H ___ min</div>
-      <div class="bf-signature-emph">Le Médecin du jour/de garde</div>`)
-  }
-  if (code.startsWith('ordo-')) {
-    return block(`
-      <div>Conakry, le ${escapeHtml(blankFormSignatureDate(signedAt))}</div>
-      <div class="bf-signature-doctor">${doctor}</div>
-      <div class="bf-signature-role">Spécialiste en Endocrinologie-Diabétologie-Nutrition</div>`)
-  }
-  if (code.startsWith('lettre-')) {
-    return block(`
-      <div class="bf-signature-doctor">${doctor},</div>
-      <div class="bf-signature-role">Endocrinologue</div>`)
-  }
-  if (code.startsWith('protocole-')) {
-    return block(`
-      <div class="bf-signature-doctor">${doctor}</div>
-      <div class="bf-signature-role">Endocrinologue</div>`)
-  }
-  return block(`
-    <div>Fait à Conakry, le ${escapeHtml(blankFormSignatureDate(signedAt))}</div>
-    <div class="bf-signature-doctor">${doctor}</div>`)
-}
-
-function blankFormValue(value: unknown, field: { options?: Array<{ label: string; value: string }> }): string {
-  if (value == null || value === '') return '—'
-  if (Array.isArray(value)) {
-    return value.map((v) => {
-      const option = field.options?.find((o) => String(o.value) === String(v))
-      return escapeHtml(option?.label ?? String(v))
-    }).join(', ')
-  }
-  if (typeof value === 'object') {
-    return Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v != null && v !== '')
-      .map(([k, v]) => `${escapeHtml(k)} : ${blankFormValue(v, {})}`)
-      .join('; ')
-  }
-  if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
-  const option = field.options?.find((o) => String(o.value) === String(value))
-  if (option) return escapeHtml(option.label)
-  return escapeHtml(String(value))
-}
-
-function blankFormFieldHtml(field: any, data: Record<string, unknown>): string {
-  const key = String(field.key ?? '')
-  const width = typeof field.layout?.width === 'number' ? field.layout.width : 24
-  const percent = Math.round((width / 24) * 100)
-  if (field.type === 'static') {
-    return `<div class="bf-static" style="width:${percent}%" data-key="${escapeHtml(key)}">${escapeHtml(String(field.text ?? ''))}</div>`
-  }
-  if (field.type === 'repeatable') {
-    const rows = Array.isArray(data[key]) ? data[key] as Record<string, unknown>[] : []
-    const body = rows.map((row) =>
-      `<div class="bf-repeatable-row">${(field.fields ?? [])
-        .map((sub: any) => blankFormFieldHtml(sub, row))
-        .join('')}</div>`,
-    ).join('')
-    return `<div class="bf-repeatable" data-key="${escapeHtml(key)}">${body}</div>`
-  }
-  return `
-    <div class="bf-field" style="width:${percent}%">
-      <span class="bf-label">${escapeHtml(String(field.label ?? key))}</span>
-      <span class="bf-value" data-key="${escapeHtml(key)}">${blankFormValue(data[key], field)}</span>
-    </div>`
-}
-
-export function generateBlankFormHtml(
-  template: {
-    code: string
-    label: string
-    category: string
-    formSchema: { sections: Array<{ key: string; title?: string; fields: any[] }> }
-  },
-  formData: Record<string, unknown>,
-  patient: ClinicalHeaderPatient | null,
-  hospital: any,
-  logo: string | null,
-  signedAt?: string | null,
-): string {
-  const title = BLANK_FORM_TITLES[template.code] || template.label
+export function generateAdministrativeDocumentHtml(params: {
+  documentNumber: string
+  subject: string
+  bodyHtml: string
+  hospital: { name?: string; address?: string; phone?: string; email?: string; regNumber?: string; city?: string }
+  logo: string | null
+  signedAt?: string | null
+}): string {
+  const { documentNumber, subject, bodyHtml, hospital, logo, signedAt } = params
   const now = new Date()
   const printDate = now.toLocaleDateString('fr-FR')
   const printTime = now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })
-  const knownBody = isKnownBlankFormBody(template.code)
-  const sections = template.formSchema.sections.map((section) => {
-    // Known templates get a source-shaped body; schema fields it does not own
-    // (e.g. admin-added extras) keep the generic rendering as a safety net.
-    const fields = knownBody
-      ? section.fields.filter((field: any) => !isBodyField(template.code, String(field.key ?? '')))
-      : section.fields
-    if (!fields.length && knownBody) return ''
-    return `
-    <section class="bf-section">
-      ${section.title ? `<h2 class="bf-section-title">${escapeHtml(section.title)}</h2>` : ''}
-      <div class="bf-fields">
-        ${fields.map((field) => blankFormFieldHtml(field, formData)).join('')}
-      </div>
-    </section>`
-  }).join('')
 
-  const body = (knownBody ? renderBlankFormBody(template.code, formData) : '') + sections
+  // Signature area only for signed documents.
+  const signature = signedAt
+    ? `<div class="adm-signature">
+    <div>Fait à Conakry, le ${clinicalDateFmt(signedAt)}</div>
+    <div class="adm-signature-line">Signature et cachet</div>
+  </div>`
+    : ''
 
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>${escapeHtml(title)}</title>
+<title>${escapeHtml(subject)}</title>
 <style>
   @page { size: A4 portrait; margin: 16mm 14mm 20mm; }
   body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #12211F; margin: 0; }
-  /* Header + title styling shared verbatim with the clinical document generator. */
-  .crh-page { width: 210mm; min-height: 297mm; padding: 18mm 15mm 22mm; box-sizing: border-box; margin: 0 auto; }
-  @media print { .crh-page { width: auto; min-height: auto; padding: 0; margin: 0; } }
+  /* En-tête partagé avec les documents cliniques et les formulaires vierges. */
   .crh-hdr { display: flex; justify-content: space-between; margin-bottom: 10px; }
   .crh-hdr-left { font-size: 9pt; color: #333; flex: 1; }
   .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
@@ -4804,42 +4669,38 @@ export function generateBlankFormHtml(
   .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #1a3c6e; margin-top: 4px; }
   .crh-hdr-left .inst-detail { font-size: 8.5pt; color: #555; margin-top: 1px; }
   .crh-hdr-right { font-size: 9pt; color: #222; text-align: right; min-width: 240px; padding-left: 20px; }
-  .crh-hdr-right .pat-name { font-size: 11pt; font-weight: 700; color: #1a3c6e; }
-  .crh-hdr-right .pat-addr { font-size: 8.5pt; color: #555; }
-  .crh-hdr-right .pat-meta { font-size: 8.5pt; color: #444; margin-top: 4px; line-height: 1.5; }
-  .crh-title-block { text-align: center; margin: 12px 0 10px; padding: 6px 0; border-top: 2px solid #1a3c6e; border-bottom: 2px solid #1a3c6e; }
+  .crh-title-block { text-align: center; margin: 12px 0 16px; padding: 6px 0; border-top: 2px solid #1a3c6e; border-bottom: 2px solid #1a3c6e; }
   .crh-title { font-size: 14pt; font-weight: 700; color: #1a3c6e; letter-spacing: 0.5px; }
   .crh-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
-  .bf-section { margin-bottom: 14px; break-inside: avoid; }
-  .bf-section-title { font-size: 10pt; border-bottom: 1px solid #bbb; padding-bottom: 3px; }
-  .bf-fields { display: flex; flex-wrap: wrap; }
-  .bf-field { box-sizing: border-box; padding: 3px 6px; min-width: 120px; }
-  .bf-label { display: block; font-size: 8pt; color: #555; }
-  .bf-value { display: block; white-space: pre-line; }
-  .bf-static { box-sizing: border-box; min-width: 0; white-space: pre-line; font-size: 9pt; margin: 3px 0; }
-  .bf-repeatable-row { border-bottom: 1px dashed #ccc; padding: 4px 0; }
-  .bf-signature { margin-top: 24px; text-align: right; font-size: 9pt; }
-  .bf-signature-doctor { margin-top: 18px; }
-  .bf-signature-emph { margin-top: 18px; font-weight: 700; text-decoration: underline; }
-  .bf-signature-role { font-size: 8pt; }
-  /* A4 (297mm) minus the @page margins (16mm top + 20mm bottom) = 261mm. */
-  .bf-page { display: flex; flex-direction: column; min-height: 261mm; }
-  .bf-footer { margin-top: auto; padding-top: 14px; text-align: center; font-size: 6pt; color: #444; white-space: nowrap; }
-  .bf-footer-rule { border: 0; border-top: 1px solid #1a7a4c; margin: 8px 0 4px; }
+  /* Corps administratif : HTML riche déjà nettoyé par sanitizeRichHtml. */
+  .adm-page { display: flex; flex-direction: column; min-height: 261mm; }
+  .adm-body { font-size: 10.5pt; line-height: 1.7; }
+  .adm-body img { max-width: 100%; height: auto; }
+  .adm-body table { max-width: 100%; border-collapse: collapse; }
+  .adm-body td, .adm-body th { border: 1px solid #999; padding: 4px 6px; vertical-align: top; }
+  .adm-signature { margin-top: 36px; text-align: right; font-size: 9.5pt; }
+  .adm-signature-line { margin-top: 40px; padding-top: 4px; border-top: 1px solid #333; display: inline-block; min-width: 180px; }
+  .adm-footer { margin-top: auto; padding-top: 14px; text-align: center; font-size: 7pt; color: #444; }
   @media screen {
     body { background: #eef0f2; padding: 16px 0; }
-    .bf-page { max-width: 210mm; margin-left: auto; margin-right: auto; background: #fff; padding-left: 14mm; padding-right: 14mm; }
+    .adm-page { max-width: 210mm; margin-left: auto; margin-right: auto; background: #fff; padding: 16mm 14mm; box-sizing: border-box; }
   }
-  ${BLANK_FORM_BODY_CSS}
 </style></head>
 <body>
-  <div class="bf-page">
-${clinicalDocumentHeaderHtml(hospital, logo ? escapeHtml(logo) : null, patient)}
+  <div class="adm-page">
+${clinicalDocumentHeaderHtml(hospital, logo ? escapeHtml(logo) : null, null)}
 
-${clinicalTitleBlockHtml(title, printDate, printTime)}
-    ${body}
-    ${blankFormSignature(template.code, signedAt)}
-    ${blankFormFooter(hospital)}
+<div class="crh-title-block">
+  <div class="crh-title">${escapeHtml(subject)}</div>
+  <div class="crh-subtitle">Réf : ${escapeHtml(documentNumber)}</div>
+  <div class="crh-subtitle">Édité le ${printDate} à ${printTime}</div>
+</div>
+
+<div class="adm-body">
+${sanitizeRichHtml(bodyHtml)}
+</div>
+${signature}
+<div class="adm-footer">${generateFooter()}</div>
   </div>
 </body></html>`
 }

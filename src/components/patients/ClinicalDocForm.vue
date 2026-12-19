@@ -143,7 +143,7 @@
         @close="$emit('close')"
       />
 
-      <!-- Other document types: dynamic form renderer -->
+      <!-- Other document types: dynamic form renderer (sections en onglets, comme CRC) -->
       <template v-else>
         <!-- Document header -->
         <div class="doc-form__header">
@@ -176,34 +176,115 @@
           </span>
         </div>
 
-        <!-- Dynamic Form -->
+        <!-- Dynamic Form : onglets de navigation (sections sans rapport entre elles)
+             + sous-sections collapsibles + aperçu inline (comme CRH/CRC) -->
         <div class="doc-form__body">
-          <DynamicFormRenderer
-            ref="formRendererRef"
-            v-model="localFormData"
-            :schema="documentType.formSchema"
-            :disabled="readonly"
+          <el-empty
+            v-if="formSections.length === 0"
+            description="Aucun champ à saisir pour ce document"
+            :image-size="80"
           />
+
+          <el-tabs
+            v-else-if="formTabs.length > 1"
+            v-model="activeTab"
+            type="border-card"
+            class="doc-form__tabs"
+          >
+            <el-tab-pane
+              v-for="tab in formTabs"
+              :key="tab.key"
+              :name="tab.key"
+            >
+              <template #label>
+                <span class="tab-label">{{ tab.label }}</span>
+              </template>
+              <ClinicalDocSection
+                v-for="section in tab.sections"
+                :key="section.key"
+                :ref="el => registerSection(section.key, el)"
+                :label="section.label"
+                :keys="section.keys"
+                :fields="section.fields"
+                :inert="section.inert"
+                :model-value="localFormData"
+                :readonly="readonly"
+                :default-open="section.key === formSections[0]?.key"
+              />
+            </el-tab-pane>
+          </el-tabs>
+
+          <template v-else>
+            <ClinicalDocSection
+              v-for="section in formSections"
+              :key="section.key"
+              :ref="el => registerSection(section.key, el)"
+              :label="section.label"
+              :keys="section.keys"
+              :fields="section.fields"
+              :inert="section.inert"
+              :model-value="localFormData"
+              :readonly="readonly"
+              :default-open="section.key === formSections[0]?.key"
+            />
+          </template>
         </div>
 
-        <!-- Footer actions -->
-        <div v-if="!readonly" class="doc-form__footer">
+        <!-- Footer actions (même footer que les formulaires CRC) -->
+        <div class="doc-form__footer">
+          <el-button
+            size="default"
+            @click="handlePreview"
+          >
+            <template #icon>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M1.5 7C1.5 7 3.5 3.5 7 3.5C10.5 3.5 12.5 7 12.5 7C12.5 7 10.5 10.5 7 10.5C3.5 10.5 1.5 7 1.5 7Z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/>
+                <circle cx="7" cy="7" r="1.8" stroke="currentColor" stroke-width="1"/>
+              </svg>
+            </template>
+            Prévisualisation
+          </el-button>
+          <el-button
+            :loading="pdfLoading"
+            size="default"
+            @click="handleExportPdf"
+          >
+            <template #icon>
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2 9.5V11.5C2 12.0523 2.44772 12.5 3 12.5H11C11.5523 11.5523 11.2761 11 11 11H2V9.5Z" stroke="currentColor" stroke-width="1" stroke-linecap="round"/>
+                <path d="M7 2V9M7 9L4.5 6.5M7 9L9.5 6.5" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </template>
+            Télécharger PDF
+          </el-button>
           <el-button
             :loading="saving"
-            :disabled="saving || signing"
+            :disabled="readonly || saving || signing"
+            size="default"
             @click="handleSaveDraft"
           >
             Enregistrer Brouillon
           </el-button>
           <el-button
+            v-if="!readonly"
             type="primary"
             :loading="signing"
             :disabled="saving || signing"
+            size="default"
             @click="handleSign"
           >
             {{ document.status === 'signed' ? 'Resigner' : 'Signer' }}
           </el-button>
         </div>
+
+        <!-- Aperçu HTML inline (même canal que la liste du dossier) -->
+        <HtmlPreviewDialog
+          ref="previewDialogRef"
+          :title="`Aperçu — ${documentType.label}`"
+          channel="clinical-documents:preview"
+          download-channel="clinical-documents:export-pdf"
+          :params="previewParams"
+        />
       </template>
     </template>
 
@@ -219,9 +300,13 @@
 <script setup lang="ts">
 import { ref, computed, watch, nextTick } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { ClinicalDocumentDTO, ClinicalDocumentTypeDTO } from '@/composables/useClinicalDocuments'
+import type { ClinicalDocumentDTO, ClinicalDocumentTypeDTO, FormFieldSchema } from '@/composables/useClinicalDocuments'
 import { useClinicalDocuments } from '@/composables/useClinicalDocuments'
-import DynamicFormRenderer from './DynamicFormRenderer.vue'
+import { usePatientContext } from '@/composables/usePatientContext'
+import { ipcInvoke } from '@/utils/ipc'
+import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
+import ClinicalDocSection from './ClinicalDocSection.vue'
+import { SECTION_GROUPS } from '@/utils/document-sections'
 import CrhDiabeteForm from './CrhDiabeteForm.vue'
 import CrcDiabeteForm from './CrcDiabeteForm.vue'
 import CrcObesiteForm from './CrcObesiteForm.vue'
@@ -242,12 +327,105 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const formRendererRef = ref<InstanceType<typeof DynamicFormRenderer> | null>(null)
 const localFormData = ref<Record<string, any>>({})
 const saving = ref(false)
 const signing = ref(false)
 
 const { openPdf } = useClinicalDocuments()
+const { activePatient, age } = usePatientContext()
+
+const previewDialogRef = ref<InstanceType<typeof HtmlPreviewDialog> | null>(null)
+const pdfLoading = ref(false)
+
+/**
+ * Champs auto-récupérables : identité patient, médecin traitant, date du
+ * contact, doublon d'âge et IMC (calculé depuis poids/taille). Ils
+ * n'apparaissent PAS dans le formulaire (pas de ressaisie) mais leurs valeurs
+ * sont conservées dans les données du document — ils figurent donc dans le PDF
+ * et l'aperçu générés.
+ */
+const AUTO_FILL_KEYS: ReadonlySet<string> = new Set([
+  'nomPrenoms', 'prenomsNom', 'nom', 'prenom', 'age', 'ageSecond', 'sexe', 'civilite',
+  'tel', 'adresse', 'residence', 'profession', 'medecin',
+  'date', 'faitAConakryLe', 'recuLe', 'imc',
+])
+
+/** Schéma réellement rendu : les champs auto-récupérables en sont retirés. */
+const visibleFormSchema = computed<FormFieldSchema[]>(() => {
+  const schema = props.documentType?.formSchema ?? []
+  return schema
+    .map(f => {
+      if (AUTO_FILL_KEYS.has(f.key)) return null
+      if (Array.isArray(f.fields)) {
+        return { ...f, fields: f.fields.filter(nested => !AUTO_FILL_KEYS.has(nested.key)) }
+      }
+      return f
+    })
+    .filter((f): f is FormFieldSchema => f !== null)
+})
+
+/**
+ * Certaines informations sont disponibles dans le contexte patient : elles sont
+ * injectées dans les données du document (comme les formulaires CRC) au lieu
+ * d'être ressaisies. Les valeurs déjà présentes ne sont jamais écrasées.
+ */
+/** IMC dérivé du poids (kg) et de la taille (cm) — jamais saisi. */
+function computeImc(poids: any, taille: any): number | undefined {
+  const p = Number(poids)
+  const t = Number(taille)
+  if (!(p > 0) || !(t > 0)) return undefined
+  return Math.round((p / Math.pow(t / 100, 2)) * 10) / 10
+}
+
+function applyAutofill() {
+  if (props.readonly) return
+  const patient = activePatient.value
+  const schemaKeys = new Set((props.documentType?.formSchema ?? []).map(f => f.key))
+  if (schemaKeys.size === 0) return
+
+  const fullName = patient ? `${patient.prenom ?? ''} ${patient.nom ?? ''}`.trim() : ''
+  const dateValue = (props.document?.createdAt ?? new Date().toISOString()).slice(0, 10)
+
+  const autoValues: Record<string, any> = {
+    nomPrenoms: fullName,
+    prenomsNom: fullName,
+    nom: patient?.nom ?? '',
+    prenom: patient?.prenom ?? '',
+    age: age.value,
+    ageSecond: age.value,
+    sexe: patient?.civilite === 'M' ? 'M' : patient?.civilite ? 'F' : undefined,
+    civilite: patient?.civilite === 'M' ? 'Mr' : patient?.civilite ? 'Mme' : undefined,
+    tel: patient?.telephone ?? '',
+    adresse: patient?.adresse ?? '',
+    residence: patient?.adresse ?? '',
+    profession: patient?.profession ?? '',
+    medecin: patient?.medecin_traitant ?? '',
+    date: dateValue,
+    faitAConakryLe: dateValue,
+    recuLe: dateValue,
+    imc: computeImc(localFormData.value.poids, localFormData.value.taille),
+  }
+
+  for (const key of AUTO_FILL_KEYS) {
+    if (!schemaKeys.has(key)) continue
+    const value = autoValues[key]
+    if (value == null || value === '') continue
+    const current = localFormData.value[key]
+    if (current == null || current === '') localFormData.value[key] = value
+  }
+}
+
+// L'IMC est recalculé dès que le poids ou la taille du document change.
+watch(
+  () => [localFormData.value.poids, localFormData.value.taille],
+  ([poids, taille]) => {
+    if (props.readonly) return
+    const imc = computeImc(poids, taille)
+    if (imc != null && localFormData.value.imc !== imc) {
+      localFormData.value.imc = imc
+    }
+  },
+)
 
 const importedFileType = computed(() => {
   const path = props.document?.pdfPath
@@ -259,6 +437,119 @@ const importedFileType = computed(() => {
   return 'unknown'
 })
 
+// ─── Sections du formulaire (onglets + collapsibles + aperçu inline) ─────────
+const activeTab = ref('')
+const sectionComponents = ref<Record<string, InstanceType<typeof ClinicalDocSection>>>({})
+
+/**
+ * Découpe le schéma plat en sections : les champs `static` dont la clé commence
+ * par `section_` sont les titres de section (générés par la migration 130).
+ * Une section ne contenant que des textes inertes (`static` : avertissements,
+ * consignes) n'est pas une section de saisie : elle est marquée `inert` et
+ * rendue comme notice, sans contour collapsible ni aperçu.
+ */
+const formSections = computed(() => {
+  const schema = visibleFormSchema.value
+  const sections: {
+    key: string
+    label: string
+    keys: string[]
+    fields: FormFieldSchema[]
+    inert: boolean
+  }[] = []
+  let current: {
+    key: string
+    label: string
+    keys: string[]
+    fields: FormFieldSchema[]
+    inert: boolean
+  } | null = null
+
+  for (const field of schema) {
+    const isSectionTitle = field.type === 'static' && (field.key ?? '').startsWith('section_')
+    if (isSectionTitle) {
+      current = { key: field.key, label: field.text || field.label || 'Section', keys: [], fields: [], inert: true }
+      sections.push(current)
+    } else {
+      if (!current) {
+        current = { key: '__document', label: props.documentType?.label || 'Document', keys: [], fields: [], inert: true }
+        sections.push(current)
+      }
+      current.fields.push(field)
+      current.keys.push(field.key)
+      if (field.type !== 'static') current.inert = false
+    }
+  }
+  return sections
+})
+
+/**
+ * Onglets de navigation : les sections sans rapport sémantique sont placées
+ * dans des onglets distincts, les sections liées restent ensemble en
+ * sous-sections collapsibles (comme les onglets des formulaires CRH/CRC).
+ * Une section absente de la configuration est isolée dans son propre onglet.
+ */
+const formTabs = computed(() => {
+  const sections = formSections.value
+  const groups = SECTION_GROUPS[props.documentType?.code ?? '']
+  if (!groups) {
+    return [{ key: '__all', label: props.documentType?.label || 'Document', sections }]
+  }
+
+  const sectionKeyOf = (s: { key: string }) =>
+    s.key.startsWith('section_') ? s.key.slice('section_'.length) : ''
+  const bySectionKey = new Map(sections.map(s => [sectionKeyOf(s), s]))
+  const used = new Set<string>()
+  const tabs: { key: string; label: string; sections: typeof sections }[] = []
+
+  for (const group of groups) {
+    const groupSections = group.sections
+      .map(key => bySectionKey.get(key))
+      .filter((s): s is NonNullable<typeof s> => Boolean(s))
+    group.sections.forEach(key => used.add(key))
+    if (groupSections.length > 0) {
+      tabs.push({ key: `tab-${group.label}`, label: group.label, sections: groupSections })
+    }
+  }
+
+  // Sections non configurées : isolées plutôt que mélangées.
+  for (const section of sections) {
+    if (used.has(sectionKeyOf(section))) continue
+    tabs.push({ key: section.key, label: section.label, sections: [section] })
+  }
+  return tabs
+})
+
+// L'onglet actif doit toujours exister.
+watch(formTabs, (tabs) => {
+  if (!tabs.some(t => t.key === activeTab.value)) {
+    activeTab.value = tabs[0]?.key ?? ''
+  }
+}, { immediate: true })
+
+function registerSection(key: string, el: any) {
+  if (el) sectionComponents.value[key] = el
+  else delete sectionComponents.value[key]
+}
+
+const previewParams = computed(() =>
+  props.document?.id ? { docId: props.document.id } : {}
+)
+
+/** Valide toutes les sections du formulaire (les onglets inactifs restent montés). */
+async function validateForm(): Promise<boolean> {
+  const results = await Promise.all(
+    Object.values(sectionComponents.value).map(r => r?.validate?.() ?? true),
+  )
+  return results.every(Boolean)
+}
+
+function resetFormValidation() {
+  Object.values(sectionComponents.value).forEach(r => r?.resetValidation?.())
+}
+
+// ─── Champs auto-récupérables (identité patient, date du contact) ────────────
+
 const contactDisplay = computed(() => {
   return props.contactDisplay || `Contact #${props.document?.contactId || '?'}`
 })
@@ -269,8 +560,9 @@ watch(
   (doc) => {
     if (doc) {
       localFormData.value = JSON.parse(JSON.stringify(doc.formData ?? {}))
+      applyAutofill()
       nextTick(() => {
-        formRendererRef.value?.resetValidation()
+        resetFormValidation()
       })
     } else {
       localFormData.value = {}
@@ -279,15 +571,44 @@ watch(
   { immediate: true },
 )
 
+// Les types de documents peuvent arriver après le document (chargement async) :
+// le pré-remplissage des champs auto-récupérables est réappliqué (jamais destructif).
+watch(
+  () => props.documentType,
+  () => {
+    if (props.document) applyAutofill()
+  },
+)
+
 async function handleSave(formData: Record<string, any>) {
   emit('save', formData)
+}
+
+/** Aperçu HTML inline — même canal que la liste des documents du dossier. */
+function handlePreview() {
+  if (!props.document) return
+  previewDialogRef.value?.open()
+}
+
+/** Téléchargement du PDF du document (canon d'export clinique). */
+async function handleExportPdf() {
+  if (!props.document) return
+  pdfLoading.value = true
+  try {
+    const saved = await ipcInvoke<string>('clinical-documents:export-pdf', { docId: props.document.id })
+    ElMessage.success(`Fichier enregistré : ${saved}`)
+  } catch {
+    // ipcInvoke already surfaces the error toast
+  } finally {
+    pdfLoading.value = false
+  }
 }
 
 async function handleSaveDraft() {
   if (!props.document) return
 
-  // Validate form
-  const valid = await formRendererRef.value?.validate() ?? true
+  // Validate form (toutes les sections)
+  const valid = await validateForm()
   if (!valid) {
     ElMessage.warning('Veuillez corriger les erreurs avant d\'enregistrer.')
     return
@@ -307,8 +628,8 @@ async function handleSign() {
     return
   }
 
-  // Validate form first for dynamic forms
-  const valid = await formRendererRef.value?.validate() ?? true
+  // Validate form first for dynamic forms (toutes les sections)
+  const valid = await validateForm()
   if (!valid) {
     ElMessage.warning('Veuillez corriger les erreurs avant de signer.')
     return
@@ -438,5 +759,21 @@ function formatDateTime(dateStr: string): string {
   padding-top: 16px;
   border-top: 1px solid var(--cde-border);
   margin-top: 16px;
+}
+
+.doc-form__tabs {
+  :deep(.el-tabs__content) {
+    padding: 16px 0 0;
+  }
+
+  :deep(.el-tabs__header) {
+    margin-bottom: 0;
+  }
+
+  .tab-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
 }
 </style>

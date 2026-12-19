@@ -2,7 +2,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { nextTick, computed } from 'vue'
+import { nextTick, computed, ref } from 'vue'
 import DossierClinicView from '../DossierClinicView.vue'
 
 // ===========================================================================
@@ -283,6 +283,18 @@ const stubs = {
     props: ['modelValue', 'type', 'rangeSeparator', 'startLabel', 'endLabel', 'startPlaceholder', 'endPlaceholder', 'valueFormat', 'size', 'style'],
     emits: ['update:modelValue'],
   },
+  'el-tabs': {
+    name: 'ElTabsStub',
+    template: '<div class="el-tabs"><slot /></div>',
+    props: ['modelValue'],
+    provide() { return { activeFamilyTab: computed(() => this.modelValue) } },
+  },
+  'el-tab-pane': {
+    name: 'ElTabPaneStub',
+    template: '<div class="el-tab-pane" v-if="name === activeFamilyTab"><slot /></div>',
+    props: ['label', 'name'],
+    inject: { activeFamilyTab: { default: () => ref('') } },
+  },
   ImportDocumentDialog: {
     template: '<div class="import-document-dialog-stub" v-if="visible"><slot /></div>',
     props: ['visible', 'documentTypes', 'disabled'],
@@ -392,7 +404,7 @@ describe('DossierClinicView', () => {
     it('loads and displays documents on mount', async () => {
       const docs = [
         makeDocument({ id: 'doc-1', documentType: makeDocumentType({ label: 'Compte rendu' }) }),
-        makeDocument({ id: 'doc-2', documentType: makeDocumentType({ label: 'Ordonnance', category: 'Prescription' }) }),
+        makeDocument({ id: 'doc-2', documentType: makeDocumentType({ label: 'Ordonnance', category: 'consultation' }) }),
       ]
       state.documents = docs
 
@@ -1253,11 +1265,11 @@ describe('DossierClinicView', () => {
     it('filters documents by document type', async () => {
       state.documentTypes = [
         makeDocumentType({ id: 'dt-1', label: 'Compte rendu', category: 'consultation' }),
-        makeDocumentType({ id: 'dt-2', label: 'Labo', category: 'lab' }),
+        makeDocumentType({ id: 'dt-2', label: 'Labo', category: 'consultation' }),
       ]
       state.documents = [
         makeDocument({ id: 'doc-1', documentTypeId: 'dt-1', documentType: makeDocumentType({ id: 'dt-1', category: 'consultation' }) }),
-        makeDocument({ id: 'doc-2', documentTypeId: 'dt-2', documentType: makeDocumentType({ id: 'dt-2', category: 'lab' }) }),
+        makeDocument({ id: 'doc-2', documentTypeId: 'dt-2', documentType: makeDocumentType({ id: 'dt-2', category: 'consultation' }) }),
         makeDocument({ id: 'doc-3', documentTypeId: 'dt-1', documentType: makeDocumentType({ id: 'dt-1', category: 'consultation' }) }),
       ]
       mockListEncountersByPatient.mockResolvedValue([makeEncounter()])
@@ -1328,13 +1340,13 @@ describe('DossierClinicView', () => {
     it('combines source + type + date filters together', async () => {
       state.documentTypes = [
         makeDocumentType({ id: 'dt-1', label: 'Compte rendu', category: 'consultation' }),
-        makeDocumentType({ id: 'dt-2', label: 'Labo', category: 'lab' }),
+        makeDocumentType({ id: 'dt-2', label: 'Labo', category: 'consultation' }),
       ]
       state.documents = [
         makeDocument({ id: 'doc-1', source: 'created', createdAt: '2026-07-03T10:00:00.000Z', documentTypeId: 'dt-1', documentType: makeDocumentType({ id: 'dt-1', category: 'consultation' }) }),
-        makeDocument({ id: 'doc-2', source: 'imported', createdAt: '2026-07-10T10:00:00.000Z', documentTypeId: 'dt-2', documentType: makeDocumentType({ id: 'dt-2', category: 'lab' }) }),
+        makeDocument({ id: 'doc-2', source: 'imported', createdAt: '2026-07-10T10:00:00.000Z', documentTypeId: 'dt-2', documentType: makeDocumentType({ id: 'dt-2', category: 'consultation' }) }),
         makeDocument({ id: 'doc-3', source: 'created', createdAt: '2026-08-01T10:00:00.000Z', documentTypeId: 'dt-1', documentType: makeDocumentType({ id: 'dt-1', category: 'consultation' }) }),
-        makeDocument({ id: 'doc-4', source: 'created', createdAt: '2026-07-05T10:00:00.000Z', documentTypeId: 'dt-2', documentType: makeDocumentType({ id: 'dt-2', category: 'lab' }) }),
+        makeDocument({ id: 'doc-4', source: 'created', createdAt: '2026-07-05T10:00:00.000Z', documentTypeId: 'dt-2', documentType: makeDocumentType({ id: 'dt-2', category: 'consultation' }) }),
       ]
       mockListEncountersByPatient.mockResolvedValue([makeEncounter()])
 
@@ -1449,4 +1461,6 @@ describe('DossierClinicView', () => {
       expect(mockSelectDocument).toHaveBeenCalledWith(null)
     })
   })
+
+
 })

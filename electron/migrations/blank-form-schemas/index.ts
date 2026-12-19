@@ -1,4 +1,4 @@
-import type { BlankFormCategory, FormSchema } from '../../dto/blank-form.dto'
+import type { BlankFormCategory, FormSchema } from './form-schema.types'
 import {
   FICHE_PRATIQUE_HDJ_SCHEMA,
   FICHE_REFERENCE_PATIENT_SCHEMA,

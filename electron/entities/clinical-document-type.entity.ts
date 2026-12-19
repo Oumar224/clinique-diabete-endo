@@ -33,6 +33,9 @@ export class ClinicalDocumentTypeEntity {
       validators: f.validators,
       conditional: f.conditional,
       layout: f.layout,
+      // Champs spécifiques au format blank-form (maintenant aplati) :
+      text: f.text,          // texte affiché pour les champs `static`
+      fields: f.fields,      // champs nested pour les groupes `repeatable`
     }))
 
     return {

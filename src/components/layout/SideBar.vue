@@ -77,6 +77,14 @@
           <span class="sidebar__menu-item-label">Indicateur</span>
         </div>
 
+        <!-- Documents Vierges -->
+        <div v-if="['ADMIN', 'SECRETAIRE', 'MEDECIN'].includes(user?.role ?? '')" class="sidebar__menu-item" :class="{'sidebar__menu-item--active': activeRoute === '/app/documents-vierges'}" @click="router.push('/app/documents-vierges')">
+          <span class="sidebar__menu-item-icon">
+            <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M3 2H10L12 4V13H3V2Z" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M5 6H10" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M5 8.5H10" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M5 11H8" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>
+          </span>
+          <span class="sidebar__menu-item-label">Documents Vierges</span>
+        </div>
+
         <!-- Patients (dossier pliable) -->
         <div class="sidebar__folder" v-show="!isCollapsed">
           <div class="sidebar__folder-header" :class="{'sidebar__folder-header--expanded': patientsExpanded, 'sidebar__folder-header--active': isPatientRoute}" @click="patientsExpanded = !patientsExpanded">
@@ -246,8 +254,6 @@ interface SubmenuItem {
 const patientSubmenuItems: SubmenuItem[] = [
   { index: 'patient-labo', label: 'Résultats Bio', svg: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="2" y="1.5" width="11" height="12" rx="1" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M4.5 4.5H10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 7.5H9" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 10.5H6" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M9 10.5L10 11.5L12 8.5" stroke="#27AE60" stroke-width="0.9" stroke-linecap="round" stroke-linejoin="round"/></svg>' },
   { index: 'patient-dossier-clinic', label: 'Dossier Clinic', svg: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="1.5" y="1.5" width="12" height="12" rx="1" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M4.5 4.5H10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 7H9" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 9.5H7.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>' },
-  { index: 'patient-formulaire-vierge', label: 'Formulaire Vierge', svg: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M3 2H10L12 4V13H3V2Z" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M5 6H10" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M5 8.5H10" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>' },
-
   { index: 'patient-prescription', label: 'Prescriptions, Soins & Médicaments', svg: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 2H13V13H2V2Z" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M4 4.5H11" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4 7H8.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4 9.5H7" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M10.5 7.5L11.5 8.5" stroke="#27AE60" stroke-width="0.9" stroke-linecap="round"/><path d="M11.5 7.5L10.5 8.5" stroke="#27AE60" stroke-width="0.9" stroke-linecap="round"/></svg>' },
   { index: 'patient-ordonnances', label: 'Ordonnances', svg: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><path d="M2 2H13V13H2V2Z" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M4.5 4.5H10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 7H9" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 9.5H7.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>' },
   { index: 'patient-examens', label: 'Demande Examens', svg: '<svg width="15" height="15" viewBox="0 0 15 15" fill="none"><circle cx="7" cy="7" r="4" stroke="currentColor" stroke-width="0.9"/><path d="M10 10L13.5 13.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>' },
@@ -274,7 +280,6 @@ const noResults = computed(() => {
 
 const PATIENT_ROUTES = new Set([
   'patient-dossier', 'patient-dossier-clinic', 'patient-prescription', 'patient-ordonnances', 'patient-examens', 'patient-labo',
-  'patient-formulaire-vierge',
   'patient-soins', 'patient-contact', 'patient-sejour', 'patient-rdv', 'patient-factures',
 ])
 

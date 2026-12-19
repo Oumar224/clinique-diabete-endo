@@ -18,7 +18,7 @@
             style="width: 180px"
           >
             <el-option
-              v-for="dt in documentTypes"
+              v-for="dt in visibleDocumentTypes"
               :key="dt.id"
               :label="dt.label"
               :value="dt.id"
@@ -57,7 +57,7 @@
 
         <ClinicalDocList
           :documents="filteredDocuments"
-          :document-types="documentTypes"
+          :document-types="visibleDocumentTypes"
           :selected-id="selectedDocument?.id ?? null"
           :loading="loading"
           :disabled="isContactExpired"
@@ -84,7 +84,7 @@
     <!-- Import Document Dialog -->
     <ImportDocumentDialog
       :visible="showImportDialog"
-      :document-types="documentTypes"
+      :document-types="visibleDocumentTypes"
       :disabled="isContactExpired"
       @update:visible="showImportDialog = $event"
       @import="handleImport"
@@ -103,6 +103,8 @@ import ImportDocumentDialog from './ImportDocumentDialog.vue'
 const props = defineProps<{
   contactId: string
   serviceId?: string
+  /** Restreint la liste et les types proposés à ces codes (undefined = tous). */
+  filterCodes?: string[]
 }>()
 
 const {
@@ -142,6 +144,13 @@ const selectedDocType = computed(() => {
   return getDocumentType(selectedDocument.value.documentTypeId) ?? null
 })
 
+// Computed: document types visible in this pane (optionally restricted by codes)
+const visibleDocumentTypes = computed(() => {
+  const codes = props.filterCodes
+  if (!codes || codes.length === 0) return documentTypes.value
+  return documentTypes.value.filter(dt => codes.includes(dt.code))
+})
+
 // ─── Import dialog ─────────────────────────────────────────────────────────
 const showImportDialog = ref(false)
 
@@ -178,6 +187,13 @@ const sourceFilterOptions = [
 
 const filteredDocuments = computed(() => {
   let result = documents.value
+
+  // Optional code restriction (ex: onglets Fiches / Lettres du dossier clinic)
+  const codes = props.filterCodes
+  if (codes && codes.length > 0) {
+    result = result.filter(d => codes.includes(d.documentType?.code ?? ''))
+  }
+
   if (filterSource.value === 'created') {
     result = result.filter(d => d.source !== 'imported')
   } else if (filterSource.value === 'imported') {

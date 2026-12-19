@@ -15,10 +15,10 @@ import { DocumentAttachmentService } from './document-attachment.service'
 import { PrescriptionService } from './prescription.service'
 import { ExamRequestService } from './exam-request.service'
 import { PatientEntity } from '../entities/patient.entity'
-import { BlankFormService } from './blank-form.service'
+import { AdministrativeDocumentService } from './administrative-document.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateBlankFormHtml } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -125,7 +125,7 @@ export class ExportService {
     @inject(LaboratoireService, { isOptional: true }) private laboratoireService?: LaboratoireService,
     @inject(DispensationService, { isOptional: true }) private dispensationService?: DispensationService,
     @inject(LaboratoireStockService, { isOptional: true }) private laboratoireStockService?: LaboratoireStockService,
-    @inject(BlankFormService, { isOptional: true }) private blankFormService?: BlankFormService,
+    @inject(AdministrativeDocumentService, { isOptional: true }) private administrativeDocumentService?: AdministrativeDocumentService,
   ) {}
 
   async exportUsersListPdf(_filters?: any): Promise<string> {
@@ -660,51 +660,50 @@ export class ExportService {
     return filePath
   }
 
-  // ─── Formulaires vierges : aperçu HTML / export PDF ──────────────
+  // ─── Documents administratifs : aperçu HTML / export PDF ─────────
 
-  private async buildBlankFormHtml(documentId: string): Promise<{
+  private async buildAdministrativeDocumentHtml(id: string): Promise<{
     html: string
-    code: string
-    category: string
-    patient: { nom?: string; prenom?: string }
+    documentNumber: string
+    subject: string
   }> {
-    if (!this.blankFormService) throw new Error('Service des formulaires vierges indisponible')
-    const doc = await this.blankFormService.getDocumentById(documentId)
-    if (!doc) throw new Error('Formulaire introuvable')
-    const template = await this.blankFormService.getTemplate(doc.templateId)
-    if (!template) throw new Error('Modèle introuvable')
-
-    const { patient, hospital, logo } = await this.patientExportService.enrich(Number(doc.patientId))
-    const html = generateBlankFormHtml(
-      template,
-      doc.formData,
-      patient,
-      hospital as any,
+    if (!this.administrativeDocumentService) throw new Error('Service des documents administratifs indisponible')
+    const doc = await this.administrativeDocumentService.getDocumentById(id)
+    if (!doc) throw new Error('Document administratif introuvable')
+    const [hospital, logo] = await Promise.all([
+      this.settingsService.getHospitalInfo(),
+      this.logoService.getLogoBase64(),
+    ])
+    const html = generateAdministrativeDocumentHtml({
+      documentNumber: doc.documentNumber,
+      subject: doc.subject,
+      bodyHtml: doc.bodyHtml,
+      hospital,
       logo,
-      doc.signedAt,
-    )
-    return { html, code: template.code, category: template.category, patient }
+      signedAt: doc.signedAt,
+    })
+    return { html, documentNumber: doc.documentNumber, subject: doc.subject }
   }
 
-  async previewBlankFormHtml(documentId: string): Promise<string> {
-    const { html } = await this.buildBlankFormHtml(documentId)
+  async previewAdministrativeDocumentHtml(id: string): Promise<string> {
+    const { html } = await this.buildAdministrativeDocumentHtml(id)
     return html
   }
 
-  async exportBlankFormPdf(documentId: string): Promise<string> {
-    const { html, code, patient } = await this.buildBlankFormHtml(documentId)
-    // Toutes les sources de formulaires vierges sont en A4 portrait. Le HTML
-    // généré émet `@page { size: A4 portrait }`, mais printToPDF ignore le CSS
-    // @page : le format doit être passé explicitement et aucun paysage ne doit
-    // être demandé, sinon le contenu serait tronqué.
+  async exportAdministrativeDocumentPdf(id: string): Promise<string> {
+    const { html, documentNumber, subject } = await this.buildAdministrativeDocumentHtml(id)
+    // Document administratif libre : A4 portrait, sans paysage.
     const buffer = await this.generatePdf(html, undefined, { pageSize: 'A4' })
-    const date = new Date().toISOString().slice(0, 10).replace(/-/g, '')
-    const safeName = `CDE-${code}-${patient.nom || 'inconnu'}-${date}.pdf`
-      .replace(/[^a-zA-Z0-9\-_.]/g, '_')
+    const slug = subject
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 60)
+    const safeName = `${documentNumber}-${slug || 'document'}.pdf`.replace(/[^a-zA-Z0-9\-_.]/g, '_')
     return this.saveFile(buffer, safeName, [{ name: 'PDF', extensions: ['pdf'] }])
   }
-
-  // ─── Clinical document: HTML preview / PDF / Word export ─────────
 
   async previewClinicalDocumentHtml(documentId: string): Promise<string> {
     const { html } = await this.buildClinicalDocumentHtml(documentId)

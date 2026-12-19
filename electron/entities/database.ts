@@ -47,8 +47,7 @@ import { CareUnitEntity } from './care-unit.entity'
 import { ClinicalDocumentTypeEntity } from './clinical-document-type.entity'
 import { ClinicalDocumentEntity } from './clinical-document.entity'
 import { ClinicalDocumentSignatureEntity } from './clinical-document-signature.entity'
-import { BlankFormTemplateEntity } from './blank-form-template.entity'
-import { BlankFormDocumentEntity } from './blank-form-document.entity'
+
 import { ExamCategoryEntity } from './exam-category.entity'
 import { ExamTypeEntity } from './exam-type.entity'
 import { ExamRequestEntity } from './exam-request.entity'
@@ -145,8 +144,7 @@ export interface DB {
   clinical_document_types: ClinicalDocumentTypeEntity
   patient_clinical_documents: ClinicalDocumentEntity
   clinical_document_signatures: ClinicalDocumentSignatureEntity
-  blank_form_templates: BlankFormTemplateEntity
-  blank_form_documents: BlankFormDocumentEntity
+  
   exam_categories: ExamCategoryEntity
   exam_types: ExamTypeEntity
   lab_exam_categories: ExamCategoryEntity

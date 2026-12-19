@@ -1,4 +1,4 @@
-import type { FormSchema } from '../../dto/blank-form.dto'
+import type { FormSchema } from './form-schema.types'
 
 const SIGNATURE = {
   key: 'signatureBloc',

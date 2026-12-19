@@ -1,4 +1,4 @@
-import type { BlankFormFieldSchema, FormSchema } from '../../dto/blank-form.dto'
+import type { BlankFormFieldSchema, FormSchema } from './form-schema.types'
 
 const RANGES_GROUPS = ['<0,80', '0,80–1,29', '1,30–1,79', '1,80–2,29', '2,30–2,79', '2,80–3,29', '>3,30']
 const REPAS = ['Petit-déjeuner', 'Déjeuner', 'Dîner']
