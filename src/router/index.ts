@@ -147,6 +147,16 @@ export const routes: RouteRecordRaw[] = [
         },
       },
       {
+        path: 'indicateurs-mensuels',
+        name: 'indicateurs-mensuels',
+        component: () => import('@/views/IndicateursMensuelsView.vue'),
+        meta: {
+          requiresAuth: true,
+          roles: ['ADMIN', 'COMPTABLE'],
+          title: 'Indicateurs mensuels',
+        },
+      },
+      {
         path: 'documents-vierges',
         name: 'documents-vierges',
         component: () => import('@/views/DocumentsViergesView.vue'),

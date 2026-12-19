@@ -50,4 +50,10 @@ export function registerIndicateursHandlers(): void {
     async (params) => container.resolve(ExportService).exportIndicateursExcel(params ?? {}),
     { roles: ACCOUNTING_ROLES },
   )
+
+  createHandler<IndicateursParams & { annee?: number }>(
+    'export:indicateurs-pdf',
+    async (params) => container.resolve(ExportService).exportIndicateursPdf(params ?? {}),
+    { roles: ACCOUNTING_ROLES },
+  )
 }

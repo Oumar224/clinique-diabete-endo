@@ -77,6 +77,14 @@
           <span class="sidebar__menu-item-label">Indicateur</span>
         </div>
 
+        <!-- Indicateurs mensuels -->
+        <div v-if="['COMPTABLE', 'ADMIN'].includes(user?.role ?? '')" class="sidebar__menu-item" :class="{'sidebar__menu-item--active': activeRoute === '/app/indicateurs-mensuels'}" @click="router.push('/app/indicateurs-mensuels')">
+          <span class="sidebar__menu-item-icon">
+            <TrendCharts />
+          </span>
+          <span class="sidebar__menu-item-label">Indicateurs mensuels</span>
+        </div>
+
         <!-- Documents Vierges -->
         <div v-if="['ADMIN', 'SECRETAIRE', 'MEDECIN'].includes(user?.role ?? '')" class="sidebar__menu-item" :class="{'sidebar__menu-item--active': activeRoute === '/app/documents-vierges'}" @click="router.push('/app/documents-vierges')">
           <span class="sidebar__menu-item-icon">

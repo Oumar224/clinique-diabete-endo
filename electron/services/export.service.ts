@@ -18,7 +18,7 @@ import { PatientEntity } from '../entities/patient.entity'
 import { AdministrativeDocumentService } from './administrative-document.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -1802,6 +1802,54 @@ export class ExportService {
 
     sheet.views = [{ state: 'frozen', ySplit: headerRowNumber, xSplit: 0, activeCell: 'A12' }]
     sheet.pageSetup = { ...PAGE_SETUP_LANDSCAPE, printTitlesRow: `${headerRowNumber}:${headerRowNumber}` }
+  }
+
+  /**
+   * Rapport d'activité PDF/impression : indicateurs annuels sur la période
+   * et, si la période couvre une seule année, détail mensuel calculé.
+   */
+  async exportIndicateursPdf(params: IndicateursParams & { annee?: number } = {}): Promise<string> {
+    const indicateurs = this.indicateursService ?? container.resolve(IndicateursService)
+    const currentYear = new Date().getFullYear()
+    let fromYear = params.fromYear ?? params.annee ?? currentYear
+    let toYear = params.toYear ?? params.annee ?? fromYear
+    if (fromYear > toYear) [fromYear, toYear] = [toYear, fromYear]
+    const singleYear = fromYear === toYear ? fromYear : null
+
+    const monthlyPromise: Promise<IndicateursMensuelsDto | null> =
+      singleYear != null && typeof indicateurs.getMonthlyStats === 'function'
+        ? indicateurs.getMonthlyStats({ annee: singleYear })
+        : Promise.resolve(null)
+
+    const [stats, hospital, logo, monthly] = await Promise.all([
+      indicateurs.getAnnualStats({ fromYear, toYear }),
+      this.settingsService.getHospitalInfo(),
+      this.logoService.getLogoBase64(),
+      monthlyPromise,
+    ])
+
+    const rows = stats.lignes.map((ligne) => ({ ...ligne }))
+    const html = generateIndicateursReportHtml({
+      hospital,
+      logo,
+      fromYear,
+      toYear,
+      rows,
+      totals: stats.totaux,
+      monthly: monthly
+        ? {
+            annee: monthly.annee,
+            lignes: monthly.lignes,
+            totaux_mois: monthly.totaux_mois,
+            total: monthly.total,
+          }
+        : null,
+    })
+    const buffer = await this.generatePdf(html, { top: 0.47, bottom: 0.63, left: 0.39, right: 0.39 }, { landscape: true, pageSize: 'A4' })
+    const safeName = fromYear === toYear
+      ? `indicateurs-${fromYear}.pdf`
+      : `indicateurs-${fromYear}-${toYear}.pdf`
+    return this.saveFile(buffer, safeName, [{ name: 'PDF', extensions: ['pdf'] }])
   }
 
   async exportPayslipPdf(params: { userId: number; periode: string }): Promise<string> {

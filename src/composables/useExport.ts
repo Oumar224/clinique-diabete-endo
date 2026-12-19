@@ -4,6 +4,7 @@ import { ElMessage } from 'element-plus'
 const exportingPdf = ref(false)
 const exportingExcel = ref(false)
 const exportingIndicateurs = ref(false)
+const exportingIndicateursPdf = ref(false)
 const error = ref<string | null>(null)
 
 function getApi() {
@@ -159,6 +160,15 @@ export function useExport() {
     )
   }
 
+  async function exportIndicateursPdf(params: { fromYear: number; toYear: number; annee?: number }): Promise<boolean> {
+    return invokeExport(
+      exportingIndicateursPdf,
+      'export:indicateurs-pdf',
+      params,
+      "Erreur lors de l'export PDF des indicateurs",
+    )
+  }
+
   function previewCrhDiabete(params: DiabeteExportParams | string, formData?: Record<string, any>): Promise<string | null> {
     return fetchPreview('export:crh-diabete-preview', typeof params === 'string' ? { documentId: params } : params, "Erreur lors de l'aperçu du CRH", formData)
   }
@@ -195,6 +205,8 @@ export function useExport() {
     exportReceiptPdf,
     exportPayslipPdf,
     exportIndicateursExcel,
+    exportIndicateursPdf,
+    exportingIndicateursPdf,
     previewCrhDiabete,
     previewCrcDiabete,
     previewCrcObesite,

@@ -30,6 +30,7 @@ const mockIndicateursService = {
 
 const mockExportService = {
   exportIndicateursExcel: vi.fn(),
+  exportIndicateursPdf: vi.fn(),
 }
 
 const mockValidate = vi.fn()
@@ -75,6 +76,7 @@ describe('canaux indicateurs — autorisation serveur', () => {
       total: null,
     })
     mockExportService.exportIndicateursExcel.mockResolvedValue('/tmp/indicateurs.xlsx')
+    mockExportService.exportIndicateursPdf.mockResolvedValue('/tmp/indicateurs.pdf')
 
     registerIndicateursHandlers()
   })
@@ -86,6 +88,14 @@ describe('canaux indicateurs — autorisation serveur', () => {
     expect(channels).toContain('indicateurs:set-manuel')
     expect(channels).toContain('indicateurs:clear-manuel')
     expect(channels).toContain('export:indicateurs-excel')
+    expect(channels).toContain('export:indicateurs-pdf')
+  })
+
+  it('exporte le rapport PDF des indicateurs pour un COMPTABLE', async () => {
+    openSession('COMPTABLE', 11)
+    const res = await channel('export:indicateurs-pdf')({}, { fromYear: 2025, toYear: 2025, annee: 2025 })
+    expect(res.success).toBe(true)
+    expect(mockExportService.exportIndicateursPdf).toHaveBeenCalledWith({ fromYear: 2025, toYear: 2025, annee: 2025 })
   })
 
   it('autorise un COMPTABLE à lire les indicateurs annuels', async () => {

@@ -6,6 +6,7 @@ import {
   generateCoverPageHtml,
   generateCrhDiabeteHtml,
   generateClinicalDocumentHtml,
+  generateIndicateursReportHtml,
 } from '../../export-templates'
 import {
   CLINICAL_DOCUMENT_TYPE_VARIANTS,
@@ -133,6 +134,35 @@ describe('Résolution de schéma pour les exports', () => {
     expect(html).toContain('Compte rendu de laboratoire')
     expect(html).toContain('RAS')
     expect(html).toContain('@bottom-left')
+  })
+
+  it('génère le rapport d’activité (annuel + détail mensuel) pour PDF/impression', () => {
+    const html = generateIndicateursReportHtml({
+      hospital: { name: 'Clinique CDE', city: 'Conakry' },
+      logo: null,
+      fromYear: 2025,
+      toYear: 2025,
+      rows: [
+        { annee: 2025, suivi_diabete_endocrino: 120, soins_ambulatoires: 80, total_activites: 500, moyenne_activites: 500 },
+      ],
+      totals: { suivi_diabete_endocrino: 120, soins_ambulatoires: 80, total_activites: 500, moyenne_activites: 500 },
+      monthly: {
+        annee: 2025,
+        lignes: [
+          { metric: 'soins_ambulatoires', mois: [10, 20, 30, 0, null, null, null, null, null, null, null, null], total: 60 },
+        ],
+        totaux_mois: [10, 20, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        total: 60,
+      },
+      generatedAt: new Date('2026-01-15T10:00:00Z'),
+    })
+    expect(html).toContain('Rapport d’activité — Indicateurs')
+    expect(html).toContain('Période : 2025')
+    expect(html).toContain('Clinique CDE')
+    expect(html).toContain('Suivi diabète / endocrino')
+    expect(html).toContain('Détail mensuel — 2025')
+    expect(html).toContain('Soins ambulatoires')
+    expect(html).toContain('Total mensuel')
   })
 
   it('masque la section 11. ÉVOLUTION à l’export si showEvolution=false', () => {

@@ -4995,3 +4995,182 @@ function getUserDisplayName(user: any): string {
 }
 
 
+
+/** Libellés des indicateurs pour le rapport PDF/impression (Lot 4). */
+export const INDICATEUR_REPORT_LABELS: Record<string, string> = {
+  suivi_diabete_endocrino: 'Suivi diabète / endocrino',
+  soins_ambulatoires: 'Soins ambulatoires',
+  nouveaux_cas_diabete: 'Nouveaux cas diabète',
+  nouveaux_cas_thyroide_endocrino: 'Nouveaux cas thyroïde / endocrino',
+  nouveaux_venus_diabete: 'Nouveaux venus diabète',
+  bilan_labo: 'Bilans labo',
+  hospitalisation_jour: 'Hospitalisation jour',
+  hospitalisation_complete: 'Hospitalisation complète',
+  autres_nouveaux_cas: 'Autres nouveaux cas',
+  ecg: 'ECG',
+  hopital_de_jour: 'Hôpital de jour',
+  total_activites: 'Total activités',
+  moyenne_activites: 'Moyenne activités',
+}
+
+export const INDICATEUR_REPORT_COLUMNS: Array<{ key: string; label: string }> = [
+  { key: 'suivi_diabete_endocrino', label: 'Suivi diabète / endocrino' },
+  { key: 'soins_ambulatoires', label: 'Soins ambulatoires' },
+  { key: 'nouveaux_cas_diabete', label: 'Nouveaux cas diabète' },
+  { key: 'nouveaux_cas_thyroide_endocrino', label: 'Nouveaux cas thyroïde / endocrino' },
+  { key: 'nouveaux_venus_diabete', label: 'Nouveaux venus diabète' },
+  { key: 'bilan_labo', label: 'Bilans labo' },
+  { key: 'hospitalisation_jour', label: 'Hospitalisation jour' },
+  { key: 'hospitalisation_complete', label: 'Hospitalisation complète' },
+  { key: 'autres_nouveaux_cas', label: 'Autres nouveaux cas' },
+  { key: 'ecg', label: 'ECG' },
+  { key: 'hopital_de_jour', label: 'Hôpital de jour' },
+  { key: 'total_activites', label: 'Total activités' },
+  { key: 'moyenne_activites', label: 'Moyenne activités' },
+]
+
+export interface IndicateurReportMonthly {
+  annee: number
+  lignes: Array<{ metric: string; mois: Array<number | null>; total: number | null }>
+  totaux_mois: Array<number | null>
+  total: number | null
+}
+
+export interface IndicateurReportParams {
+  hospital?: { name?: string; address?: string; city?: string; phone?: string; email?: string; regNumber?: string } | null
+  logo?: string | null
+  fromYear: number
+  toYear: number
+  rows: Array<Record<string, any>>
+  totals?: Record<string, any> | null
+  monthly?: IndicateurReportMonthly | null
+  generatedAt?: Date
+}
+
+const REPORT_MONTHS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.']
+
+function reportNumber(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  const num = Number(value)
+  if (!Number.isFinite(num)) return '—'
+  return Math.round(num).toLocaleString('fr-FR')
+}
+
+/** Rapport d'activité — indicateurs annuels et détail mensuel (PDF/impression). */
+export function generateIndicateursReportHtml(params: IndicateurReportParams): string {
+  const hospital = params.hospital ?? {}
+  const generatedAt = params.generatedAt ?? new Date()
+  const dateLabel = generatedAt.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+  const timeLabel = generatedAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const periodLabel = params.fromYear === params.toYear ? String(params.fromYear) : `${params.fromYear} – ${params.toYear}`
+  const logoHtml = params.logo
+    ? `<img src="${params.logo}" alt="Logo" style="height:54px;width:auto;max-width:120px;object-fit:contain;" />`
+    : ''
+  const address = [hospital.address, hospital.city].filter(Boolean).join(' — ')
+
+  const annualHead = INDICATEUR_REPORT_COLUMNS
+    .map(col => `<th scope="col">${escapeHtml(col.label)}</th>`)
+    .join('')
+  const annualRows = (params.rows ?? [])
+    .map(row => `<tr><th scope="row">${escapeHtml(String(row.annee ?? ''))}</th>${INDICATEUR_REPORT_COLUMNS
+      .map(col => `<td>${escapeHtml(reportNumber(row[col.key]))}</td>`)
+      .join('')}</tr>`)
+    .join('')
+  const totals = params.totals
+  const totalsRow = totals
+    ? `<tr class="total-row"><th scope="row">Total</th>${INDICATEUR_REPORT_COLUMNS
+        .map(col => `<td>${escapeHtml(reportNumber(totals[col.key]))}</td>`)
+        .join('')}</tr>`
+    : ''
+
+  let monthlySection = ''
+  if (params.monthly && Array.isArray(params.monthly.lignes)) {
+    const monthCols = REPORT_MONTHS.map(m => `<th scope="col">${escapeHtml(m)}</th>`).join('')
+    const body = params.monthly.lignes
+      .map((line) => {
+        const label = INDICATEUR_REPORT_LABELS[line.metric] ?? line.metric
+        const cells = (line.mois ?? [])
+          .map(v => `<td>${escapeHtml(reportNumber(v))}</td>`)
+          .join('')
+        return `<tr><th scope="row">${escapeHtml(label)}</th>${cells}<td class="total-cell">${escapeHtml(reportNumber(line.total))}</td></tr>`
+      })
+      .join('')
+    const totalsCells = (params.monthly.totaux_mois ?? [])
+      .map(v => `<td>${escapeHtml(reportNumber(v))}</td>`)
+      .join('')
+    monthlySection = `
+  <h2 class="section-title">Détail mensuel — ${escapeHtml(String(params.monthly.annee))}</h2>
+  <table class="report-table report-table--monthly">
+    <thead><tr><th scope="col">Indicateur</th>${monthCols}<th scope="col">Total</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot><tr class="total-row"><th scope="row">Total mensuel</th>${totalsCells}<td class="total-cell">${escapeHtml(reportNumber(params.monthly.total))}</td></tr></tfoot>
+  </table>`
+  }
+
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Rapport indicateurs — ${escapeHtml(periodLabel)}</title>
+<style>
+  @page {
+    size: A4 landscape;
+    margin: 12mm 10mm 16mm 10mm;
+    @bottom-left {
+      content: "${escapeHtml(hospital.name || 'Clinique Diabète & Endocrinologie')}";
+      font-family: Arial, Helvetica, sans-serif; font-size: 7pt; color: #666;
+    }
+    @bottom-center {
+      content: "Rapport généré le ${escapeHtml(dateLabel)} à ${escapeHtml(timeLabel)}";
+      font-family: Arial, Helvetica, sans-serif; font-size: 7pt; color: #888;
+    }
+    @bottom-right {
+      content: "Page " counter(page) " / " counter(pages);
+      font-family: Arial, Helvetica, sans-serif; font-size: 7pt; color: #888;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #1f2d3d; margin: 0; padding: 0; font-size: 8.5pt; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .report-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 3px solid #1a3c6e; padding-bottom: 8px; margin-bottom: 12px; }
+  .report-institution { display: flex; align-items: center; gap: 12px; }
+  .report-inst-name { font-size: 13pt; font-weight: 700; color: #1a3c6e; }
+  .report-inst-detail { font-size: 8pt; color: #555; }
+  .report-title-block { text-align: right; }
+  .report-title { font-size: 15pt; font-weight: 800; color: #1a3c6e; }
+  .report-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }
+  .section-title { font-size: 10.5pt; font-weight: 700; color: #1a3c6e; border-left: 3px solid #1a3c6e; padding-left: 7px; margin: 12px 0 6px; }
+  .report-table { width: 100%; border-collapse: collapse; font-size: 7.5pt; }
+  .report-table th, .report-table td { border: 1px solid #c9d3df; padding: 4px 5px; text-align: right; vertical-align: middle; }
+  .report-table thead th { background: #1a3c6e; color: #fff; font-weight: 600; text-align: center; white-space: normal; }
+  .report-table tbody th[scope="row"], .report-table tfoot th[scope="row"] { text-align: left; background: #f0f4f9; color: #1a3c6e; font-weight: 700; white-space: nowrap; }
+  .report-table tbody tr:nth-child(even) td { background: #f8fafc; }
+  .report-table tfoot .total-row th, .report-table tfoot .total-row td { background: #e6edf6; font-weight: 700; }
+  .total-cell { font-weight: 700; }
+  .report-table--monthly { font-size: 7.2pt; }
+  .report-legend { margin-top: 8px; font-size: 7pt; color: #666; }
+</style></head><body>
+<div class="report-header">
+  <div class="report-institution">
+    ${logoHtml}
+    <div>
+      <div class="report-inst-name">${escapeHtml(hospital.name || 'Clinique Diabète & Endocrinologie')}</div>
+      ${address ? `<div class="report-inst-detail">${escapeHtml(address)}</div>` : ''}
+      ${hospital.phone ? `<div class="report-inst-detail">Tél : ${escapeHtml(hospital.phone)}</div>` : ''}
+      ${hospital.email ? `<div class="report-inst-detail">Email : ${escapeHtml(hospital.email)}</div>` : ''}
+    </div>
+  </div>
+  <div class="report-title-block">
+    <div class="report-title">Rapport d’activité — Indicateurs</div>
+    <div class="report-subtitle">Période : ${escapeHtml(periodLabel)}</div>
+    <div class="report-subtitle">Édité le ${escapeHtml(dateLabel)} à ${escapeHtml(timeLabel)}</div>
+  </div>
+</div>
+
+<h2 class="section-title">Indicateurs annuels — ${escapeHtml(periodLabel)}</h2>
+<table class="report-table report-table--annual">
+  <thead><tr><th scope="col">Année</th>${annualHead}</tr></thead>
+  <tbody>${annualRows || `<tr><td colspan="${INDICATEUR_REPORT_COLUMNS.length + 1}" style="text-align:center;">Aucune donnée pour cette période</td></tr>`}</tbody>
+  ${totalsRow ? `<tfoot>${totalsRow}</tfoot>` : ''}
+</table>
+${monthlySection}
+<p class="report-legend">« — » indique une donnée non renseignée (distinct d’une valeur nulle). Document généré par CDE — Clinique Diabète &amp; Endocrinologie.</p>
+</body></html>`
+}
