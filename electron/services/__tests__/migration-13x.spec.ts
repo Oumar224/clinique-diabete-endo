@@ -29,6 +29,10 @@ import {
   up as up137,
   down as down137,
 } from '../../migrations/137-appointment-email-ingestion'
+import {
+  up as up140,
+  down as down140,
+} from '../../migrations/140-appointment-email-sent-mode'
 
 async function columnsOf(db: Kysely<any>, table: string): Promise<string[]> {
   const res = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(db)
@@ -304,6 +308,24 @@ describe('Migrations 132 & 133', () => {
     await down137(db)
     const colsAfter = await columnsOf(db, 'appointment')
     expect(colsAfter).not.toContain('external_source')
+  })
+
+  it('140 ajoute les réglages du mode envoyé (sourceMode + filtre objet)', async () => {
+    await up140(db)
+    await up140(db) // idempotent
+    const res = await sql<{ key: string; value: string }>`
+      SELECT key, value FROM app_settings
+      WHERE key IN ('appointment_email_source_mode', 'appointment_email_subject_filter')
+    `.execute(db)
+    const map = new Map(res.rows.map(r => [r.key, r.value]))
+    expect(map.get('appointment_email_source_mode')).toBe('inbox')
+    expect(map.get('appointment_email_subject_filter')).toBe('')
+    await down140(db)
+    const after = await sql<any>`
+      SELECT key FROM app_settings
+      WHERE key IN ('appointment_email_source_mode', 'appointment_email_subject_filter')
+    `.execute(db)
+    expect(after.rows).toHaveLength(0)
   })
 
   it('133 down supprime les variantes et restaure les schémas seedés', async () => {

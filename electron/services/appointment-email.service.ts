@@ -664,6 +664,9 @@ export class AppointmentEmailService {
     if (!config.host || !config.user || !config.hasPassword) {
       return { ...empty, skipped: true, message: 'Configuration IMAP incomplète (hôte, utilisateur et mot de passe requis).' }
     }
+    if (config.sourceMode === 'sent' && !config.subjectFilter.trim()) {
+      return { ...empty, skipped: true, message: 'Mode « messages envoyés » : renseignez un filtre par objet avant de relever.' }
+    }
 
     this.polling = true
     try {

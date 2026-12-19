@@ -165,6 +165,36 @@ describe('Résolution de schéma pour les exports', () => {
     expect(html).toContain('Total mensuel')
   })
 
+  it('applique la charte PDF professionnelle (teal/doré) sans !important', () => {
+    const args: any[] = [{}, { nom: 'Doe', prenom: 'Jane' }, {}, { name: 'Clinique CDE' }, null]
+    const crh = generateCrhDiabeteHtml(...args)
+    expect(crh).toContain('--pdf-primary: #0E6B6A')
+    expect(crh).toContain('--pdf-accent: #C8A24A')
+    expect(crh).not.toContain('!important')
+    expect(crh).not.toContain('#1a3c6e')
+
+    const generic = generateClinicalDocumentHtml({
+      title: 'Compte rendu',
+      formSchema: [
+        { key: 'section_a', label: 'A', type: 'static', text: 'Section A' },
+        { key: 'f1', label: 'Champ 1', type: 'text' },
+        { key: 'section_b', label: 'B', type: 'static', text: 'Section B' },
+        { key: 'f2', label: 'Champ 2', type: 'text' },
+      ],
+      formData: { f1: 'Valeur 1', f2: 'Valeur 2' },
+      patient: { nom: 'Doe', prenom: 'Jane' },
+      hospital: { name: 'Clinique CDE' },
+      logo: null,
+    })
+    expect(generic).toContain('--pdf-primary: #0E6B6A')
+    expect(generic).not.toContain('!important')
+    // Chaque titre static ouvre une carte de section distincte
+    expect(generic.match(/<div class="crh-section-title">Section A<\/div>/g)).toHaveLength(1)
+    expect(generic.match(/<div class="crh-section-title">Section B<\/div>/g)).toHaveLength(1)
+    expect(generic).toContain('Valeur 1')
+    expect(generic).toContain('Valeur 2')
+  })
+
   it('masque la section 11. ÉVOLUTION à l’export si showEvolution=false', () => {
     const variant = CLINICAL_DOCUMENT_TYPE_VARIANTS.find(v => v.code === 'CRC_CARDIO')!
     const schema = buildVariantSchema(variant)
