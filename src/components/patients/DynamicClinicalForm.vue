@@ -1,5 +1,19 @@
 <template>
   <div class="clinical-form" :class="{ 'clinical-form--fullpage': hideHeader }">
+    <!-- Widget « formulaire complet » (Lot 1-bis) : le formulaire dédié garde
+         son en-tête, ses actions et sa logique ; le moteur relaie les événements. -->
+    <component
+      :is="standaloneWidget.component"
+      v-if="standaloneWidget"
+      v-bind="standaloneSection?.props ?? {}"
+      :data="formData"
+      @update:model-value="mergeFormData"
+      @save="$emit('save', $event)"
+      @sign="$emit('sign')"
+      @close="$emit('close')"
+    />
+
+    <template v-else>
     <!-- Same header/actions contract as CrhDiabeteForm / CrcDiabeteForm -->
     <div v-if="!hideHeader" class="clinical-form__header">
       <div class="clinical-form__header-left">
@@ -49,6 +63,10 @@
             :is="getClinicalWidget(section.widget)!.component"
             v-bind="section.props ?? {}"
             :data="widgetData(getClinicalWidget(section.widget)!, section)"
+            @update:model-value="mergeFormData"
+            @save="$emit('save', $event)"
+            @sign="$emit('sign')"
+            @close="$emit('close')"
           />
 
           <!-- Standard / custom fields rendered by the single dynamic renderer. -->
@@ -101,6 +119,7 @@
       download-channel="clinical-documents:export-pdf"
       :params="previewParams"
     />
+    </template>
   </div>
 </template>
 
@@ -160,6 +179,20 @@ const resolved = computed<ResolvedClinicalFormSchema>(() =>
 
 const visibleTabs = computed(() => resolved.value.tabs)
 const formTitle = computed(() => props.documentType?.label || 'Document clinique')
+
+/** Schéma « formulaire complet » : une seule section avec un widget standalone. */
+const standaloneSection = computed<ClinicalFormSection | null>(() => {
+  const tabs = visibleTabs.value
+  if (tabs.length !== 1) return null
+  const sections = tabs[0].sections ?? []
+  if (sections.length !== 1) return null
+  const def = getClinicalWidget(sections[0].widget)
+  return def?.standalone ? sections[0] : null
+})
+const standaloneWidget = computed<ClinicalWidgetDefinition | null>(() => {
+  if (!standaloneSection.value) return null
+  return getClinicalWidget(standaloneSection.value.widget) ?? null
+})
 const activeTab = ref('')
 
 watch(visibleTabs, (tabs) => {
@@ -221,6 +254,8 @@ const widgetContext: ClinicalWidgetContext = reactive({
   get contactId() { return props.contactId ?? null },
   get contactDisplay() { return props.contactDisplay ?? null },
   get documentCreatedAt() { return props.documentCreatedAt ?? null },
+  get resigning() { return Boolean(props.resigning) },
+  get hideHeader() { return Boolean(props.hideHeader) },
   notifyChange: () => { draftStatus.value = 'Modifications non enregistrées...' },
   openHistory: () => { /* history dialogs are hosted by the parent view */ },
   openMultiHistory: () => { /* history dialogs are hosted by the parent view */ },
@@ -230,6 +265,7 @@ provide(ClinicalWidgetContextKey, widgetContext)
 function widgetData(definition: ClinicalWidgetDefinition, section: ClinicalFormSection): any {
   const override = section.props?.dataKey
   const key = typeof override === 'string' ? override : definition.dataKey
+  if (!key) return formData.value
   if (formData.value[key] === undefined) {
     formData.value[key] = key === 'ordonnanceSortie' || key === 'annexe' ? [] : {}
   }

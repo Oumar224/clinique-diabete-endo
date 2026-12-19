@@ -47,7 +47,7 @@ const stubs = {
   },
   'audit-log-filters': {
     template: `<div class="audit-filters-stub">
-      <button class="apply-filters" @click="$emit('change', { status: 'SUCCESS', search: 'diallo' })">apply</button>
+      <button class="apply-filters" @click="$emit('change', { status: 'success', search: 'diallo' })">apply</button>
     </div>`,
     props: ['modelValue', 'loading'],
     emits: ['change', 'update:modelValue', 'reset'],
@@ -76,11 +76,13 @@ function makeLog(overrides: Partial<AuditLogDTO> = {}): AuditLogDTO {
     userNom: 'Diallo',
     userPrenom: 'Mamadou',
     userRole: 'MEDECIN',
-    model: 'PATIENT',
+    model: 'patients',
     resId: 42,
-    method: 'POST',
-    status: 'SUCCESS',
+    method: 'create',
+    status: 'success',
     durationMs: 1500,
+    channel: 'patients:create',
+    actionLabel: 'Création',
     ...overrides,
   }
 }
@@ -105,7 +107,7 @@ describe('AuditLogView', () => {
     mockIpcInvoke.mockImplementation((channel: string) => {
       if (channel === 'audit-logs:list') {
         return Promise.resolve({
-          items: [makeLog(), makeLog({ id: 'log-2', method: 'DELETE', status: 'FAILED' })],
+          items: [makeLog(), makeLog({ id: 'log-2', method: 'unlink', status: 'error', channel: 'patients:delete' })],
           total: 2,
           page: 1,
           pageSize: 10,
@@ -132,10 +134,9 @@ describe('AuditLogView', () => {
     expect(wrapper.findAll('.el-table-column-stub').map((node) => node.attributes('data-label'))).toEqual([
       'Date',
       'Utilisateur',
-      'Modèle / ID',
-      'Méthode',
+      'Action',
+      'Objet concerné',
       'Statut',
-      'Durée',
     ])
     expect(wrapper.findAll('.audit-row')).toHaveLength(2)
     expect(wrapper.text()).toContain('2 entrée(s)')
@@ -153,7 +154,7 @@ describe('AuditLogView', () => {
     await flushPromises()
 
     expect(callsFor('audit-logs:list').at(-1)?.[1]).toMatchObject({
-      status: 'SUCCESS',
+      status: 'success',
       search: 'diallo',
       page: 1,
     })
@@ -186,7 +187,7 @@ describe('AuditLogView', () => {
 
   it('modifie la rétention et purge avec affichage du nombre supprimé', async () => {
     const wrapper = await mountView()
-    const purgeButton = wrapper.findAll('button').find((button) => button.text().includes('Rétention & purge'))
+    const purgeButton = wrapper.findAll('button').find((button) => button.text().includes('Conservation & nettoyage'))
     expect(purgeButton).toBeDefined()
 
     await purgeButton!.trigger('click')

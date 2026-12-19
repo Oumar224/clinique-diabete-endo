@@ -169,7 +169,10 @@ describe('AuditLogService', () => {
     expect(csv.success).toBe(true)
     expect(csv.fileName).toMatch(/\.csv$/)
     const csvText = Buffer.from(csv.contentBase64, 'base64').toString('utf-8')
-    expect(csvText).toContain('Créer patient')
+    expect(csvText).toContain('Date/Heure;Utilisateur;Rôle;Action;Objet concerné;Statut')
+    expect(csvText).toContain('Création')
+    expect(csvText).toContain('Patient')
+    expect(csvText).toContain('Réussi')
     expect(csvText.split('\n').length).toBeGreaterThanOrEqual(3)
 
     const xlsx = await service.exportLogs('xlsx', {})

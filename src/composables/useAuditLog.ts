@@ -147,22 +147,317 @@ export function formatDuration(ms: number | null | undefined): string {
   return `${(ms / 1000).toLocaleString('fr-FR', { maximumFractionDigits: 2 })} s`
 }
 
+/** Libellé lisible d'un rôle. */
+export function auditRoleLabel(role: string | null | undefined): string {
+  const value = String(role ?? '').toUpperCase()
+  const labels: Record<string, string> = {
+    ADMIN: 'Administrateur',
+    MEDECIN: 'Médecin',
+    SECRETAIRE: 'Secrétaire',
+    PHARMACIEN: 'Pharmacien',
+    COMPTABLE: 'Comptable',
+    INFIRMIER: 'Infirmier',
+  }
+  return labels[value] ?? (role ? String(role) : '—')
+}
+
+const AUDIT_MODEL_LABELS: Record<string, string> = {
+  'patients': 'Patient',
+  'patient-actes': 'Acte patient',
+  'patient-attachments': 'Pièce jointe patient',
+  'appointments': 'Rendez-vous',
+  'clinical-documents': 'Document clinique',
+  'administrative-documents': 'Document administratif',
+  'document-attachments': 'Pièce jointe document',
+  'encounters': 'Contact',
+  'stays': 'Séjour',
+  'vital-signs': 'Signes vitaux',
+  'vital-signs-items': 'Élément de signe vital',
+  'trusted-person': 'Personne de confiance',
+  'prescription': 'Ordonnance',
+  'ordonnance-libre': 'Ordonnance libre',
+  'plan-soins': 'Plan de soins',
+  'form-draft': 'Brouillon de formulaire',
+  'form-drafts': 'Brouillon de formulaire',
+  'users': 'Utilisateur',
+  'user-attachments': 'Pièce jointe utilisateur',
+  'auth': 'Session utilisateur',
+  'session': 'Session utilisateur',
+  'settings': 'Paramètre',
+  'identity': 'Identité de l’établissement',
+  'services': 'Service',
+  'specialties': 'Spécialité',
+  'care-units': 'Unité de soins',
+  'medical-units': 'Unité médicale',
+  'sites': 'Site',
+  'fonctions': 'Fonction',
+  'localites': 'Localité',
+  'currencies': 'Devise',
+  'currency': 'Devise',
+  'tarifs': 'Tarif',
+  'acts': 'Acte médical',
+  'doctors': 'Médecin',
+  'favorites': 'Favori',
+  'contact-origins': 'Origine du contact',
+  'insurances': 'Assurance',
+  'attachment-types': 'Type de pièce jointe',
+  'voie-types': 'Voie d’administration',
+  'dispositifs': 'Dispositif',
+  'dispositif-types': 'Type de dispositif',
+  'conservateurs': 'Conservateur',
+  'email': 'E-mail',
+  'invoices': 'Facture',
+  'caisse': 'Caisse',
+  'depense': 'Dépense',
+  'apport': 'Apport',
+  'salaire': 'Salaire',
+  'commande': 'Commande',
+  'fournisseur': 'Fournisseur',
+  'stock': 'Stock',
+  'unites-stock': 'Unité de stock',
+  'medicament': 'Médicament',
+  'dispensation': 'Dispensation',
+  'labo': 'Laboratoire',
+  'labo-commande': 'Commande laboratoire',
+  'labo-stock': 'Stock laboratoire',
+  'exam-request': 'Demande d’examen',
+  'exam-request-attachments': 'Pièce jointe demande d’examen',
+  'exam-results': 'Résultat d’examen',
+  'exam-types': 'Type d’examen',
+  'exam-categories': 'Catégorie d’examen',
+  'exam-params': 'Paramètre d’examen',
+  'dashboard': 'Tableau de bord',
+  'export': 'Export',
+  'system': 'Système',
+  'audit-logs': 'Journal d’activité',
+  'sync': 'Synchronisation',
+  'app': 'Application',
+}
+
+/** Objet métier lisible à partir du préfixe technique du canal. */
+export function auditModelLabel(model: string | null | undefined): string {
+  const raw = String(model ?? '').trim()
+  if (!raw) return 'Objet inconnu'
+  return AUDIT_MODEL_LABELS[raw]
+    ?? raw.replace(/[-_]+/g, ' ').replace(/^\w/, c => c.toUpperCase())
+}
+
+/** Objet concerné par l'activité (ex. « Patient n° 42 »). */
+export function auditObjectLabel(log: Pick<AuditLogDTO, 'model' | 'resId'>): string {
+  const label = auditModelLabel(log.model)
+  if (log.resId === undefined || log.resId === null || String(log.resId).trim() === '') return label
+  return `${label} n° ${log.resId}`
+}
+
+const ACTION_SUFFIX_LABELS: Record<string, string> = {
+  sign: 'Signature',
+  export: 'Export',
+  'export-pdf': 'Téléchargement PDF',
+  preview: 'Aperçu',
+  purge: 'Purge',
+  'set-retention': 'Modification de la durée de conservation',
+  'get-retention': 'Consultation de la durée de conservation',
+  encaisser: 'Encaissement',
+  payer: 'Paiement',
+  valider: 'Validation',
+  validate: 'Validation',
+  'validate-password': 'Modification du mot de passe',
+  'terminate-contract': 'Résiliation de contrat',
+  'reactivate-contract': 'Réactivation de contrat',
+  upsert: 'Enregistrement',
+  'sync-relations': 'Mise à jour des relations',
+  list: 'Consultation',
+  'list-types': 'Consultation des types',
+  get: 'Consultation',
+  'get-types': 'Consultation des types',
+  'get-relations': 'Consultation des relations',
+  find: 'Recherche',
+  search: 'Recherche',
+  create: 'Création',
+  'create-type': 'Création d’un type',
+  update: 'Modification',
+  'update-type': 'Modification d’un type',
+  delete: 'Suppression',
+  'delete-type': 'Suppression d’un type',
+  remove: 'Suppression',
+  unlink: 'Suppression',
+  login: 'Connexion',
+  logout: 'Déconnexion',
+  'send-reset-password': 'Envoi d’un lien de réinitialisation',
+  'reset-password': 'Réinitialisation du mot de passe',
+  import: 'Import',
+  generate: 'Génération',
+  upload: 'Téléversement',
+  download: 'Téléchargement',
+  approve: 'Approbation',
+  reject: 'Rejet',
+  annuler: 'Annulation',
+}
+
+/** Libellé lisible d'un type d'action (méthode backend). */
+export function auditMethodLabel(method: string | null | undefined): string {
+  switch (String(method ?? '').toLowerCase()) {
+    case 'create': return 'Création'
+    case 'read': return 'Consultation'
+    case 'write': return 'Modification'
+    case 'unlink': return 'Suppression'
+    case 'action': return 'Action'
+    case 'login': return 'Connexion'
+    case 'logout': return 'Déconnexion'
+    case 'access_denied': return 'Accès refusé'
+    default: return 'Action'
+  }
+}
+
+/** Action lisible déduite du canal et de la méthode (ex. « Création », « Signature »). */
+export function auditActionLabel(log: Pick<AuditLogDTO, 'channel' | 'method' | 'actionLabel' | 'model'>): string {
+  const method = String(log.method ?? '').toLowerCase()
+  if (method === 'access_denied') return 'Accès refusé'
+  if (method === 'login') return 'Connexion'
+  if (method === 'logout') return 'Déconnexion'
+
+  const channel = String(log.channel ?? '')
+  const action = channel.includes(':') ? channel.slice(channel.indexOf(':') + 1).toLowerCase() : ''
+
+  if (log.model === 'audit-logs') {
+    if (action === 'purge') return 'Purge du journal'
+    if (action === 'export') return 'Export du journal'
+    if (action === 'set-retention') return 'Modification de la durée de conservation'
+    if (action === 'list' || action === 'get') return 'Consultation du journal'
+  }
+  if (action && ACTION_SUFFIX_LABELS[action]) return ACTION_SUFFIX_LABELS[action]
+  if (action) {
+    if (action.startsWith('create')) return 'Création'
+    if (action.startsWith('update')) return 'Modification'
+    if (action.startsWith('delete') || action.startsWith('remove')) return 'Suppression'
+    if (action.startsWith('get') || action.startsWith('list') || action.startsWith('find') || action.startsWith('search')) return 'Consultation'
+    if (action.startsWith('export')) return 'Export'
+    if (action.startsWith('sign')) return 'Signature'
+    if (action.startsWith('validate')) return 'Validation'
+  }
+
+  // Entrées déjà libellées en français côté backend
+  const raw = String(log.actionLabel ?? '').trim()
+  if (raw && (/[éèêàçûôù ]/i.test(raw))) return raw
+  return auditMethodLabel(method)
+}
+
+/** Statut lisible. */
+export function auditStatusLabel(status: string | null | undefined): string {
+  const value = String(status ?? '').toLowerCase()
+  if (['success', 'succes', 'succès', 'ok', 'created', 'updated', 'deleted'].includes(value)) return 'Réussi'
+  if (['error', 'failed', 'failure', 'echec', 'échec'].includes(value)) return 'En erreur'
+  if (['denied', 'access_denied', 'refused'].includes(value)) return 'Refusé'
+  return status ? String(status) : '—'
+}
+
+const FIELD_LABELS: Record<string, string> = {
+  nom: 'Nom',
+  prenom: 'Prénom',
+  civilite: 'Civilité',
+  date_naissance: 'Date de naissance',
+  telephone: 'Téléphone',
+  email: 'E-mail',
+  adresse: 'Adresse',
+  profession: 'Profession',
+  nip: 'NIP',
+  nir: 'NIR / NSS',
+  genre: 'Genre',
+  region: 'Région',
+  statut: 'Statut',
+  status: 'Statut',
+  role: 'Rôle',
+  is_active: 'Actif',
+  is_validated: 'Compte validé',
+  form_schema: 'Structure du formulaire',
+  service_ids: 'Services associés',
+  contact_types: 'Types de contact',
+  acte_id_declenche: 'Acte déclencheur',
+  label: 'Libellé',
+  code: 'Code',
+  category: 'Catégorie',
+  description: 'Description',
+  titre: 'Titre',
+  title: 'Titre',
+  montant: 'Montant',
+  date: 'Date',
+  heure: 'Heure',
+  motif: 'Motif',
+  notes: 'Notes',
+  actif: 'Actif',
+  password: 'Mot de passe',
+  mot_de_passe: 'Mot de passe',
+}
+
+/** Libellé lisible d'un nom de champ technique. */
+export function auditFieldLabel(field: string | null | undefined): string {
+  const raw = String(field ?? '').trim()
+  if (!raw) return '—'
+  const snake = raw.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase()
+  if (FIELD_LABELS[snake]) return FIELD_LABELS[snake]
+  if (FIELD_LABELS[raw]) return FIELD_LABELS[raw]
+  return snake
+    .replace(/_+/g, ' ')
+    .replace(/^\w/, c => c.toUpperCase())
+}
+
+/** Options du filtre « Objet concerné » (valeurs backend → libellés français). */
+export const AUDIT_MODEL_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'patients', label: 'Patients' },
+  { value: 'appointments', label: 'Rendez-vous' },
+  { value: 'clinical-documents', label: 'Documents cliniques' },
+  { value: 'administrative-documents', label: 'Documents administratifs' },
+  { value: 'encounters', label: 'Contacts / Admissions' },
+  { value: 'stays', label: 'Séjours' },
+  { value: 'vital-signs', label: 'Signes vitaux' },
+  { value: 'prescription', label: 'Ordonnances' },
+  { value: 'ordonnance-libre', label: 'Ordonnances libres' },
+  { value: 'users', label: 'Utilisateurs' },
+  { value: 'auth', label: 'Connexions' },
+  { value: 'settings', label: 'Paramètres' },
+  { value: 'invoices', label: 'Factures' },
+  { value: 'labo', label: 'Laboratoire' },
+  { value: 'stock', label: 'Stock / Pharmacie' },
+  { value: 'audit-logs', label: 'Journal d’activité' },
+  { value: 'sync', label: 'Synchronisation' },
+]
+
+/** Options du filtre « Type d'action ». */
+export const AUDIT_METHOD_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'read', label: 'Consultation' },
+  { value: 'create', label: 'Création' },
+  { value: 'write', label: 'Modification' },
+  { value: 'unlink', label: 'Suppression' },
+  { value: 'action', label: 'Action métier' },
+  { value: 'login', label: 'Connexion' },
+  { value: 'logout', label: 'Déconnexion' },
+  { value: 'access_denied', label: 'Accès refusé' },
+]
+
+/** Options du filtre « Statut ». */
+export const AUDIT_STATUS_FILTER_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'success', label: 'Réussi' },
+  { value: 'error', label: 'En erreur' },
+  { value: 'denied', label: 'Refusé' },
+]
+
 /** Type de badge Element Plus pour un statut d'activité. */
 export function auditStatusType(status: string | null | undefined): 'success' | 'danger' | 'warning' | 'info' {
   const value = (status || '').toUpperCase()
-  if (['SUCCESS', 'SUCCES', 'OK', 'CREATED', 'UPDATED', 'DELETED'].includes(value)) return 'success'
-  if (['ERROR', 'FAILED', 'FAILURE', 'ECHEC', 'DENIED'].includes(value)) return 'danger'
+  if (['SUCCESS', 'SUCCES', 'SUCCÈS', 'OK', 'CREATED', 'UPDATED', 'DELETED'].includes(value)) return 'success'
+  if (['ERROR', 'FAILED', 'FAILURE', 'ECHEC', 'ÉCHEC', 'DENIED', 'ACCESS_DENIED'].includes(value)) return 'danger'
   if (['WARN', 'WARNING', 'PARTIAL'].includes(value)) return 'warning'
   return 'info'
 }
 
-/** Type de badge Element Plus pour une méthode HTTP / canal. */
+/** Type de badge Element Plus pour un type d'action. */
 export function auditMethodType(method: string | null | undefined): 'primary' | 'success' | 'warning' | 'danger' | 'info' {
-  const value = (method || '').toUpperCase()
-  if (value === 'GET') return 'info'
-  if (value === 'POST') return 'success'
-  if (value === 'PUT' || value === 'PATCH') return 'warning'
-  if (value === 'DELETE') return 'danger'
+  const value = (method || '').toLowerCase()
+  if (value === 'get' || value === 'read') return 'info'
+  if (value === 'post' || value === 'create' || value === 'login') return 'success'
+  if (value === 'put' || value === 'patch' || value === 'write') return 'warning'
+  if (value === 'delete' || value === 'unlink' || value === 'access_denied' || value === 'denied') return 'danger'
+  if (value === 'logout') return 'info'
   return 'primary'
 }
 

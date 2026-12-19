@@ -24,48 +24,29 @@
         </div>
         <div class="audit-detail__meta-item">
           <span class="audit-detail__meta-label">Rôle</span>
-          <span class="audit-detail__meta-value">{{ detail.userRole || '—' }}</span>
-        </div>
-        <div class="audit-detail__meta-item">
-          <span class="audit-detail__meta-label">Modèle / ID</span>
-          <span class="audit-detail__meta-value">{{ detail.model || '—' }} / {{ detail.resId ?? '—' }}</span>
-        </div>
-        <div class="audit-detail__meta-item">
-          <span class="audit-detail__meta-label">Méthode / canal</span>
-          <span class="audit-detail__meta-value">{{ detail.method || '—' }} · {{ detail.channel || '—' }}</span>
+          <span class="audit-detail__meta-value">{{ auditRoleLabel(detail.userRole) }}</span>
         </div>
         <div class="audit-detail__meta-item">
           <span class="audit-detail__meta-label">Action</span>
-          <span class="audit-detail__meta-value">{{ detail.actionLabel || '—' }}</span>
+          <span class="audit-detail__meta-value">{{ auditActionLabel(detail) }}</span>
+        </div>
+        <div class="audit-detail__meta-item">
+          <span class="audit-detail__meta-label">Objet concerné</span>
+          <span class="audit-detail__meta-value">{{ auditObjectLabel(detail) }}</span>
         </div>
         <div class="audit-detail__meta-item">
           <span class="audit-detail__meta-label">Statut</span>
           <span class="audit-detail__meta-value">
             <span class="cde-badge" :class="`cde-badge--${auditStatusType(detail.status)}`">
-              {{ detail.status || '—' }}
+              {{ auditStatusLabel(detail.status) }}
             </span>
           </span>
-        </div>
-        <div class="audit-detail__meta-item">
-          <span class="audit-detail__meta-label">Durée</span>
-          <span class="audit-detail__meta-value">{{ formatDuration(detail.durationMs) }}</span>
-        </div>
-        <div class="audit-detail__meta-item">
-          <span class="audit-detail__meta-label">Appareil</span>
-          <span class="audit-detail__meta-value">{{ detail.deviceId || '—' }}</span>
-        </div>
-        <div class="audit-detail__meta-item">
-          <span class="audit-detail__meta-label">Synchronisé</span>
-          <span class="audit-detail__meta-value">{{ formatTimestamp(detail.syncedAt) }}</span>
         </div>
       </div>
 
       <p v-if="detail.errorMessage" class="audit-detail__error" role="alert">
         {{ detail.errorMessage }}
       </p>
-
-      <h3 class="audit-detail__heading">Métadonnées</h3>
-      <pre class="audit-detail__json">{{ formattedMetadata }}</pre>
 
       <h3 class="audit-detail__heading">Modifications</h3>
       <div v-if="(detail.lines || []).length" class="audit-detail__lines-scroll">
@@ -79,20 +60,59 @@
           </thead>
           <tbody>
             <tr v-for="(line, index) in detail.lines" :key="`${line.field}-${index}`">
-              <th scope="row">{{ line.field }}</th>
+              <th scope="row">{{ auditFieldLabel(line.field) }}</th>
               <td>
-                <span v-if="line.masked" class="cde-badge cde-badge--warning audit-detail__masked">[masqué]</span>
+                <span v-if="line.masked" class="cde-badge cde-badge--warning audit-detail__masked">Masqué</span>
                 <span v-else>{{ auditLineValue(line.oldValue, false) }}</span>
               </td>
               <td>
-                <span v-if="line.masked" class="cde-badge cde-badge--warning audit-detail__masked">[masqué]</span>
+                <span v-if="line.masked" class="cde-badge cde-badge--warning audit-detail__masked">Masqué</span>
                 <span v-else>{{ auditLineValue(line.newValue, false) }}</span>
               </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-else class="audit-detail__empty">Aucune modification enregistrée.</p>
+      <p v-else class="audit-detail__empty">Aucune modification détaillée pour cette activité.</p>
+
+      <details class="audit-detail__tech">
+        <summary class="audit-detail__tech-summary">Détails techniques (assistance)</summary>
+        <div class="audit-detail__meta audit-detail__meta--tech">
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Modèle</span>
+            <span class="audit-detail__meta-value">{{ detail.model || '—' }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Identifiant</span>
+            <span class="audit-detail__meta-value">{{ detail.resId ?? '—' }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Méthode</span>
+            <span class="audit-detail__meta-value">{{ detail.method || '—' }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Canal</span>
+            <span class="audit-detail__meta-value">{{ detail.channel || '—' }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Durée</span>
+            <span class="audit-detail__meta-value">{{ formatDuration(detail.durationMs) }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Appareil</span>
+            <span class="audit-detail__meta-value">{{ detail.deviceId || '—' }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Synchronisé</span>
+            <span class="audit-detail__meta-value">{{ formatTimestamp(detail.syncedAt) }}</span>
+          </div>
+          <div class="audit-detail__meta-item">
+            <span class="audit-detail__meta-label">Action enregistrée</span>
+            <span class="audit-detail__meta-value">{{ detail.actionLabel || '—' }}</span>
+          </div>
+        </div>
+        <pre class="audit-detail__json">{{ formattedMetadata }}</pre>
+      </details>
     </template>
     <div v-else class="audit-detail__state">Détail indisponible.</div>
 
@@ -105,7 +125,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import {
+  auditActionLabel,
+  auditFieldLabel,
   auditLineValue,
+  auditObjectLabel,
+  auditRoleLabel,
+  auditStatusLabel,
   auditStatusType,
   auditUserLabel,
   formatDuration,
@@ -190,6 +215,24 @@ const formattedMetadata = computed<string>(() => {
   margin: 14px 0 6px;
   font-size: 12px;
   font-weight: 700;
+}
+
+.audit-detail__tech {
+  margin-top: 14px;
+  border-top: 1px solid var(--cde-border-soft);
+  padding-top: 10px;
+}
+
+.audit-detail__tech-summary {
+  cursor: pointer;
+  color: var(--cde-muted);
+  font-size: 12px;
+  font-weight: 600;
+  user-select: none;
+}
+
+.audit-detail__meta--tech {
+  margin-top: 8px;
 }
 
 .audit-detail__json {

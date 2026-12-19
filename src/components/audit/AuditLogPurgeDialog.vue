@@ -1,14 +1,14 @@
 <template>
   <el-dialog
     v-model="visible"
-    title="Journal d'activité — rétention et purge"
+    title="Journal d'activité — conservation et nettoyage"
     width="520px"
     class="audit-purge-dialog"
   >
     <section class="audit-purge__section">
-      <h3 class="audit-purge__heading">Durée de rétention</h3>
+      <h3 class="audit-purge__heading">Durée de conservation</h3>
       <p class="audit-purge__hint">
-        Les entrées plus anciennes que cette durée sont éligibles à la purge automatique.
+        Les activités plus anciennes que cette durée sont supprimées automatiquement chaque jour.
       </p>
       <div class="audit-purge__row">
         <span>Conserver pendant</span>
@@ -34,9 +34,9 @@
     </section>
 
     <section class="audit-purge__section">
-      <h3 class="audit-purge__heading">Purger les entrées</h3>
+      <h3 class="audit-purge__heading">Supprimer des entrées</h3>
       <p class="audit-purge__hint">
-        Suppression définitive des entrées. Limiter à une date (facultatif) :
+        Suppression définitive des activités. Limiter à une date (facultatif) :
       </p>
       <div class="audit-purge__row">
         <el-date-picker
@@ -53,7 +53,7 @@
           size="small"
           @click="confirming = true"
         >
-          Purger…
+          Supprimer…
         </el-button>
       </div>
 
@@ -61,16 +61,16 @@
         v-if="confirming"
         class="audit-purge__confirm"
         role="alertdialog"
-        aria-label="Confirmer la purge"
+        aria-label="Confirmer la suppression"
       >
         <p>
           Cette action est irréversible.
-          <template v-if="before">Les entrées antérieures au {{ before }} seront supprimées.</template>
-          <template v-else>Toutes les entrées du journal seront supprimées.</template>
+          <template v-if="before">Les activités antérieures au {{ before }} seront supprimées.</template>
+          <template v-else>Toutes les activités du journal seront supprimées.</template>
         </p>
         <div class="audit-purge__confirm-actions">
           <el-button type="danger" size="small" :loading="purging" @click="onConfirmPurge">
-            Confirmer la purge
+            Confirmer la suppression
           </el-button>
           <el-button size="small" :disabled="purging" @click="confirming = false">
             Annuler

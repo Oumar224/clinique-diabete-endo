@@ -12,8 +12,15 @@ vi.mock('@/utils/ipc', () => ({
 import {
   AUDIT_EXPORT_MIME,
   DEFAULT_RETENTION_DAYS,
+  auditActionLabel,
+  auditFieldLabel,
   auditLineValue,
+  auditMethodLabel,
   auditMethodType,
+  auditModelLabel,
+  auditObjectLabel,
+  auditRoleLabel,
+  auditStatusLabel,
   auditStatusType,
   auditUserLabel,
   formatDuration,
@@ -69,14 +76,52 @@ describe('useAuditLog — helpers', () => {
 
   it('mappe les statuts et méthodes vers des types de badge', () => {
     expect(auditStatusType('SUCCESS')).toBe('success')
+    expect(auditStatusType('success')).toBe('success')
     expect(auditStatusType('FAILED')).toBe('danger')
+    expect(auditStatusType('error')).toBe('danger')
+    expect(auditStatusType('denied')).toBe('danger')
     expect(auditStatusType('PARTIAL')).toBe('warning')
     expect(auditStatusType(undefined)).toBe('info')
     expect(auditMethodType('GET')).toBe('info')
+    expect(auditMethodType('read')).toBe('info')
     expect(auditMethodType('POST')).toBe('success')
+    expect(auditMethodType('create')).toBe('success')
     expect(auditMethodType('PUT')).toBe('warning')
+    expect(auditMethodType('write')).toBe('warning')
     expect(auditMethodType('DELETE')).toBe('danger')
+    expect(auditMethodType('unlink')).toBe('danger')
+    expect(auditMethodType('access_denied')).toBe('danger')
     expect(auditMethodType('SYNC')).toBe('primary')
+  })
+
+  it('produit des libellés lisibles par un non-technicien', () => {
+    expect(auditStatusLabel('success')).toBe('Réussi')
+    expect(auditStatusLabel('error')).toBe('En erreur')
+    expect(auditStatusLabel('denied')).toBe('Refusé')
+    expect(auditRoleLabel('MEDECIN')).toBe('Médecin')
+    expect(auditRoleLabel('ADMIN')).toBe('Administrateur')
+    expect(auditModelLabel('patients')).toBe('Patient')
+    expect(auditModelLabel('clinical-documents')).toBe('Document clinique')
+    expect(auditObjectLabel({ model: 'patients', resId: 42 })).toBe('Patient n° 42')
+    expect(auditObjectLabel({ model: 'patients', resId: null })).toBe('Patient')
+    expect(auditMethodLabel('write')).toBe('Modification')
+    expect(auditActionLabel({
+      channel: 'patients:list', method: 'read', actionLabel: 'list', model: 'patients',
+    })).toBe('Consultation')
+    expect(auditActionLabel({
+      channel: 'clinical-documents:sign', method: 'action', actionLabel: 'sign', model: 'clinical-documents',
+    })).toBe('Signature')
+    expect(auditActionLabel({
+      channel: 'audit-logs:purge', method: 'action', actionLabel: 'purge', model: 'audit-logs',
+    })).toBe('Purge du journal')
+    expect(auditActionLabel({
+      channel: 'auth:login', method: 'login', actionLabel: 'Connexion', model: 'auth',
+    })).toBe('Connexion')
+    expect(auditActionLabel({
+      channel: 'x:y', method: 'write', actionLabel: 'Modification du dossier', model: 'patients',
+    })).toBe('Modification du dossier')
+    expect(auditFieldLabel('date_naissance')).toBe('Date de naissance')
+    expect(auditFieldLabel('smtpHost')).toBe('Smtp host')
   })
 
   it('masque les valeurs flaggées et construit le libellé utilisateur', () => {

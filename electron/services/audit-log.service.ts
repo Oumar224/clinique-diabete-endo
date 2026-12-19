@@ -11,6 +11,12 @@ import {
   type AuditMaskableLine,
 } from '../utils/audit-masking'
 import { diffAuditValues } from '../utils/audit-diff'
+import {
+  auditActionLabel,
+  auditObjectLabel,
+  auditRoleLabel,
+  auditStatusLabel,
+} from '../utils/audit-labels'
 import type {
   AuditActorSnapshot,
   AuditLogDetailDTO,
@@ -314,30 +320,33 @@ export class AuditLogService {
       sheet.columns = [
         { header: 'Date/Heure', key: 'timestamp', width: 24 },
         { header: 'Utilisateur', key: 'user', width: 28 },
-        { header: 'Rôle', key: 'userRole', width: 14 },
-        { header: 'Modèle', key: 'model', width: 22 },
-        { header: 'ID ressource', key: 'resId', width: 18 },
-        { header: 'Méthode', key: 'method', width: 14 },
-        { header: 'Statut', key: 'status', width: 12 },
-        { header: 'Action', key: 'actionLabel', width: 30 },
-        { header: 'Canal', key: 'channel', width: 30 },
+        { header: 'Rôle', key: 'userRole', width: 18 },
+        { header: 'Action', key: 'action', width: 30 },
+        { header: 'Objet concerné', key: 'object', width: 28 },
+        { header: 'Statut', key: 'status', width: 14 },
+        { header: 'Message d’erreur', key: 'errorMessage', width: 40 },
+        // Colonnes techniques (assistance)
+        { header: 'Modèle technique', key: 'model', width: 22 },
+        { header: 'Identifiant', key: 'resId', width: 18 },
+        { header: 'Méthode technique', key: 'method', width: 14 },
+        { header: 'Canal technique', key: 'channel', width: 30 },
         { header: 'Durée (ms)', key: 'durationMs', width: 12 },
-        { header: 'Erreur', key: 'errorMessage', width: 40 },
       ]
       sheet.getRow(1).font = { bold: true }
       for (const item of items) {
         sheet.addRow({
           timestamp: item.timestamp,
           user: [item.userPrenom, item.userNom].filter(Boolean).join(' ') || '',
-          userRole: item.userRole ?? '',
+          userRole: auditRoleLabel(item.userRole),
+          action: auditActionLabel(item.channel, item.method),
+          object: auditObjectLabel(item.model, item.resId),
+          status: auditStatusLabel(item.status),
+          errorMessage: item.errorMessage ?? '',
           model: item.model,
           resId: item.resId ?? '',
           method: item.method,
-          status: item.status,
-          actionLabel: item.actionLabel ?? '',
           channel: item.channel,
           durationMs: item.durationMs ?? '',
-          errorMessage: item.errorMessage ?? '',
         })
       }
       const buffer = (await workbook.xlsx.writeBuffer()) as unknown as Buffer
@@ -349,28 +358,28 @@ export class AuditLogService {
     }
 
     const headers = [
-      'id', 'timestamp', 'user_id', 'user_nom', 'user_prenom', 'user_email',
-      'user_role', 'model', 'res_id', 'method', 'channel', 'action_label',
-      'status', 'error_message', 'duration_ms', 'metadata_json', 'device_id', 'synced_at',
+      'Date/Heure', 'Utilisateur', 'Rôle', 'Action', 'Objet concerné', 'Statut',
+      'Message d’erreur',
+      // Colonnes techniques (assistance)
+      'Modèle technique', 'Identifiant', 'Méthode technique', 'Canal technique',
+      'Action enregistrée', 'Durée (ms)', 'Métadonnées', 'Appareil', 'Synchronisé',
     ]
     const lines = [headers.join(';')]
     for (const item of items) {
       lines.push(
         [
-          item.id,
           item.timestamp,
-          item.userId ?? '',
-          item.userNom ?? '',
-          item.userPrenom ?? '',
-          item.userEmail ?? '',
-          item.userRole ?? '',
+          [item.userPrenom, item.userNom].filter(Boolean).join(' '),
+          auditRoleLabel(item.userRole),
+          auditActionLabel(item.channel, item.method),
+          auditObjectLabel(item.model, item.resId),
+          auditStatusLabel(item.status),
+          item.errorMessage ?? '',
           item.model,
           item.resId ?? '',
           item.method,
           item.channel,
           item.actionLabel ?? '',
-          item.status,
-          item.errorMessage ?? '',
           item.durationMs ?? '',
           item.metadataJson ?? '',
           item.deviceId ?? '',

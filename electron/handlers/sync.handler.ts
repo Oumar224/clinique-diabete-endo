@@ -41,7 +41,10 @@ function handleSyncChannel(
         model: 'sync',
         method,
         channel,
-        actionLabel: channel,
+        actionLabel: channel.endsWith(':status') ? 'Consultation de l’état de la synchronisation'
+          : channel.endsWith(':start') ? 'Démarrage de la synchronisation'
+            : channel.endsWith(':stop') ? 'Arrêt de la synchronisation'
+              : 'Configuration de la synchronisation',
         status: 'success',
         durationMs: Date.now() - startedAt,
       })
@@ -51,7 +54,10 @@ function handleSyncChannel(
         model: 'sync',
         method,
         channel,
-        actionLabel: channel,
+        actionLabel: channel.endsWith(':status') ? 'Consultation de l’état de la synchronisation'
+          : channel.endsWith(':start') ? 'Démarrage de la synchronisation'
+            : channel.endsWith(':stop') ? 'Arrêt de la synchronisation'
+              : 'Configuration de la synchronisation',
         status: 'error',
         errorMessage: error instanceof Error ? error.message : String(error),
         durationMs: Date.now() - startedAt,

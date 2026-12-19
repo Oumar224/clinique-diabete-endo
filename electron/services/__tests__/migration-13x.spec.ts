@@ -13,6 +13,10 @@ import {
   up as up133,
   down as down133,
 } from '../../migrations/133-seed-clinical-form-schemas'
+import {
+  up as up134,
+  down as down134,
+} from '../../migrations/134-seed-remaining-form-schemas'
 
 async function columnsOf(db: Kysely<any>, table: string): Promise<string[]> {
   const res = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(db)
@@ -147,6 +151,41 @@ describe('Migrations 132 & 133', () => {
     expect(map.get('CRH_CARDIO')).toEqual([cardioId])
     expect(map.get('CRC_CARDIO')).toEqual([cardioId])
     expect(map.get('CRH_ENDO')).toEqual([])
+  })
+
+  it('134 seed les schémas v2 des formulaires dédiés restants sans écraser les personnalisations', async () => {
+    await sql`
+      INSERT INTO clinical_document_types (id, code, label, form_schema, category)
+      VALUES ('CRC_OBESITE', 'CRC_OBESITE', 'CRC Obésité', '[]', 'consultation'),
+             ('CRC_GESTA', 'CRC_GESTA', 'CRC Gesta', '[]', 'consultation'),
+             ('ORDONNANCE_LIBRE', 'ORDONNANCE_LIBRE', 'Ordonnance libre', '[]', 'prescriptions')
+    `.execute(db)
+    // Personnalisation existante à préserver
+    await sql`
+      INSERT INTO clinical_document_types (id, code, label, form_schema, category)
+      VALUES ('OTHER', 'OTHER', 'Autre', '{"version":2,"tabs":[]}', 'consultation')
+    `.execute(db)
+
+    await up134(db)
+    await up134(db) // idempotent
+
+    const res = await sql<{ code: string; form_schema: string }>`
+      SELECT code, form_schema FROM clinical_document_types
+      WHERE code IN ('CRC_OBESITE', 'CRC_GESTA', 'ORDONNANCE_LIBRE', 'OTHER')
+    `.execute(db)
+    const map = new Map(res.rows.map(r => [r.code, JSON.parse(r.form_schema)]))
+    expect(map.get('CRC_OBESITE').version).toBe(2)
+    expect(map.get('CRC_OBESITE').tabs[0].sections[0].widget).toBe('CrcObesiteForm')
+    expect(map.get('CRC_GESTA').tabs[0].sections[0].widget).toBe('CrcGestaForm')
+    expect(map.get('ORDONNANCE_LIBRE').tabs[0].sections[0].widget).toBe('ordonnance')
+    expect(map.get('OTHER').tabs).toEqual([])
+
+    await down134(db)
+    const after = await sql<{ code: string; form_schema: string }>`
+      SELECT code, form_schema FROM clinical_document_types
+      WHERE code IN ('CRC_OBESITE', 'CRC_GESTA', 'ORDONNANCE_LIBRE')
+    `.execute(db)
+    expect(after.rows.every(r => r.form_schema === '[]')).toBe(true)
   })
 
   it('133 down supprime les variantes et restaure les schémas seedés', async () => {

@@ -71,6 +71,24 @@ const EL_STUBS: Record<string, any> = {
     name: 'AdmissionWidget',
     template: '<div class="admission-widget-stub" />',
   },
+  CrcObesiteForm: {
+    name: 'CrcObesiteForm',
+    props: ['modelValue', 'readonly', 'resigning', 'hideHeader', 'contactId', 'contactDisplay', 'documentId', 'documentCreatedAt'],
+    emits: ['update:modelValue', 'save', 'sign', 'close'],
+    template: '<div class="crc-obesite-stub" />',
+  },
+  CrcGestaForm: {
+    name: 'CrcGestaForm',
+    props: ['modelValue', 'readonly', 'resigning', 'hideHeader', 'contactId', 'contactDisplay', 'documentId', 'documentCreatedAt'],
+    emits: ['update:modelValue', 'save', 'sign', 'close'],
+    template: '<div class="crc-gesta-stub" />',
+  },
+  OrdonnanceSortieTab: {
+    name: 'OrdonnanceSortieTab',
+    props: ['data', 'readonly', 'fieldMeta', 'patientId', 'dateEntree'],
+    emits: ['change', 'generate', 'generate-item'],
+    template: '<div class="ordonnance-sortie-tab-stub" />',
+  },
 }
 
 function makeType(overrides: Record<string, any> = {}) {
@@ -280,6 +298,57 @@ describe('DynamicClinicalForm', () => {
       formSchema: { version: 2, tabs: [{ key: 't', sections: [{ key: 's', fields: [] }] }] },
     })
     expect(hidden.find('.clinical-form__header').exists()).toBe(false)
+  })
+
+  it('Lot 1-bis : rend un widget standalone (CRC Obésité) sans en-tête/pied du moteur et relaie les événements', async () => {
+    const schema = {
+      version: 2,
+      tabs: [
+        {
+          key: 'form',
+          title: 'CRC Obésité',
+          sections: [{ key: 'crcObesiteSection', title: 'Formulaire', widget: 'CrcObesiteForm' }],
+        },
+      ],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      documentType: makeType({ code: 'CRC_OBESITE', label: 'CRC Obésité', formSchema: schema }),
+      modelValue: { motif: 'test' },
+    })
+    expect(wrapper.find('.crc-obesite-stub').exists()).toBe(true)
+    expect(wrapper.find('.clinical-form__header').exists()).toBe(false)
+    expect(wrapper.find('.clinical-form__footer').exists()).toBe(false)
+
+    const child = wrapper.findComponent({ name: 'CrcObesiteForm' })
+    child.vm.$emit('save', { motif: 'modifié' })
+    child.vm.$emit('sign')
+    child.vm.$emit('close')
+    expect(wrapper.emitted('save')![0][0]).toEqual({ motif: 'modifié' })
+    expect(wrapper.emitted('sign')).toBeDefined()
+    expect(wrapper.emitted('close')).toBeDefined()
+  })
+
+  it('Lot 1-bis : Ordonnance Libre utilise le schéma dynamique et le widget ordonnance', () => {
+    const schema = {
+      version: 2,
+      tabs: [
+        {
+          key: 'ordonnance',
+          title: 'Ordonnance',
+          sections: [{ key: 'ordonnanceSection', title: 'Ordonnance', widget: 'ordonnance' }],
+        },
+      ],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      modelValue: {},
+      documentType: makeType({ code: 'ORDONNANCE_LIBRE', label: 'Ordonnance Libre', formSchema: schema }),
+    })
+    const tab = wrapper.findComponent({ name: 'OrdonnanceSortieTab' })
+    expect(tab.exists()).toBe(true)
+    expect(tab.props('data')).toEqual([])
+    expect(Array.isArray(wrapper.emitted('update:modelValue')?.at(-1)?.[0]?.ordonnanceSortie)).toBe(true)
   })
 
   it('ouvre l’aperçu via HtmlPreviewDialog', async () => {

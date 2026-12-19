@@ -17,6 +17,10 @@ export interface ClinicalWidgetContext {
   contactId: string | null
   contactDisplay: string | null
   documentCreatedAt: string | null
+  /** Document signé (re-signature) — transmis aux widgets standalone. */
+  resigning: boolean
+  /** Affichage sans en-tête (page plein écran) — transmis aux widgets standalone. */
+  hideHeader: boolean
   /** Mark the document as locally modified (autosave/UI status). */
   notifyChange: () => void
   /** Optional parameter-history hooks (no-op when the host has no dialogs). */

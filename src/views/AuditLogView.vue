@@ -19,7 +19,7 @@
         </el-dropdown>
 
         <el-button @click="openPurgeDialog">
-          <el-icon><Setting /></el-icon> Rétention & purge
+          <el-icon><Setting /></el-icon> Conservation & nettoyage
         </el-button>
       </div>
     </header>
@@ -50,36 +50,30 @@
         <el-table-column label="Date" width="170">
           <template #default="{ row }">{{ formatTimestamp(row.timestamp) }}</template>
         </el-table-column>
-        <el-table-column label="Utilisateur" min-width="180">
+        <el-table-column label="Utilisateur" min-width="190">
           <template #default="{ row }">
             <div class="audit-log__user">
               <span>{{ auditUserLabel(row) }}</span>
-              <span v-if="row.userRole" class="cde-badge cde-badge--muted">{{ row.userRole }}</span>
+              <span v-if="row.userRole" class="cde-badge cde-badge--muted">{{ auditRoleLabel(row.userRole) }}</span>
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="Modèle / ID" min-width="150">
+        <el-table-column label="Action" min-width="180">
           <template #default="{ row }">
-            {{ row.model || '—' }} <span class="audit-log__muted">/ {{ row.resId ?? '—' }}</span>
+            {{ auditActionLabel(row) }}
           </template>
         </el-table-column>
-        <el-table-column label="Méthode" width="100">
+        <el-table-column label="Objet concerné" min-width="170">
           <template #default="{ row }">
-            <span v-if="row.method" class="cde-badge" :class="`cde-badge--${auditMethodType(row.method)}`">
-              {{ row.method }}
-            </span>
-            <span v-else class="audit-log__muted">—</span>
+            {{ auditObjectLabel(row) }}
           </template>
         </el-table-column>
-        <el-table-column label="Statut" width="110">
+        <el-table-column label="Statut" width="120">
           <template #default="{ row }">
             <span class="cde-badge" :class="`cde-badge--${auditStatusType(row.status)}`">
-              {{ row.status || '—' }}
+              {{ auditStatusLabel(row.status) }}
             </span>
           </template>
-        </el-table-column>
-        <el-table-column label="Durée" width="90" align="right">
-          <template #default="{ row }">{{ formatDuration(row.durationMs) }}</template>
         </el-table-column>
         <template #empty>
           <div class="cde-empty">Aucune activité enregistrée.</div>
@@ -124,10 +118,12 @@ import AuditLogFilters from '@/components/audit/AuditLogFilters.vue'
 import AuditLogDetailDialog from '@/components/audit/AuditLogDetailDialog.vue'
 import AuditLogPurgeDialog from '@/components/audit/AuditLogPurgeDialog.vue'
 import {
-  auditMethodType,
+  auditActionLabel,
+  auditObjectLabel,
+  auditRoleLabel,
+  auditStatusLabel,
   auditStatusType,
   auditUserLabel,
-  formatDuration,
   formatTimestamp,
   useAuditLog,
   type AuditLogDTO,

@@ -10,6 +10,7 @@ import {
   loadAuditSnapshot,
 } from './audit-snapshots'
 import { normalizeAuditModelName } from './audit-masking'
+import { auditActionLabel } from './audit-labels'
 import {
   AuthorizationError,
   type AppRole,
@@ -187,7 +188,7 @@ export function createHandler<T = unknown>(
       const classification = classifyAuditChannel(ipcChannel)
       const model = options.audit?.model ?? classification.model
       const method = options.audit?.method ?? classification.method
-      const actionLabel = options.audit?.label ?? (classification.action || ipcChannel)
+      const actionLabel = options.audit?.label ?? auditActionLabel(ipcChannel, method)
       const skipAudit =
         options.audit?.skip === true ||
         (model === 'audit-logs' && method === 'read')

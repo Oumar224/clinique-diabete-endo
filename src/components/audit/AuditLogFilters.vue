@@ -20,17 +20,25 @@
       </div>
 
       <div class="cde-filter audit-filters__field">
-        <span class="cde-filter__label">Modèle</span>
-        <el-input
+        <span class="cde-filter__label">Objet concerné</span>
+        <el-select
           v-model="local.model"
           clearable
-          placeholder="Ex. Patient"
+          filterable
+          placeholder="Tous les objets"
           @change="emitChange"
-        />
+        >
+          <el-option
+            v-for="option in MODEL_OPTIONS"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
+          />
+        </el-select>
       </div>
 
       <div class="cde-filter audit-filters__field">
-        <span class="cde-filter__label">Méthode</span>
+        <span class="cde-filter__label">Type d'action</span>
         <el-select
           v-model="local.method"
           clearable
@@ -38,10 +46,10 @@
           @change="emitChange"
         >
           <el-option
-            v-for="method in METHODS"
-            :key="method"
-            :label="method"
-            :value="method"
+            v-for="option in METHOD_OPTIONS"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
           />
         </el-select>
       </div>
@@ -55,10 +63,10 @@
           @change="emitChange"
         >
           <el-option
-            v-for="status in STATUSES"
-            :key="status"
-            :label="status"
-            :value="status"
+            v-for="option in STATUS_OPTIONS"
+            :key="option.value"
+            :label="option.label"
+            :value="option.value"
           />
         </el-select>
       </div>
@@ -91,7 +99,7 @@
         <el-input
           v-model="local.search"
           clearable
-          placeholder="Texte, email, identifiant…"
+          placeholder="Rechercher un utilisateur, une action, un objet…"
           @change="emitChange"
         >
           <template #prefix><el-icon><Search /></el-icon></template>
@@ -112,7 +120,12 @@
 import { onMounted, reactive, ref, watch } from 'vue'
 import { Search } from '@element-plus/icons-vue'
 import { ipcInvoke } from '@/utils/ipc'
-import type { AuditLogFilters } from '@/composables/useAuditLog'
+import {
+  AUDIT_METHOD_FILTER_OPTIONS,
+  AUDIT_MODEL_FILTER_OPTIONS,
+  AUDIT_STATUS_FILTER_OPTIONS,
+  type AuditLogFilters,
+} from '@/composables/useAuditLog'
 
 const props = defineProps<{
   modelValue?: AuditLogFilters
@@ -125,8 +138,9 @@ const emit = defineEmits<{
   (event: 'reset'): void
 }>()
 
-const METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE']
-const STATUSES = ['SUCCESS', 'FAILURE', 'DENIED']
+const MODEL_OPTIONS = AUDIT_MODEL_FILTER_OPTIONS
+const METHOD_OPTIONS = AUDIT_METHOD_FILTER_OPTIONS
+const STATUS_OPTIONS = AUDIT_STATUS_FILTER_OPTIONS
 
 interface UserOption {
   value: number | string
