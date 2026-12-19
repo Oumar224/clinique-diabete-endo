@@ -4,35 +4,18 @@ import { ipcInvoke } from '@/utils/ipc'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
-export interface FormFieldValidator {
-  type: string
-  params?: any
-}
+import type { ClinicalFormField, ClinicalFormSchemaV2 } from '@/utils/clinicalFormSchema'
 
-export interface FormFieldSchema {
-  key: string
-  type: 'text' | 'textarea' | 'number' | 'date' | 'select' | 'radio' | 'checkbox' | 'autocomplete' | 'static' | 'repeatable'
-  label: string
-  required?: boolean
-  defaultValue?: any
-  options?: { label: string; value: any }[]
-  validators?: FormFieldValidator[]
-  placeholder?: string
-  helpText?: string
-  conditional?: { field: string; value: any }
-  layout?: { width: number }
-  /** Blank forms: inert text for `static` fields. */
-  text?: string
-  /** Blank forms: nested fields for `repeatable` groups. */
-  fields?: FormFieldSchema[]
-}
+/** Kept as aliases so existing imports keep working. */
+export type { ClinicalFormField as FormFieldSchema, ClinicalFormSchemaV2, FormFieldValidator } from '@/utils/clinicalFormSchema'
 
 export interface ClinicalDocumentTypeDTO {
   id: string
   code: string
   label: string
   description?: string
-  formSchema: FormFieldSchema[]
+  /** Legacy flat fields or schema v2 (inheritance / tabs / custom fields). */
+  formSchema: ClinicalFormField[] | ClinicalFormSchemaV2
   category: string
   isActive: boolean
   acteIdDeclenche?: number | null
@@ -40,6 +23,8 @@ export interface ClinicalDocumentTypeDTO {
   acteCode?: string | null
   prixUnitaire?: number | null
   contactTypes?: string[]
+  /** Services associated with this type (contact auto-detection). */
+  serviceIds?: number[]
 }
 
 // ─── Internal raw DTO matching the backend shape ────────────────────────────

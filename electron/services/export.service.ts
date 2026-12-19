@@ -18,7 +18,7 @@ import { PatientEntity } from '../entities/patient.entity'
 import { AdministrativeDocumentService } from './administrative-document.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -76,6 +76,37 @@ const CRC_GESTA_OPTIONS: CrhDiabeteOptions = {
   docTitle: 'DOSSIER PATIENTE EN PARCOURS DE SOINS DE DIABÈTE GESTATIONNEL / DIABÈTE & GROSSESSE',
   docRefPrefix: 'CDE-CRG',
   typeLabel: 'CRG',
+}
+
+// Routes d'export par type de document : orientation vers le bon moteur
+// et options de rendu dérivées du schéma formSchema (hiddenTabs).
+const CLINICAL_EXPORT_ROUTES: Record<string, { renderer: 'crh' | 'crcObesite' | 'crcGesta'; baseOptions: CrhDiabeteOptions }> = {
+  CRH_DIABETE: { renderer: 'crh', baseOptions: {} },
+  CRC_DIABETE: { renderer: 'crh', baseOptions: CRC_DIABETE_OPTIONS },
+  CRH_CARDIO: { renderer: 'crh', baseOptions: {} },
+  CRH_ENDO: { renderer: 'crh', baseOptions: {} },
+  CRH_MED_GEN: { renderer: 'crh', baseOptions: {} },
+  CRC_CARDIO: { renderer: 'crh', baseOptions: CRC_DIABETE_OPTIONS },
+  CRC_ENDO: { renderer: 'crh', baseOptions: CRC_DIABETE_OPTIONS },
+  CRC_MED_GEN: { renderer: 'crh', baseOptions: CRC_DIABETE_OPTIONS },
+  CRC_OBESITE: { renderer: 'crcObesite', baseOptions: CRC_OBESITE_OPTIONS },
+  CRC_GESTA: { renderer: 'crcGesta', baseOptions: CRC_GESTA_OPTIONS },
+}
+
+// Options d'export déduites à partir du schéma formSchema (hiddenTabs)
+function resolveExportOptions(base: CrhDiabeteOptions, formSchema: unknown): CrhDiabeteOptions {
+  const options: CrhDiabeteOptions = { ...base }
+  if (formSchema && typeof formSchema === 'object' && !Array.isArray(formSchema)) {
+    const resolved = resolveClinicalFormSchema(formSchema)
+    if (resolved?.hiddenTabs) {
+      if (resolved.hiddenTabs.includes('ficheDiabete')) options.showFicheDiabete = false
+      if (resolved.hiddenTabs.includes('evolution')) options.showEvolution = false
+    }
+    if (resolved?.customFields?.length) {
+      options.customFields = resolved.customFields
+    }
+  }
+  return options
 }
 
 // CRH/CRC @page margins declared in export-templates.ts (mm): top 18mm, bottom 22mm, left/right 15mm.
@@ -733,26 +764,28 @@ export class ExportService {
     const doc = await this.clinicalDocumentService.getDocumentById(documentId)
     if (!doc) throw new Error('Document introuvable')
 
-    if (doc.documentTypeCode === 'CRH_DIABETE') {
-      const { html } = await this.buildCrhDiabeteHtml(doc.id!)
-      return { html, isCrh: true }
-    }
-    if (doc.documentTypeCode === 'CRC_DIABETE') {
-      const { html } = await this.buildCrhDiabeteHtml(doc.id!, CRC_DIABETE_OPTIONS)
-      return { html, isCrh: true }
-    }
-    if (doc.documentTypeCode === 'CRC_OBESITE') {
-      const { html } = await this.buildCrcObesiteHtml(doc.id!, CRC_OBESITE_OPTIONS)
-      return { html, isCrh: true }
-    }
-    if (doc.documentTypeCode === 'CRC_GESTA') {
-      const { html } = await this.buildCrcGestaHtml(doc.id!, CRC_GESTA_OPTIONS)
-      return { html, isCrh: true }
-    }
-
+    // Récupérer le type de document pour résolution du schéma (hiddenTabs)
     const docType = doc.documentTypeId
       ? await this.clinicalDocumentService.getDocumentTypeById(doc.documentTypeId)
       : null
+
+    const route = doc.documentTypeCode ? CLINICAL_EXPORT_ROUTES[doc.documentTypeCode] : undefined
+    if (route) {
+      // Dériver les options d'affichage depuis le schéma formSchema (hiddenTabs)
+      const options = resolveExportOptions(route.baseOptions, docType?.formSchema)
+      if (route.renderer === 'crh') {
+        const { html } = await this.buildCrhDiabeteHtml(doc.id!, options)
+        return { html, isCrh: true }
+      } else if (route.renderer === 'crcObesite') {
+        const { html } = await this.buildCrcObesiteHtml(doc.id!, options)
+        return { html, isCrh: true }
+      } else {
+        const { html } = await this.buildCrcGestaHtml(doc.id!, options)
+        return { html, isCrh: true }
+      }
+    }
+
+    // générique : document non configuré via le routage
     const formData = doc.formData ? JSON.parse(doc.formData) : {}
     const pid = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
     const { patient, hospital, logo } = await this.patientExportService.enrich(pid)
@@ -765,7 +798,7 @@ export class ExportService {
 
     const html = generateClinicalDocumentHtml({
       title: doc.title || docType?.label || 'Document clinique',
-      formSchema: (docType?.formSchema ?? []) as any,
+      formSchema: docType?.formSchema ?? [],
       formData,
       patient,
       hospital: hospital as any,

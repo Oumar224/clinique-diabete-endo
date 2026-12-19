@@ -3,19 +3,77 @@ import { container } from 'tsyringe'
 import { RemoteSyncService } from '../automerge/remote-sync.service'
 import { DEFAULT_SERVER_URL } from '../automerge/sync-config'
 
+interface SyncAuditInput {
+  model: string
+  method: 'read' | 'write' | 'action'
+  channel: string
+  actionLabel: string
+  status: 'success' | 'error'
+  errorMessage?: string
+  durationMs: number
+}
+
+async function recordSyncAudit(input: SyncAuditInput): Promise<void> {
+  try {
+    // Import paresseux : évite de charger la chaîne base de données/tsyringe
+    // au simple enregistrement des handlers (et dans les tests unitaires).
+    const { AuditLogService } = await import('../services/audit-log.service')
+    await container.resolve(AuditLogService).record(input)
+  } catch (error) {
+    console.warn('[CDE][AUDIT] Journal indisponible (sync) :', error instanceof Error ? error.message : String(error))
+  }
+}
+
+/**
+ * Enregistre un canal de synchronisation en l'instrumentant dans le journal
+ * d'audit (ces canaux n'utilisent pas `createHandler`).
+ */
+function handleSyncChannel(
+  channel: string,
+  method: 'read' | 'write' | 'action',
+  handler: (event: Electron.IpcMainInvokeEvent, params?: any) => Promise<unknown> | unknown,
+): void {
+  ipcMain.handle(channel, async (event, params) => {
+    const startedAt = Date.now()
+    try {
+      const result = await handler(event, params)
+      await recordSyncAudit({
+        model: 'sync',
+        method,
+        channel,
+        actionLabel: channel,
+        status: 'success',
+        durationMs: Date.now() - startedAt,
+      })
+      return result
+    } catch (error) {
+      await recordSyncAudit({
+        model: 'sync',
+        method,
+        channel,
+        actionLabel: channel,
+        status: 'error',
+        errorMessage: error instanceof Error ? error.message : String(error),
+        durationMs: Date.now() - startedAt,
+      })
+      throw error
+    }
+  })
+}
+
 export function registerSyncHandlers(): void {
-  ipcMain.handle('sync:configure-session', (_event, { userId, role }: { userId: number | string; role?: string }) => {
+  handleSyncChannel('sync:configure-session', 'write', (_event, { userId, role }: { userId: number | string; role?: string }) => {
     const service = container.resolve(RemoteSyncService)
     service.configureSession(userId, role)
     return true
   })
 
-  ipcMain.handle('sync:status', async () => {
+  handleSyncChannel('sync:status', 'read', async () => {
     const service = container.resolve(RemoteSyncService)
     return service.getStatus()
   })
 
-  ipcMain.handle('sync:start', async (_event, serverUrl?: string) => {
+  handleSyncChannel('sync:start', 'action', async (_event, serverUrl?: string) => {
     const service = container.resolve(RemoteSyncService)
     if (serverUrl && serverUrl !== DEFAULT_SERVER_URL) {
       console.warn(`[Sync] Ignoring renderer-supplied server URL '${serverUrl}'; using default '${DEFAULT_SERVER_URL}'`)
@@ -24,7 +82,7 @@ export function registerSyncHandlers(): void {
     return service.getStatus()
   })
 
-  ipcMain.handle('sync:stop', async () => {
+  handleSyncChannel('sync:stop', 'action', async () => {
     const service = container.resolve(RemoteSyncService)
     await service.stop()
     return service.getStatus()

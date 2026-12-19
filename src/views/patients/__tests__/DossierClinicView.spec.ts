@@ -1462,5 +1462,117 @@ describe('DossierClinicView', () => {
     })
   })
 
+  // -----------------------------------------------------------------------
+  // Auto resolution CS/Hospi — "Nouveau Document" type dialog
+  // -----------------------------------------------------------------------
+  describe('auto resolution of document type from active encounter', () => {
+    const catalog = () => [
+      makeDocumentType({
+        id: 'dt-crc-cardio',
+        code: 'CRC_CARDIO',
+        label: 'CRC Cardio',
+        category: 'Consultation',
+        contactTypes: ['consultation'],
+        serviceIds: [1],
+        isActive: true,
+      }),
+      makeDocumentType({
+        id: 'dt-crc-endo',
+        code: 'CRC_ENDO',
+        label: 'CRC Endo',
+        category: 'Consultation',
+        contactTypes: ['consultation'],
+        serviceIds: [2],
+        isActive: true,
+      }),
+      makeDocumentType({
+        id: 'dt-crh-endo',
+        code: 'CRH_ENDO',
+        label: 'CRH Endo',
+        category: 'Hospitalisation',
+        contactTypes: ['hospitalisation'],
+        serviceIds: [2],
+        isActive: true,
+      }),
+    ]
+
+    async function mountAndOpenDialog(encounter: ReturnType<typeof makeEncounter>, types = catalog()) {
+      state.documents = []
+      state.documentTypes = types
+      mockListEncountersByPatient.mockResolvedValue([encounter])
+
+      const wrapper = mount(DossierClinicView, { global: { stubs } })
+      await nextTick()
+      await waitForData()
+      await nextTick()
+
+      const newBtn = wrapper.findAll('button.el-button').find(b => b.text().trim() === 'Nouveau Document')
+      expect(newBtn).toBeTruthy()
+      await newBtn!.trigger('click')
+      await nextTick()
+      return wrapper
+    }
+
+    it('preselects CRC_CARDIO for a cardiology consultation', async () => {
+      const wrapper = await mountAndOpenDialog(
+        makeEncounter({ contact_type: 'consultation', service_id: 1 }),
+      )
+
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crc-cardio')
+      const select = wrapper.find('.el-dialog .el-select')
+      expect((select.element as HTMLSelectElement).value).toBe('dt-crc-cardio')
+    })
+
+    it('preselects CRH_ENDO for an endocrinology hospitalisation', async () => {
+      const wrapper = await mountAndOpenDialog(
+        makeEncounter({ contact_type: 'hospitalisation', service_id: 2 }),
+      )
+
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crh-endo')
+    })
+
+    it('preserves the user override when another type is selected', async () => {
+      const wrapper = await mountAndOpenDialog(
+        makeEncounter({ contact_type: 'consultation', service_id: 1 }),
+      )
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crc-cardio')
+
+      const select = wrapper.find('.el-dialog .el-select')
+      await select.setValue('dt-crc-endo')
+      await nextTick()
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crc-endo')
+
+      // Updating the active encounter while the dialog is open must not clobber the user's choice.
+      wrapper.vm.activeContact = makeEncounter({ contact_type: 'consultation', service_id: 1, id: 77 })
+      await nextTick()
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crc-endo')
+    })
+
+    it('does not preselect when the encounter service is unknown (manual choice preserved)', async () => {
+      const wrapper = await mountAndOpenDialog(
+        makeEncounter({ contact_type: 'consultation', service_id: 999 }),
+      )
+
+      expect(wrapper.vm.selectedTypeId).toBe('')
+      const createBtn = wrapper.findAll('button.el-button').find(b => b.text().trim() === 'Créer')
+      expect(createBtn!.attributes('disabled')).toBeDefined()
+    })
+
+    it('re-resolves on reopen after the dialog close reset', async () => {
+      const wrapper = await mountAndOpenDialog(
+        makeEncounter({ contact_type: 'hospitalisation', service_id: 2 }),
+      )
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crh-endo')
+
+      wrapper.vm.showTypeDialog = false
+      await nextTick()
+      expect(wrapper.vm.selectedTypeId).toBe('')
+
+      wrapper.vm.showTypeDialog = true
+      await nextTick()
+      expect(wrapper.vm.selectedTypeId).toBe('dt-crh-endo')
+    })
+  })
+
 
 })

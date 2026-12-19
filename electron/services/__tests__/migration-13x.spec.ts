@@ -1,0 +1,172 @@
+import 'reflect-metadata'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import path from 'node:path'
+import fs from 'node:fs'
+import os from 'node:os'
+import { Kysely, sql } from 'kysely'
+import { NodeSqliteDialect } from '../../driver/node-sqlite-dialect'
+import {
+  up as up132,
+  down as down132,
+} from '../../migrations/132-add-clinical-document-type-matching'
+import {
+  up as up133,
+  down as down133,
+} from '../../migrations/133-seed-clinical-form-schemas'
+
+async function columnsOf(db: Kysely<any>, table: string): Promise<string[]> {
+  const res = await sql<{ name: string }>`SELECT name FROM pragma_table_info(${table})`.execute(db)
+  return res.rows.map(r => r.name)
+}
+
+describe('Migrations 132 & 133', () => {
+  let db: Kysely<any>
+  let dir: string
+
+  beforeEach(async () => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-m13x-'))
+    db = new Kysely<any>({ dialect: new NodeSqliteDialect(path.join(dir, 't.db')) })
+    await sql`
+      CREATE TABLE clinical_document_types (
+        id TEXT PRIMARY KEY,
+        code TEXT NOT NULL UNIQUE,
+        label TEXT NOT NULL,
+        description TEXT,
+        form_schema TEXT NOT NULL DEFAULT '[]',
+        category TEXT NOT NULL,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        acte_id_declenche INTEGER,
+        contact_types TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT DEFAULT (datetime('now'))
+      )
+    `.execute(db)
+    await sql`
+      CREATE TABLE services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        code TEXT,
+        description TEXT,
+        duration INTEGER NOT NULL DEFAULT 30,
+        color TEXT DEFAULT '#0E5C5B',
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT DEFAULT (datetime('now'))
+      )
+    `.execute(db)
+  })
+
+  afterEach(async () => {
+    await db.destroy().catch(() => {})
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('132 ajoute service_ids de façon idempotente et down la retire', async () => {
+    expect(await columnsOf(db, 'clinical_document_types')).not.toContain('service_ids')
+    await up132(db)
+    await up132(db) // idempotent
+    expect(await columnsOf(db, 'clinical_document_types')).toContain('service_ids')
+
+    const row = await sql<{ dflt: string | null }>`
+      SELECT dflt_value AS dflt FROM pragma_table_info('clinical_document_types')
+      WHERE name = 'service_ids'
+    `.execute(db)
+    expect(row.rows[0]?.dflt).toContain('[]')
+
+    await down132(db)
+    expect(await columnsOf(db, 'clinical_document_types')).not.toContain('service_ids')
+  })
+
+  it('133 seed les schémas de base seulement s’ils sont vides', async () => {
+    await up132(db)
+    const custom = JSON.stringify({
+      version: 2,
+      tabs: [{ key: 'admission', title: 'Admission', sections: [{ key: 's', fields: [] }] }],
+      customFields: [{ key: 'custom', label: 'Custom', type: 'text' }],
+    })
+    await sql`
+      INSERT INTO clinical_document_types (id, code, label, form_schema, category)
+      VALUES ('CRH_DIABETE', 'CRH_DIABETE', 'CRH', ${custom}, 'hospitalization'),
+             ('CRC_DIABETE', 'CRC_DIABETE', 'CRC', '[]', 'consultation')
+    `.execute(db)
+
+    await up133(db)
+
+    const rows = await sql<{ code: string; form_schema: string }>`
+      SELECT code, form_schema FROM clinical_document_types WHERE code IN ('CRH_DIABETE', 'CRC_DIABETE')
+    `.execute(db)
+    const map = new Map(rows.rows.map(r => [r.code, r.form_schema]))
+    expect(map.get('CRH_DIABETE')).toBe(custom)
+    const crc = JSON.parse(map.get('CRC_DIABETE')!)
+    expect(crc.version).toBe(2)
+    expect(Array.isArray(crc.tabs)).toBe(true)
+  })
+
+  it('133 insère les 6 variantes avec extends/hiddenTabs/contact_types/category', async () => {
+    await up132(db)
+    await up133(db)
+    await up133(db) // idempotent
+
+    const res = await sql<any>`
+      SELECT code, form_schema, category, contact_types FROM clinical_document_types
+      WHERE code IN ('CRH_CARDIO', 'CRH_ENDO', 'CRH_MED_GEN', 'CRC_CARDIO', 'CRC_ENDO', 'CRC_MED_GEN')
+    `.execute(db)
+    expect(res.rows).toHaveLength(6)
+    const map = new Map(res.rows.map((r: any) => [r.code, r]))
+
+    const crhCardio = map.get('CRH_CARDIO')
+    const crhSchema = JSON.parse(crhCardio.form_schema)
+    expect(crhSchema.extends).toBe('CRH_DIABETE')
+    expect(crhSchema.hiddenTabs).toContain('ficheDiabete')
+    expect(crhCardio.category).toBe('hospitalization')
+    expect(JSON.parse(crhCardio.contact_types)).toEqual(['hospitalisation'])
+
+    const crcCardio = map.get('CRC_CARDIO')
+    const crcSchema = JSON.parse(crcCardio.form_schema)
+    expect(crcSchema.extends).toBe('CRC_DIABETE')
+    expect(crcSchema.hiddenTabs).toContain('evolution')
+    expect(crcCardio.category).toBe('consultation')
+    expect(JSON.parse(crcCardio.contact_types)).toEqual(['consultation'])
+
+    const crhMedGen = map.get('CRH_MED_GEN')
+    expect(JSON.parse(crhMedGen.form_schema).hiddenTabs).toContain('ficheDiabete')
+  })
+
+  it('133 mappe service_ids quand le service existe et reste tolérant sinon', async () => {
+    await sql`INSERT INTO services (name, code) VALUES ('Cardiologie', 'CARDIO')`.execute(db)
+    await up132(db)
+    await up133(db)
+
+    const rows = await sql<{ code: string; service_ids: string }>`
+      SELECT code, service_ids FROM clinical_document_types
+      WHERE code IN ('CRH_CARDIO', 'CRC_CARDIO', 'CRH_ENDO')
+    `.execute(db)
+    const map = new Map(rows.rows.map(r => [r.code, JSON.parse(r.service_ids)]))
+
+    const svc = await sql<{ id: number }>`SELECT id FROM services WHERE name = 'Cardiologie'`.execute(db)
+    const cardioId = svc.rows[0].id
+    expect(map.get('CRH_CARDIO')).toEqual([cardioId])
+    expect(map.get('CRC_CARDIO')).toEqual([cardioId])
+    expect(map.get('CRH_ENDO')).toEqual([])
+  })
+
+  it('133 down supprime les variantes et restaure les schémas seedés', async () => {
+    await up132(db)
+    await sql`
+      INSERT INTO clinical_document_types (id, code, label, form_schema, category)
+      VALUES ('CRH_DIABETE', 'CRH_DIABETE', 'CRH', '[]', 'hospitalization')
+    `.execute(db)
+    await up133(db)
+    await down133(db)
+
+    const variants = await sql<{ code: string }>`
+      SELECT code FROM clinical_document_types
+      WHERE code IN ('CRH_CARDIO', 'CRH_ENDO', 'CRH_MED_GEN', 'CRC_CARDIO', 'CRC_ENDO', 'CRC_MED_GEN')
+    `.execute(db)
+    expect(variants.rows).toHaveLength(0)
+
+    const base = await sql<{ form_schema: string }>`
+      SELECT form_schema FROM clinical_document_types WHERE code = 'CRH_DIABETE'
+    `.execute(db)
+    expect(base.rows[0]?.form_schema).toBe('[]')
+  })
+})

@@ -83,10 +83,11 @@ export function registerClinicalDocumentHandlers() {
     code: string
     label: string
     description?: string | null
-    formSchema: any[]
+    formSchema: any[] | { version: 2; extends?: string; hiddenTabs?: string[]; tabs?: any[]; customFields?: any[] }
     category: string
     acteIdDeclenche?: number | null
     contactTypes?: string[]
+    serviceIds?: number[]
   }) => {
     return await container.resolve(ClinicalDocumentService).createDocumentType(dto)
   })
@@ -97,11 +98,12 @@ export function registerClinicalDocumentHandlers() {
     code?: string
     label?: string
     description?: string | null
-    formSchema?: any[]
+    formSchema?: any[] | { version: 2; extends?: string; hiddenTabs?: string[]; tabs?: any[]; customFields?: any[] }
     category?: string
     acteIdDeclenche?: number | null
     isActive?: boolean
     contactTypes?: string[]
+    serviceIds?: number[]
   }) => {
     return await container.resolve(ClinicalDocumentService).updateDocumentType(dto.id, dto)
   })

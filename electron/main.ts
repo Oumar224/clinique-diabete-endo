@@ -5,6 +5,7 @@ import { container } from 'tsyringe'
 import { autoUpdater } from 'electron-updater'
 import { AppDatabaseDatasource } from './sqlite-data-source'
 import { registerAllHandlers } from './handlers'
+import { AuditLogService } from './services/audit-log.service'
 import { LogoService } from './services/logo.service'
 import { AutomergeSyncService } from './automerge/automerge-sync.service'
 import { RemoteSyncService } from './automerge/remote-sync.service'
@@ -165,6 +166,13 @@ app.whenReady().then(async () => {
     )
     app.quit()
     return
+  }
+
+  try {
+    const auditLogService = container.resolve(AuditLogService)
+    auditLogService.startAutoPurge()
+  } catch (error) {
+    console.error('[CDE] Audit log auto-purge initialization error:', error)
   }
 
   try {

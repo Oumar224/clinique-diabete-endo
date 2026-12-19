@@ -153,6 +153,20 @@
               </el-button>
             </div>
 
+            <!-- Nested group of fields (schema v2) -->
+            <div
+              v-else-if="field.type === 'group'"
+              class="dynamic-form__group"
+            >
+              <h4 v-if="field.label" class="dynamic-form__group-title">{{ field.label }}</h4>
+              <DynamicFormRenderer
+                :schema="field.fields ?? []"
+                :model-value="localFormData"
+                :disabled="disabled"
+                @update:model-value="mergeNestedData"
+              />
+            </div>
+
             <!-- Help text -->
             <span
               v-if="field.helpText"
@@ -214,30 +228,40 @@ watch(
   { deep: true },
 )
 
+/** Read a value from the model using a dot-path (`a.b.c`). */
+function getValueByPath(data: Record<string, any>, path: string): any {
+  if (!path) return undefined
+  if (!path.includes('.')) return data[path]
+  return path.split('.').reduce<any>((acc, part) => (
+    acc == null ? undefined : acc[part]
+  ), data)
+}
+
 // Filter schema: only show fields whose conditions are met
 const visibleSchema = computed(() => {
   return props.schema.filter((field) => {
     if (!field.conditional) return true
-    const condVal = localFormData.value[field.conditional.field]
+    const condVal = getValueByPath(localFormData.value, field.conditional.field)
     return condVal === field.conditional.value
   })
 })
 
 function buildRules(field: FormFieldSchema): any[] {
   const rules: any[] = []
+  const label = field.label || field.key
   if (field.required) {
     if (field.type === 'textarea') {
       rules.push({
         required: true,
-        message: `${field.label} est requis`,
+        message: `${label} est requis`,
         trigger: 'blur',
         validator: (_rule: any, value: any, callback: ValidatorCallback) => {
-          if (isRichTextEmpty(value)) callback(new Error(`${field.label} est requis`))
+          if (isRichTextEmpty(value)) callback(new Error(`${label} est requis`))
           else callback()
         },
       })
     } else {
-      rules.push({ required: true, message: `${field.label} est requis`, trigger: 'blur' })
+      rules.push({ required: true, message: `${label} est requis`, trigger: 'blur' })
     }
   }
   if (field.validators) {
@@ -318,11 +342,26 @@ function withCheckboxModels(
 ): Record<string, any> {
   const result: Record<string, any> = { ...data }
   for (const field of schema) {
-    if (field.type !== 'checkbox') continue
-    if (Array.isArray(result[field.key])) continue
-    result[field.key] = Array.isArray(field.defaultValue) ? [...field.defaultValue] : []
+    if (field.type === 'checkbox') {
+      if (!Array.isArray(result[field.key])) {
+        result[field.key] = Array.isArray(field.defaultValue) ? [...field.defaultValue] : []
+      }
+    } else if (field.type === 'group' || field.type === 'repeatable') {
+      // Nested schemas share the same model; seed their checkbox keys too.
+      const nested = withCheckboxModels(result, field.fields ?? [])
+      for (const key of Object.keys(nested)) {
+        if (result[key] === undefined) result[key] = nested[key]
+      }
+    }
   }
   return result
+}
+
+/** Merge values emitted by a nested `group` renderer back into the model. */
+function mergeNestedData(value: Record<string, any>): void {
+  for (const [key, fieldValue] of Object.entries(value ?? {})) {
+    localFormData.value[key] = fieldValue
+  }
 }
 
 function repeatableRows(key: string): Record<string, any>[] {
@@ -416,5 +455,18 @@ defineExpose({ validate, resetValidation, formRef })
   border-radius: 4px;
   padding: 8px;
   margin-bottom: 8px;
+}
+
+.dynamic-form__group {
+  width: 100%;
+  border-left: 2px solid var(--el-border-color-light);
+  padding-left: 12px;
+}
+
+.dynamic-form__group-title {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 8px;
+  color: var(--el-text-color-primary);
 }
 </style>

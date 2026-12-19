@@ -163,6 +163,12 @@ export const routes: RouteRecordRaw[] = [
         meta: { roles: ['ADMIN'] },
       },
       {
+        path: 'journal-activite',
+        name: 'audit-log',
+        component: () => import('@/views/AuditLogView.vue'),
+        meta: { roles: ['ADMIN'], title: "Journal d'activité" },
+      },
+      {
         path: 'parametres',
         name: 'settings',
         component: () => import('@/views/SettingsView.vue'),

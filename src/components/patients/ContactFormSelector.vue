@@ -22,6 +22,35 @@
       </el-select>
     </div>
 
+    <!-- Auto-resolved document type (preselected, user can change it) -->
+    <div class="contact-form-selector__filter">
+      <div class="contact-form-selector__filter-label">
+        Type de document
+      </div>
+      <el-select
+        v-model="selectedTypeId"
+        placeholder="Sélectionner un type"
+        filterable
+        style="width: 320px"
+        @change="handleTypeSelectionChange"
+      >
+        <el-option
+          v-for="dt in filteredDocumentTypes"
+          :key="dt.id"
+          :label="dt.label"
+          :value="dt.id"
+        />
+      </el-select>
+      <el-button
+        type="primary"
+        :disabled="!selectedTypeId"
+        :loading="creatingId === selectedTypeId"
+        @click="handleCreate()"
+      >
+        {{ creatingId === selectedTypeId ? 'Création...' : 'Créer' }}
+      </el-button>
+    </div>
+
     <!-- Loading state -->
     <div v-if="loadingTypes" class="contact-form-selector__loading">
       <el-skeleton :rows="6" animated />
@@ -107,7 +136,13 @@ import { useClinicalDocuments, type ClinicalDocumentTypeDTO } from '@/composable
 import { useMedicalServices } from '@/composables/useMedicalServices'
 import { useAuth } from '@/composables/useAuth'
 import { useCurrencies } from '@/composables/useCurrencies'
-import { useEncounters } from '@/composables/useEncounters'
+import { useEncounters, type EncounterDto } from '@/composables/useEncounters'
+import {
+  isClinicalDocumentTypeActive,
+  resolveClinicalDocumentTypeForEncounter,
+  resolveEncounterServiceId,
+  supportsClinicalContactType,
+} from '@/utils/clinicalDocumentTypeResolver'
 
 const props = defineProps<{
   contactId: string
@@ -141,24 +176,39 @@ const allDocumentTypes = ref<ClinicalDocumentTypeDTO[]>([])
 const loadingTypes = ref(false)
 const creatingId = ref<string | null>(null)
 const contactType = ref<string>('')
+const detectedEncounter = ref<EncounterDto | null>(null)
+const selectedTypeId = ref('')
+const userSelectedType = ref(false)
+
+// Document types allowed by the optional code restriction and active status.
+const codeRestrictedDocumentTypes = computed(() => {
+  const codes = props.filterCodes
+  const activeTypes = allDocumentTypes.value.filter(isClinicalDocumentTypeActive)
+  if (!codes || codes.length === 0) return activeTypes
+  return activeTypes.filter(dt => codes.includes(dt.code))
+})
+
+// Single source of truth for the auto-selected document type.
+const resolvedDocumentType = computed(() =>
+  resolveClinicalDocumentTypeForEncounter(detectedEncounter.value, codeRestrictedDocumentTypes.value),
+)
+
+function applyResolvedDocumentType(force = false): void {
+  if (!force && userSelectedType.value) return
+  selectedTypeId.value = resolvedDocumentType.value?.id ?? ''
+}
+
+function handleTypeSelectionChange(): void {
+  userSelectedType.value = true
+}
 
 // Filter document types based on contact_type using DB-driven contactTypes array
 const filteredDocumentTypes = computed(() => {
-  const byContactType = (() => {
-    const ct = contactType.value
-    if (!ct) return allDocumentTypes.value
-
-    return allDocumentTypes.value.filter(dt => {
-      const supported = dt.contactTypes
-      if (!supported || supported.length === 0) return true
-      return supported.includes(ct)
-    })
-  })()
-
-  // Optional code restriction (ex: onglets Fiches / Lettres du dossier clinic)
-  const codes = props.filterCodes
-  if (!codes || codes.length === 0) return byContactType
-  return byContactType.filter(dt => codes.includes(dt.code))
+  const ct = contactType.value
+  if (!ct) return codeRestrictedDocumentTypes.value
+  return codeRestrictedDocumentTypes.value.filter(dt =>
+    supportsClinicalContactType(dt, ct),
+  )
 })
 
 // Group document types by category, optionally filtered by service
@@ -202,13 +252,17 @@ watch(() => props.contactId, async (newId) => {
 async function autoDetectService() {
   try {
     const encounter = await getEncounter(Number(props.contactId))
-    if (encounter?.service_id) {
-      selectedServiceId.value = encounter.service_id
-    }
-    if (encounter?.contact_type) {
-      contactType.value = encounter.contact_type
-    }
+    detectedEncounter.value = encounter
+    selectedServiceId.value = resolveEncounterServiceId(encounter) ?? undefined
+    contactType.value = encounter?.contact_type ?? ''
+    userSelectedType.value = false
+    applyResolvedDocumentType(true)
   } catch {
+    detectedEncounter.value = null
+    selectedServiceId.value = undefined
+    contactType.value = ''
+    userSelectedType.value = false
+    applyResolvedDocumentType(true)
     // Silent fallback — user will pick manually
   }
 }
@@ -217,6 +271,7 @@ async function loadDocumentTypes() {
   loadingTypes.value = true
   try {
     allDocumentTypes.value = await fetchDocumentTypesWithPricing()
+    applyResolvedDocumentType()
     // Auto-open first category
     if (allDocumentTypes.value.length > 0 && openCategories.value.length === 0) {
       const cats = new Set(allDocumentTypes.value.map(d => d.category || 'Autres'))
@@ -227,7 +282,15 @@ async function loadDocumentTypes() {
   }
 }
 
-async function handleCreate(docType: ClinicalDocumentTypeDTO) {
+async function handleCreate(docType?: ClinicalDocumentTypeDTO) {
+  const targetType =
+    docType
+    ?? filteredDocumentTypes.value.find(dt => dt.id === selectedTypeId.value)
+    ?? resolvedDocumentType.value
+  if (!targetType) return
+  if (docType) userSelectedType.value = true
+  selectedTypeId.value = targetType.id
+
   // Check contact expiration
   if (isContactExpired.value) {
     ElMessageBox.alert(
@@ -241,12 +304,12 @@ async function handleCreate(docType: ClinicalDocumentTypeDTO) {
     return
   }
 
-  creatingId.value = docType.id
+  creatingId.value = targetType.id
   const serviceId = selectedServiceId.value?.toString() ?? ''
   const createdBy = user.value?.id?.toString() ?? ''
 
   const result = await createDocumentWithActe(
-    docType.id,
+    targetType.id,
     props.contactId,
     serviceId,
     createdBy,
@@ -256,7 +319,7 @@ async function handleCreate(docType: ClinicalDocumentTypeDTO) {
     const acteMsg = result.acteId
       ? ` + Acte lié${result.prixUnitaire != null ? ` (${formatPrice(result.prixUnitaire)})` : ''}`
       : ''
-    ElMessage.success(`Document "${docType.label}" créé${acteMsg}`)
+    ElMessage.success(`Document "${targetType.label}" créé${acteMsg}`)
     emit('document-created', result.document.id)
   }
 

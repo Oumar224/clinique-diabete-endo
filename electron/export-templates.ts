@@ -1,5 +1,107 @@
 import { roleLabel } from './utils/role-labels'
 import { commandeStatutLabel } from './utils/commande-statut'
+import type { ClinicalFormField, ClinicalFormSchemaV2, FormFieldSchema, ClinicalFormTab } from './dto/clinical-document-type.dto'
+import { CLINICAL_FORM_BASE_SCHEMAS } from './migrations/lib/clinical-form-schemas'
+
+/**
+ * Résout un schéma v2 : héritage `extends`, onglets masqués `hiddenTabs` et
+ * champs personnalisés. Fonction pure partagée par le service d'export afin
+ * d'éviter toute duplication de logique de schéma (le moteur UI a la sienne).
+ */
+export function resolveClinicalFormSchema(
+  schema: unknown,
+  baseSchemas: Record<string, ClinicalFormSchemaV2> = CLINICAL_FORM_BASE_SCHEMAS,
+  seen: Set<string> = new Set(),
+): ClinicalFormSchemaV2 | null {
+  if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return null
+  const raw = schema as Partial<ClinicalFormSchemaV2>
+  if (raw.version !== 2) return null
+
+  const hiddenTabs = new Set(raw.hiddenTabs ?? [])
+  const ext = raw.extends
+  let baseTabs: ClinicalFormTab[] = []
+  if (ext && !seen.has(ext)) {
+    const base = baseSchemas[ext]
+    if (base) {
+      const resolvedBase = resolveClinicalFormSchema(base, baseSchemas, new Set([...seen, ext]))
+      baseTabs = resolvedBase?.tabs ?? []
+    }
+  }
+
+  const ownTabs: ClinicalFormTab[] = Array.isArray(raw.tabs) ? raw.tabs : []
+  const ownKeys = new Set(ownTabs.map((tab) => tab.key))
+  const mergedTabs = [...baseTabs.filter((tab) => !ownKeys.has(tab.key)), ...ownTabs]
+  const visibleTabs = mergedTabs.filter((tab) => !hiddenTabs.has(tab.key))
+
+  return {
+    version: 2,
+    extends: ext,
+    hiddenTabs: [...hiddenTabs],
+    tabs: visibleTabs,
+    customFields: Array.isArray(raw.customFields) ? raw.customFields : [],
+  }
+}
+
+/** Aplatit les champs d'un schéma résolu pour le générateur HTML générique. */
+export function clinicalSchemaToFields(schema: ClinicalFormSchemaV2): ClinicalFormField[] {
+  const fields: ClinicalFormField[] = []
+  for (const tab of schema.tabs ?? []) {
+    for (const section of tab.sections ?? []) {
+      if (Array.isArray(section.fields)) fields.push(...section.fields)
+    }
+  }
+  if (Array.isArray(schema.customFields)) fields.push(...schema.customFields)
+  return fields
+}
+
+function formatCustomFieldValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
+  if (Array.isArray(value)) {
+    if (value.length === 0) return '—'
+    return value.map((item) => formatCustomFieldValue(item)).join('<br>')
+  }
+  if (typeof value === 'object') {
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== null && v !== undefined && v !== '')
+    if (entries.length === 0) return '—'
+    return entries
+      .map(([k, v]) => `<strong>${escapeHtml(k)} :</strong> ${formatCustomFieldValue(v)}`)
+      .join('<br>')
+  }
+  return escapeHtml(String(value))
+}
+
+/**
+ * Rend génériquement les champs personnalisés (schéma v2 `customFields`)
+ * dans un bloc HTML, pour les gabarits riches CRH/CRC. Retourne une chaîne
+ * vide lorsqu'aucun champ personnalisé n'est défini.
+ */
+export function generateCustomFieldsSectionHtml(
+  fields: ClinicalFormField[] | undefined,
+  data: Record<string, any> | undefined,
+): string {
+  if (!Array.isArray(fields) || fields.length === 0) return ''
+  const source = data ?? {}
+  const rows = fields
+    .filter((field) => field && field.key)
+    .map((field) => {
+      const label = escapeHtml(field.label || field.key)
+      const value = formatCustomFieldValue(source[field.key])
+      return `<div class="crh-field"><span class="crh-label">${label}</span><span class="crh-value">${value}</span></div>`
+    })
+    .join('\n    ')
+  if (!rows) return ''
+  return `
+<!-- CHAMPS PERSONNALISÉS -->
+<div class="crh-section">
+  <div class="crh-section-title">CHAMPS PERSONNALISÉS</div>
+  <div class="crh-section-content">
+    ${rows}
+  </div>
+</div>
+`
+}
 
 /** Single source for HTML detection — mirrors `src/utils/rich-text.ts:isHtml` */
 function isHtml(value: string | null | undefined): boolean {
@@ -409,6 +511,12 @@ export interface CrhDiabeteOptions {
   docRefPrefix?: string
   /** Override the short type label used in "XXX éditée le" (default: "CRH") */
   typeLabel?: string
+  /** Masque la section "7. DIABÈTE" (dérivé de `hiddenTabs: ['ficheDiabete']`). Défaut: true. */
+  showFicheDiabete?: boolean
+  /** Masque la section "11. ÉVOLUTION ET AVIS" (dérivé de `hiddenTabs: ['evolution']`). Défaut: true. */
+  showEvolution?: boolean
+  /** Champs personnalisés du schéma v2, rendus génériquement dans le PDF. */
+  customFields?: ClinicalFormField[]
 }
 
 export interface SoinsOrdonnanceItem {
@@ -1370,6 +1478,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
   </div>
 </div>
 
+${options?.showFicheDiabete !== false ? `
 <!-- 7. DIABÈTE -->
 <div class="crh-section">
   <div class="crh-section-title">7. DIABÈTE</div>
@@ -1397,7 +1506,7 @@ ${hasText(ficheDiabete.tabacCommentaire) ? `<div class="crh-para"><strong>Tabac 
 ${hasText(ficheDiabete.substanceCommentaire) ? `<div class="crh-para"><strong>Substance – commentaire :</strong><br><div class="crh-rich">${richHtml(ficheDiabete.substanceCommentaire)}</div></div>` : ''}
 ` : ''}
   </div>
-</div>
+</div>` : ''}
 
 <!-- 8. TRAITEMENT À L'ENTRÉE -->
 <div class="crh-section">
@@ -1466,6 +1575,7 @@ ${(bilanInitial as any).vitalSignsHistory?.length ? `
   </div>
 </div>
 
+${options?.showEvolution !== false ? `
 <!-- 11. ÉVOLUTION ET AVIS -->
 <div class="crh-section">
   <div class="crh-section-title">11. ÉVOLUTION ET AVIS</div>
@@ -1480,7 +1590,7 @@ ${(bilanInitial as any).vitalSignsHistory?.length ? `
     ${(evolutionAvisHtml || evolutionAvisRange)
       ? `<div class="crh-ord-subtitle">Avis${evolutionAvisRange}</div>${evolutionAvisHtml}` : ''}
   </div>
-</div>
+</div>` : ''}
 
 <!-- 12. CONCLUSION À L'ENTRÉE -->
 <div class="crh-section">
@@ -1520,6 +1630,7 @@ ${ordonnanceHtml}
 </div>
 
 ${annexeHtml}
+${generateCustomFieldsSectionHtml(options?.customFields, data)}
 <!-- SIGNATURES -->
 <div class="signature-block">
   <div class="signature-col">
@@ -2407,6 +2518,7 @@ export function generateCrcObesiteHtml(
 ${ordonnanceHtml}
 
 ${annexeHtml}
+${generateCustomFieldsSectionHtml(options?.customFields, data)}
 
 <!-- SIGNATURES -->
 <div class="signature-block">
@@ -3293,6 +3405,7 @@ export function generateCrcGestaHtml(
 ${ordonnanceHtml}
 
 ${annexeHtml}
+${generateCustomFieldsSectionHtml(options?.customFields, data)}
 
 <!-- SIGNATURES -->
 <div class="signature-block">
@@ -3374,7 +3487,7 @@ function clinicalTitleBlockHtml(title: string, printedAt: string, printedTime: s
 
 export function generateClinicalDocumentHtml(params: {
   title: string
-  formSchema: { key?: string; name?: string; label: string; type: string; text?: string }[]
+  formSchema: Array<ClinicalFormField | FormFieldSchema> | ClinicalFormSchemaV2
   formData: Record<string, any>
   patient?: { nom?: string; prenom?: string; date_naissance?: string; nip?: string; adresse?: string; region?: string } | null
   hospital?: any
@@ -3383,6 +3496,11 @@ export function generateClinicalDocumentHtml(params: {
   signedByName?: string
 }): string {
   const { title, formSchema, formData, patient, hospital, signedAt, signedByName } = params
+
+  // Normalisation du schéma : plat (legacy) ou schéma v2 (héritage / hiddenTabs / customFields)
+  const flatFields: ClinicalFormField[] = Array.isArray(formSchema)
+    ? formSchema as ClinicalFormField[]
+    : clinicalSchemaToFields(resolveClinicalFormSchema(formSchema) ?? { version: 2, tabs: [], customFields: [] })
   const logo = params.logo ?? null
 
   const dateFmt = clinicalDateFmt
@@ -3431,7 +3549,7 @@ export function generateClinicalDocumentHtml(params: {
     return escapeHtml(str)
   }
 
-  const fieldsHtml = formSchema
+  const fieldsHtml = flatFields
     .map((field) => {
       // Titre de section (champ `static`) : rendu comme un intertitre, pas comme une valeur
       if (field.type === 'static') {

@@ -123,7 +123,7 @@ const previewFields = computed<FormPreviewField[]>(() =>
   props.fields
     .filter(f => f.type !== 'static')
     .map(f => ({
-      label: f.label,
+      label: (f.label ?? f.key) as string,
       value: previewValue(props.modelValue[f.key]),
       key: f.key,
     })),

@@ -220,7 +220,12 @@
       </template>
       <el-form v-else label-position="top">
         <el-form-item label="Type de document">
-          <el-select v-model="selectedTypeId" placeholder="Sélectionner un type" style="width:100%">
+          <el-select
+            v-model="selectedTypeId"
+            placeholder="Sélectionner un type"
+            style="width:100%"
+            @change="handleTypeSelectionChange"
+          >
             <el-option
               v-for="t in filteredByContactTypes"
               :key="t.id"
@@ -320,7 +325,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, inject } from 'vue'
+import { ref, computed, onMounted, nextTick, watch, inject } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Delete, User, Upload, View, ArrowLeft, Close, DocumentChecked, Lock } from '@element-plus/icons-vue'
 import { usePatientContext } from '@/composables/usePatientContext'
@@ -328,6 +333,10 @@ import { useClinicalDocuments, type ClinicalDocumentDTO } from '@/composables/us
 import { useAuth } from '@/composables/useAuth'
 import { useEncounters, type EncounterDto } from '@/composables/useEncounters'
 import { ipcInvoke } from '@/utils/ipc'
+import {
+  resolveClinicalDocumentTypeForEncounter,
+  supportsClinicalContactType,
+} from '@/utils/clinicalDocumentTypeResolver'
 import { useUsers, getUserDisplayName } from '@/composables/useUsers'
 import ClinicalDocForm from '@/components/patients/ClinicalDocForm.vue'
 import ImportDocumentDialog from '@/components/patients/ImportDocumentDialog.vue'
@@ -387,6 +396,47 @@ const fullPageMode = ref(false)
 const showTypeDialog = ref(false)
 const showImportDialog = ref(false)
 const selectedTypeId = ref('')
+const autoResolvedTypeId = ref('')
+const userOverrodeTypeSelection = ref(false)
+
+function applyAutoSelectedType(): void {
+  const resolved = resolveClinicalDocumentTypeForEncounter(activeContact.value, documentTypes.value)
+  const resolvedId = resolved?.id ?? ''
+  autoResolvedTypeId.value = resolvedId
+  selectedTypeId.value = resolvedId
+}
+
+function handleTypeSelectionChange(): void {
+  if (selectedTypeId.value !== autoResolvedTypeId.value) {
+    userOverrodeTypeSelection.value = true
+  }
+}
+
+watch(showTypeDialog, (isOpen) => {
+  if (isOpen) {
+    userOverrodeTypeSelection.value = false
+    applyAutoSelectedType()
+  } else {
+    userOverrodeTypeSelection.value = false
+    autoResolvedTypeId.value = ''
+    selectedTypeId.value = ''
+  }
+})
+
+watch(selectedTypeId, (value) => {
+  if (showTypeDialog.value && value !== autoResolvedTypeId.value) {
+    userOverrodeTypeSelection.value = true
+  }
+})
+
+watch(
+  [() => activeContact.value?.id, () => activeContact.value?.service_id, () => activeContact.value?.contact_type, documentTypes],
+  () => {
+    if (showTypeDialog.value && !userOverrodeTypeSelection.value) {
+      applyAutoSelectedType()
+    }
+  },
+)
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 const filterSource = ref<'all' | 'created' | 'imported'>('all')
@@ -433,11 +483,7 @@ const filteredDocuments = computed(() => {
 const filteredByContactTypes = computed(() => {
   const ct = activeContact.value?.contact_type
   if (!ct) return documentTypes.value
-  return documentTypes.value.filter(dt => {
-    const supported = dt.contactTypes
-    if (!supported || supported.length === 0) return true
-    return supported.includes(ct)
-  })
+  return documentTypes.value.filter(dt => supportsClinicalContactType(dt, ct))
 })
 
 const contactTypeLabel = computed(() => {

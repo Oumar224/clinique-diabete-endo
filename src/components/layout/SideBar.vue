@@ -162,6 +162,14 @@
             </span>
             <span class="sidebar__menu-item-label">Utilisateurs</span>
           </div>
+
+          <!-- Journal d'activité (ADMIN only) -->
+          <div v-if="user?.role === 'ADMIN'" class="sidebar__menu-item" :class="{'sidebar__menu-item--active': activeRoute === '/app/journal-activite'}" @click="router.push('/app/journal-activite')">
+            <span class="sidebar__menu-item-icon">
+              <svg width="15" height="15" viewBox="0 0 15 15" fill="none"><rect x="2" y="1.5" width="11" height="12" rx="1" stroke="currentColor" stroke-width="0.9" fill="currentColor" fill-opacity="0.1"/><path d="M5.5 1.5V0.5H9.5V1.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 5H10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 7.5H10.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/><path d="M4.5 10H8.5" stroke="currentColor" stroke-width="0.9" stroke-linecap="round"/></svg>
+            </span>
+            <span class="sidebar__menu-item-label">Journal d'activité</span>
+          </div>
         </template>
 
       </div>

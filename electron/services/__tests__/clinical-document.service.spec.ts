@@ -45,14 +45,15 @@ describe('ClinicalDocumentService', () => {
 
     await sql`
       CREATE TABLE IF NOT EXISTS clinical_document_types (
-        id          TEXT PRIMARY KEY,
-        code        TEXT NOT NULL UNIQUE,
-        label       TEXT NOT NULL,
-        description TEXT,
-        form_schema TEXT NOT NULL,
-        category    TEXT NOT NULL CHECK(category IN ('consultation','lab','delivery','other')),
-        is_active   INTEGER NOT NULL DEFAULT 1,
-        created_at  TEXT DEFAULT (datetime('now'))
+        id                  TEXT PRIMARY KEY,
+        code                TEXT NOT NULL UNIQUE,
+        label               TEXT NOT NULL,
+        description         TEXT,
+        form_schema         TEXT NOT NULL,
+        category            TEXT NOT NULL CHECK(category IN ('consultation','lab','delivery','other')),
+        is_active           INTEGER NOT NULL DEFAULT 1,
+        service_ids         TEXT NOT NULL DEFAULT '[]',
+        created_at          TEXT DEFAULT (datetime('now'))
       )
     `.execute(db)
 

@@ -6,7 +6,7 @@ import type { DB } from '../entities/database'
 import { ClinicalDocumentEntity } from '../entities/clinical-document.entity'
 import type { ClinicalDocumentDTO } from '../dto/clinical-document.dto'
 import { ClinicalDocumentTypeEntity } from '../entities/clinical-document-type.entity'
-import type { ClinicalDocumentTypeDTO } from '../dto/clinical-document-type.dto'
+import type { ClinicalDocumentTypeDTO, ClinicalFormSchemaV2 } from '../dto/clinical-document-type.dto'
 import { validateForeignKeys } from './utils/fk-validator'
 import { entityEventBus } from '../automerge/event-bus'
 
@@ -69,6 +69,7 @@ export class ClinicalDocumentService {
         'clinical_document_types.created_at',
         'clinical_document_types.acte_id_declenche',
         'clinical_document_types.contact_types',
+        'clinical_document_types.service_ids',
         'medical_acts.label as acte_label',
         'medical_acts.code as acte_code',
         'config_tarifs.prix_unitaire',
@@ -107,10 +108,11 @@ export class ClinicalDocumentService {
     code: string
     label: string
     description?: string | null
-    formSchema: any[]
+    formSchema: any[] | ClinicalFormSchemaV2
     category: string
     acteIdDeclenche?: number | null
     contactTypes?: string[]
+    serviceIds?: number[]
   }): Promise<ClinicalDocumentTypeDTO> {
     const id = crypto.randomUUID()
     const now = new Date().toISOString()
@@ -126,6 +128,7 @@ export class ClinicalDocumentService {
         category: dto.category,
         acte_id_declenche: dto.acteIdDeclenche ?? undefined,
         contact_types: JSON.stringify(dto.contactTypes ?? []),
+        service_ids: JSON.stringify(dto.serviceIds ?? []),
         is_active: 1,
         created_at: now,
       })
@@ -140,11 +143,12 @@ export class ClinicalDocumentService {
     code?: string
     label?: string
     description?: string | null
-    formSchema?: any[]
+    formSchema?: any[] | ClinicalFormSchemaV2
     category?: string
     acteIdDeclenche?: number | null
     isActive?: boolean
     contactTypes?: string[]
+    serviceIds?: number[]
   }): Promise<ClinicalDocumentTypeDTO> {
     const existing = await this.db
       .selectFrom('clinical_document_types')
@@ -163,6 +167,7 @@ export class ClinicalDocumentService {
     if (dto.acteIdDeclenche !== undefined) updateData.acte_id_declenche = dto.acteIdDeclenche
     if (dto.isActive !== undefined) updateData.is_active = dto.isActive ? 1 : 0
     if (dto.contactTypes !== undefined) updateData.contact_types = JSON.stringify(dto.contactTypes)
+    if (dto.serviceIds !== undefined) updateData.service_ids = JSON.stringify(dto.serviceIds)
 
     if (Object.keys(updateData).length > 0) {
       await this.db
@@ -214,6 +219,7 @@ export class ClinicalDocumentService {
         'clinical_document_types.created_at',
         'clinical_document_types.acte_id_declenche',
         'clinical_document_types.contact_types',
+        'clinical_document_types.service_ids',
         'medical_acts.label as acte_label',
         'medical_acts.code as acte_code',
         'config_tarifs.prix_unitaire',

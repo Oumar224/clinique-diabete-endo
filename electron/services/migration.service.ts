@@ -122,6 +122,9 @@ import * as SeedBlankFormTemplates from '../migrations/127-seed-blank-form-templ
 import * as CreateAdministrativeDocuments from '../migrations/128-create-administrative-documents'
 import * as SeedAdministrativeDocumentTypes from '../migrations/129-seed-administrative-document-types'
 import * as FuseBlankFormsIntoClinicalDocuments from '../migrations/130-fuse-blank-forms-into-clinical-documents'
+import * as CreateAuditLogs from '../migrations/131-create-audit-logs'
+import * as AddClinicalDocumentTypeMatching from '../migrations/132-add-clinical-document-type-matching'
+import * as SeedClinicalFormSchemas from '../migrations/133-seed-clinical-form-schemas'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -247,6 +250,9 @@ export const MIGRATIONS: Record<string, Migration> = {
   '128-create-administrative-documents': CreateAdministrativeDocuments,
   '129-seed-administrative-document-types': SeedAdministrativeDocumentTypes,
   '130-fuse-blank-forms-into-clinical-documents': FuseBlankFormsIntoClinicalDocuments,
+  '131-create-audit-logs': CreateAuditLogs,
+  '132-add-clinical-document-type-matching': AddClinicalDocumentTypeMatching,
+  '133-seed-clinical-form-schemas': SeedClinicalFormSchemas,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

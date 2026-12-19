@@ -67,9 +67,26 @@
 
     <!-- Document with known type -->
     <template v-else-if="documentType">
-      <!-- CRH Diabète: dedicated form -->
+      <!-- Schema v2: unique dynamic engine, selected by schema (not by code) -->
+      <DynamicClinicalForm
+        v-if="useDynamic"
+        v-model="localFormData"
+        :readonly="readonly"
+        :resigning="document.status === 'signed'"
+        :contact-id="document.contactId"
+        :contact-display="contactDisplay"
+        :document-id="document.id"
+        :document-created-at="document.createdAt"
+        :hide-header="hideHeader"
+        :document-type="documentType"
+        @save="handleSave"
+        @sign="$emit('sign')"
+        @close="$emit('close')"
+      />
+
+      <!-- Legacy fallback: dedicated forms kept until their schema is migrated -->
       <CrhDiabeteForm
-        v-if="documentType.code === 'CRH_DIABETE'"
+        v-else-if="documentType.code === 'CRH_DIABETE'"
         v-model="localFormData"
         :readonly="readonly"
         :resigning="document.status === 'signed'"
@@ -131,9 +148,9 @@
         @close="$emit('close')"
       />
 
-      <!-- Ordonnance Libre: dedicated form -->
+      <!-- Ordonnance Libre: dedicated form while its schema is not migrated -->
       <OrdonnanceLibreForm
-        v-else-if="documentType.code === 'ORDONNANCE_LIBRE'"
+        v-else-if="documentType.code === 'ORDONNANCE_LIBRE' && !useDynamic"
         :document="document"
         :document-type="documentType"
         :readonly="readonly"
@@ -312,6 +329,8 @@ import CrcDiabeteForm from './CrcDiabeteForm.vue'
 import CrcObesiteForm from './CrcObesiteForm.vue'
 import CrcGestaForm from './CrcGestaForm.vue'
 import OrdonnanceLibreForm from './OrdonnanceLibreForm.vue'
+import DynamicClinicalForm from './DynamicClinicalForm.vue'
+import { isV2Schema } from '@/utils/clinicalFormSchema'
 
 const props = defineProps<{
   document: ClinicalDocumentDTO | null
@@ -330,6 +349,9 @@ const emit = defineEmits<{
 const localFormData = ref<Record<string, any>>({})
 const saving = ref(false)
 const signing = ref(false)
+
+/** Schema v2 documents are rendered by the single dynamic engine. */
+const useDynamic = computed(() => isV2Schema(props.documentType?.formSchema))
 
 const { openPdf } = useClinicalDocuments()
 const { activePatient, age } = usePatientContext()
@@ -352,7 +374,8 @@ const AUTO_FILL_KEYS: ReadonlySet<string> = new Set([
 
 /** Schéma réellement rendu : les champs auto-récupérables en sont retirés. */
 const visibleFormSchema = computed<FormFieldSchema[]>(() => {
-  const schema = props.documentType?.formSchema ?? []
+  const raw = props.documentType?.formSchema
+  const schema: FormFieldSchema[] = Array.isArray(raw) ? raw : []
   return schema
     .map(f => {
       if (AUTO_FILL_KEYS.has(f.key)) return null
@@ -380,7 +403,8 @@ function computeImc(poids: any, taille: any): number | undefined {
 function applyAutofill() {
   if (props.readonly) return
   const patient = activePatient.value
-  const schemaKeys = new Set((props.documentType?.formSchema ?? []).map(f => f.key))
+  const rawSchema = props.documentType?.formSchema
+  const schemaKeys = new Set((Array.isArray(rawSchema) ? rawSchema : []).map(f => f.key))
   if (schemaKeys.size === 0) return
 
   const fullName = patient ? `${patient.prenom ?? ''} ${patient.nom ?? ''}`.trim() : ''
