@@ -131,6 +131,7 @@ import * as SeedCrLaboCrHdj from '../migrations/136-seed-cr-labo-crhdj'
 import * as AppointmentEmailIngestion from '../migrations/137-appointment-email-ingestion'
 import * as CreateInternalAlerts from '../migrations/138-create-internal-alerts'
 import * as CreateDocumentDeliveries from '../migrations/139-create-document-deliveries'
+import * as AppointmentEmailSentMode from '../migrations/140-appointment-email-sent-mode'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -265,6 +266,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '137-appointment-email-ingestion': AppointmentEmailIngestion,
   '138-create-internal-alerts': CreateInternalAlerts,
   '139-create-document-deliveries': CreateDocumentDeliveries,
+  '140-appointment-email-sent-mode': AppointmentEmailSentMode,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

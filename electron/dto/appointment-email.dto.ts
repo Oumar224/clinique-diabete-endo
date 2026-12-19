@@ -1,5 +1,7 @@
 /** Contrats de configuration et de résultat de l'ingestion e-mail des RDV (Lot 5). */
 
+export type AppointmentEmailSourceMode = 'inbox' | 'sent'
+
 export interface AppointmentEmailConfig {
   enabled: boolean
   host: string
@@ -12,6 +14,10 @@ export interface AppointmentEmailConfig {
   folder: string
   pollIntervalMinutes: number
   senderFilter: string
+  /** 'inbox' = messages reçus ; 'sent' = messages envoyés depuis la boîte clinique. */
+  sourceMode: AppointmentEmailSourceMode
+  /** Mots-clés d'objet (séparés par des virgules) pour ne cibler que les messages du formulaire. */
+  subjectFilter: string
   markRead: boolean
 }
 
@@ -26,6 +32,8 @@ export interface AppointmentEmailConfigInput {
   folder?: string
   pollIntervalMinutes?: number
   senderFilter?: string
+  sourceMode?: AppointmentEmailSourceMode
+  subjectFilter?: string
   markRead?: boolean
 }
 

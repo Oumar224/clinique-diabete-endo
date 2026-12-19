@@ -25,6 +25,8 @@ const SETTINGS_KEYS = {
   folder: 'appointment_email_imap_folder',
   pollInterval: 'appointment_email_poll_interval_minutes',
   senderFilter: 'appointment_email_sender_filter',
+  sourceMode: 'appointment_email_source_mode',
+  subjectFilter: 'appointment_email_subject_filter',
   markRead: 'appointment_email_mark_read',
   lastPollAt: 'appointment_email_last_poll_at',
 } as const
@@ -216,6 +218,43 @@ function extractSenderIdentity(parsed: { from?: any }): { address: string; name:
   }
 }
 
+function normalizeText(value: unknown): string {
+  return String(value ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+}
+
+function matchesSubjectFilter(subject: string | null | undefined, filter: string): boolean {
+  const tokens = String(filter ?? '').split(/[,;\n]/).map(t => normalizeText(t).trim()).filter(Boolean)
+  if (tokens.length === 0) return true
+  const normalized = normalizeText(subject)
+  return tokens.some(token => normalized.includes(token))
+}
+
+function extractRecipientIdentity(parsed: { to?: any }): { address: string; name: string } {
+  const to = parsed.to
+  if (!to) return { address: '', name: '' }
+  const rawList = Array.isArray(to)
+    ? to
+    : Array.isArray(to?.value)
+      ? to.value
+      : [to]
+  for (const entry of rawList) {
+    if (!entry) continue
+    if (typeof entry === 'string') {
+      const match = entry.match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/)
+      if (match) return { address: match[0], name: '' }
+    } else if (entry.address) {
+      return { address: String(entry.address).trim(), name: String(entry.name ?? '').trim() }
+    } else if (Array.isArray(entry.group)) {
+      const found = extractRecipientIdentity({ to: entry.group })
+      if (found.address) return found
+    }
+  }
+  return { address: '', name: '' }
+}
+
 function matchesSenderFilter(fromAddress: string, fromName: string, filter: string): boolean {
   const tokens = String(filter ?? '').split(/[,;\n]/).map(token => token.trim().toLowerCase()).filter(Boolean)
   if (tokens.length === 0) return true
@@ -265,6 +304,8 @@ export class AppointmentEmailService {
       folder: settings[SETTINGS_KEYS.folder] || 'INBOX',
       pollIntervalMinutes: Number.isFinite(interval) && interval >= 1 ? Math.trunc(interval) : 5,
       senderFilter: settings[SETTINGS_KEYS.senderFilter] ?? '',
+      sourceMode: settings[SETTINGS_KEYS.sourceMode] === 'sent' ? 'sent' : 'inbox',
+      subjectFilter: settings[SETTINGS_KEYS.subjectFilter] ?? '',
       markRead: parseBool(settings[SETTINGS_KEYS.markRead]),
     }
   }
@@ -288,6 +329,16 @@ export class AppointmentEmailService {
     if (enabled && (!host || !user)) {
       throw new Error('Hôte et utilisateur IMAP requis pour activer la relève automatique.')
     }
+    const sourceMode = input.sourceMode !== undefined
+      ? (input.sourceMode === 'sent' ? 'sent' : 'inbox')
+      : current.sourceMode
+    if (input.sourceMode !== undefined && !['inbox', 'sent'].includes(String(input.sourceMode))) {
+      throw new Error('Mode de source e-mail invalide (inbox ou sent).')
+    }
+    const subjectFilter = input.subjectFilter !== undefined ? String(input.subjectFilter).trim() : current.subjectFilter
+    if (enabled && sourceMode === 'sent' && !subjectFilter) {
+      throw new Error('Renseignez au moins un mot-clé d’objet (ex. rendez-vous) pour filtrer les messages envoyés.')
+    }
 
     const entries: Array<[string, string]> = [
       [SETTINGS_KEYS.enabled, enabled ? '1' : '0'],
@@ -298,6 +349,8 @@ export class AppointmentEmailService {
       [SETTINGS_KEYS.folder, (input.folder !== undefined ? String(input.folder).trim() : current.folder) || 'INBOX'],
       [SETTINGS_KEYS.pollInterval, String(interval)],
       [SETTINGS_KEYS.senderFilter, input.senderFilter !== undefined ? String(input.senderFilter).trim() : current.senderFilter],
+      [SETTINGS_KEYS.sourceMode, sourceMode],
+      [SETTINGS_KEYS.subjectFilter, subjectFilter],
       [SETTINGS_KEYS.markRead, (input.markRead !== undefined ? Boolean(input.markRead) : current.markRead) ? '1' : '0'],
     ]
     if (input.password !== undefined && String(input.password).length > 0) {
@@ -315,6 +368,7 @@ export class AppointmentEmailService {
 
   private async resolveConnectionConfig(override?: AppointmentEmailConfigInput): Promise<{
     host: string; port: number; secure: boolean; user: string; password: string; folder: string; markRead: boolean
+    sourceMode: 'inbox' | 'sent'; subjectFilter: string
   }> {
     const settings = await this.readSettings()
     const storedPassword = settings[SETTINGS_KEYS.password] ?? ''
@@ -326,11 +380,13 @@ export class AppointmentEmailService {
     const password = override?.password ? String(override.password) : storedPassword
     const folder = (override?.folder !== undefined ? String(override.folder).trim() : settings[SETTINGS_KEYS.folder]) || 'INBOX'
     const markRead = override?.markRead !== undefined ? Boolean(override.markRead) : parseBool(settings[SETTINGS_KEYS.markRead])
+    const sourceMode: 'inbox' | 'sent' = (override?.sourceMode ?? settings[SETTINGS_KEYS.sourceMode]) === 'sent' ? 'sent' : 'inbox'
+    const subjectFilter = (override?.subjectFilter !== undefined ? String(override.subjectFilter).trim() : (settings[SETTINGS_KEYS.subjectFilter] ?? ''))
     if (!host) throw new Error('Hôte IMAP manquant.')
     if (!user) throw new Error('Utilisateur IMAP manquant.')
     if (!password) throw new Error('Mot de passe IMAP manquant.')
     if (!Number.isFinite(port) || port < 1 || port > 65535) throw new Error('Port IMAP invalide.')
-    return { host, port, secure, user, password, folder, markRead }
+    return { host, port, secure, user, password, folder, markRead, sourceMode, subjectFilter }
   }
 
   private createClient(config: { host: string; port: number; secure: boolean; user: string; password: string }): ImapFlow {
@@ -631,17 +687,31 @@ export class AppointmentEmailService {
             const parsed = await simpleParser(message.source as Buffer)
             const sender = extractSenderIdentity(parsed)
             const bodyText = parsed.text || (typeof parsed.html === 'string' ? stripHtml(parsed.html) : '')
+            const subject = parsed.subject ?? null
+            const isSentMode = connection.sourceMode === 'sent'
+            if (connection.subjectFilter && !matchesSubjectFilter(subject, connection.subjectFilter)) {
+              continue
+            }
+            let inputFrom = sender.address
+            let inputSenderName = sender.name
+            if (isSentMode) {
+              // Messages envoyés par la clinique : le patient est le destinataire (« À »).
+              const recipient = extractRecipientIdentity(parsed as any)
+              if (!recipient.address) continue
+              inputFrom = recipient.address
+              inputSenderName = recipient.name
+            }
             const outcome = await this.ingestParsedEmail(
               {
                 messageId: parsed.messageId || (message.uid != null ? `imap:${connection.user}:${connection.folder}:${message.uid}` : null),
-                from: sender.address,
-                senderName: sender.name,
-                subject: parsed.subject ?? null,
+                from: inputFrom,
+                senderName: inputSenderName,
+                subject,
                 text: bodyText,
                 html: typeof parsed.html === 'string' ? parsed.html : null,
                 receivedAt: parsed.date ?? null,
               },
-              { senderFilter: config.senderFilter },
+              isSentMode ? {} : { senderFilter: config.senderFilter },
             )
             if (outcome.status === 'duplicate') continue
             result.processed += 1

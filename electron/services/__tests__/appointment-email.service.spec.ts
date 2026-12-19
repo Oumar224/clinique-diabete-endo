@@ -190,6 +190,46 @@ describe('AppointmentEmailService — configuration et ingestion', () => {
     await expect(service.saveConfig({ enabled: true, host: '', user: '' })).rejects.toThrow(/Hôte et utilisateur/)
   })
 
+  it('supporte le mode « messages envoyés » avec filtre d’objet obligatoire', async () => {
+    await expect(service.saveConfig({
+      enabled: true,
+      host: 'imap.gmail.com',
+      user: 'clinique@example.com',
+      password: 'secret',
+      sourceMode: 'sent',
+      subjectFilter: '',
+    })).rejects.toThrow(/mot-clé d’objet/)
+
+    await service.saveConfig({
+      enabled: true,
+      host: 'imap.gmail.com',
+      user: 'clinique@example.com',
+      password: 'secret',
+      sourceMode: 'sent',
+      subjectFilter: 'rendez-vous, rdv',
+      folder: 'Sent',
+    })
+    const config = await service.getConfig()
+    expect(config.sourceMode).toBe('sent')
+    expect(config.subjectFilter).toBe('rendez-vous, rdv')
+    expect(config.folder).toBe('Sent')
+  })
+
+  it('rapproche le patient par e-mail destinataire en mode envoyé', async () => {
+    await sql`INSERT INTO patient (nom, prenom, telephone, email) VALUES ('Diallo', 'Aïssatou', '620123456', 'aissatou@example.com')`.execute(db)
+    const outcome = await service.ingestParsedEmail({
+      messageId: '<sent-1@clinique>',
+      from: 'aissatou@example.com',
+      senderName: 'Aïssatou Diallo',
+      subject: 'Confirmation de votre demande de rendez-vous',
+      text: 'Bonjour Aïssatou, votre demande de rendez-vous a bien été reçue. Date souhaitée : 15/03/2026 à 10h30. Téléphone : 620123456.',
+    })
+    expect(outcome.status).toBe('created')
+    expect(outcome.patientId).toBe(1)
+    expect(createdAppointments[0].date).toBe('2026-03-15')
+    expect(createdAppointments[0].time).toBe('10:30')
+  })
+
   it('crée un rendez-vous « à confirmer » et rapproche le patient par téléphone', async () => {
     await sql`INSERT INTO patient (nom, prenom, telephone, email) VALUES ('Diallo', 'Aïssatou', '620123456', 'aissatou@example.com')`.execute(db)
     const outcome = await service.ingestParsedEmail({

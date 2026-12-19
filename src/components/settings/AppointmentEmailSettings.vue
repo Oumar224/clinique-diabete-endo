@@ -6,8 +6,10 @@
           Rendez-vous reçus par e-mail (site WordPress)
         </h2>
         <p class="aes__hint">
-          Le formulaire de contact du site envoie un e-mail à une boîte dédiée. L'application relève cette boîte en IMAP
-          et crée automatiquement les demandes de rendez-vous (statut « à confirmer ») dans le planning.
+          L'application relève une boîte IMAP (celle de la clinique) et crée automatiquement les demandes de rendez-vous
+          (statut « à confirmer ») dans le planning. Deux cas : soit le formulaire envoie une copie à la clinique
+          (messages reçus), soit le site envoie l'e-mail au patient depuis la boîte de la clinique (messages envoyés —
+          choisissez alors le dossier « Éléments envoyés / Sent » et filtrez par objet).
         </p>
       </div>
     </header>
@@ -47,11 +49,39 @@
 
       <el-row :gutter="16">
         <el-col :span="8">
+          <el-form-item label="Source des messages">
+            <el-select v-model="form.sourceMode" style="width: 100%" data-test="source-mode">
+              <el-option label="Messages reçus (copie à la clinique)" value="inbox" />
+              <el-option label="Messages envoyés (le site écrit au patient)" value="sent" />
+            </el-select>
+          </el-form-item>
+        </el-col>
+        <el-col :span="8">
+          <el-form-item label="Filtre par objet (mots-clés séparés par des virgules)">
+            <el-input
+              v-model="form.subjectFilter"
+              :placeholder="form.sourceMode === 'sent' ? 'Obligatoire : ex. rendez-vous, rdv, contact' : 'Facultatif : ex. rendez-vous'"
+              data-test="subject-filter"
+            />
+          </el-form-item>
+        </el-col>
+        <el-col :span="8">
+          <el-form-item label="Dossier IMAP">
+            <el-input
+              v-model="form.folder"
+              :placeholder="form.sourceMode === 'sent' ? 'Éléments envoyés / Sent / INBOX.Sent' : 'INBOX'"
+            />
+          </el-form-item>
+        </el-col>
+      </el-row>
+
+      <el-row :gutter="16">
+        <el-col :span="8">
           <el-form-item label="Utilisateur (adresse e-mail)">
             <el-input v-model="form.user" placeholder="contact@clinique.com" autocomplete="off" />
           </el-form-item>
         </el-col>
-        <el-col :span="8">
+        <el-col :span="12">
           <el-form-item label="Mot de passe / mot de passe d'application">
             <el-input
               v-model="form.password"
@@ -60,11 +90,6 @@
               autocomplete="new-password"
               :placeholder="hasPassword ? 'Mot de passe enregistré — laisser vide pour conserver' : 'Mot de passe IMAP'"
             />
-          </el-form-item>
-        </el-col>
-        <el-col :span="4">
-          <el-form-item label="Dossier">
-            <el-input v-model="form.folder" placeholder="INBOX" />
           </el-form-item>
         </el-col>
         <el-col :span="4">
@@ -92,6 +117,10 @@
         </el-col>
       </el-row>
 
+      <p v-if="form.sourceMode === 'sent'" class="aes__note aes__note--warn">
+        Mode « messages envoyés » : renseignez le dossier « Éléments envoyés / Sent » de la boîte clinique et au moins
+        un mot-clé d'objet. Seuls les messages dont l'objet contient un de ces mots-clés créeront un rendez-vous.
+      </p>
       <div class="aes__actions">
         <el-button type="primary" :loading="saving" data-test="save" @click="onSave">
           Enregistrer
@@ -198,6 +227,8 @@ interface EmailConfig {
   folder: string
   pollIntervalMinutes: number
   senderFilter: string
+  sourceMode: 'inbox' | 'sent'
+  subjectFilter: string
   markRead: boolean
 }
 
@@ -251,6 +282,8 @@ const form = reactive({
   folder: 'INBOX',
   pollIntervalMinutes: 5,
   senderFilter: '',
+  sourceMode: 'inbox' as 'inbox' | 'sent',
+  subjectFilter: '',
   markRead: false,
 })
 
@@ -265,6 +298,8 @@ function applyConfig(config: EmailConfig): void {
   form.folder = config.folder || 'INBOX'
   form.pollIntervalMinutes = config.pollIntervalMinutes || 5
   form.senderFilter = config.senderFilter || ''
+  form.sourceMode = config.sourceMode === 'sent' ? 'sent' : 'inbox'
+  form.subjectFilter = config.subjectFilter || ''
   form.markRead = Boolean(config.markRead)
 }
 
@@ -304,6 +339,8 @@ function payload() {
     folder: form.folder,
     pollIntervalMinutes: form.pollIntervalMinutes,
     senderFilter: form.senderFilter,
+    sourceMode: form.sourceMode,
+    subjectFilter: form.subjectFilter,
     markRead: form.markRead,
   }
 }
@@ -427,6 +464,15 @@ onMounted(async () => {
 .aes__meta {
   color: var(--cde-muted);
   font-size: 12px;
+}
+
+.aes__note--warn {
+  margin: 0 0 10px;
+  padding: 7px 9px;
+  border-radius: 4px;
+  background: #FBF5E6;
+  border: 1px solid #E8D6A8;
+  color: #7A5A12;
 }
 
 .aes__result {
