@@ -331,6 +331,7 @@ import CrcGestaForm from './CrcGestaForm.vue'
 import OrdonnanceLibreForm from './OrdonnanceLibreForm.vue'
 import DynamicClinicalForm from './DynamicClinicalForm.vue'
 import { isV2Schema } from '@/utils/clinicalFormSchema'
+import { isHbA1c, latestBioValue } from '@/utils/bio-results'
 
 const props = defineProps<{
   document: ClinicalDocumentDTO | null
@@ -436,6 +437,36 @@ function applyAutofill() {
     if (value == null || value === '') continue
     const current = localFormData.value[key]
     if (current == null || current === '') localFormData.value[key] = value
+  }
+}
+
+const lettreBilanBioFetched = new Set<string>()
+
+/**
+ * Lettre bilan ophtalmo/cardio : récupère le dernier résultat bio (HbA1c + date
+ * réalisée) pour préremplir les champs, sans écraser une saisie existante.
+ */
+async function applyLettreBilanBioAutofill() {
+  if (props.readonly || props.documentType?.code !== 'lettre-bilan-oph-cardio') return
+  const pid = activePatient.value?.id
+  if (!pid) return
+  const key = String(props.document?.id ?? 'new')
+  if (lettreBilanBioFetched.has(key)) return
+  lettreBilanBioFetched.add(key)
+  try {
+    const results = await ipcInvoke<any[]>('exam-results:list-by-patient', { patientId: pid })
+    const latest = latestBioValue((results ?? []) as any[], (name) => isHbA1c(String(name ?? '')))
+    if (!latest) return
+    const numeric = Number(String(latest.value ?? '').replace(',', '.').trim())
+    if (Number.isFinite(numeric) && (localFormData.value.hba1c == null || localFormData.value.hba1c === '')) {
+      localFormData.value.hba1c = numeric
+    }
+    const rawDate = latest.requestDate || latest.filledAt || latest.createdAt
+    if (rawDate && (localFormData.value.dateRealisee == null || localFormData.value.dateRealisee === '')) {
+      localFormData.value.dateRealisee = String(rawDate).slice(0, 10)
+    }
+  } catch {
+    // silencieux : la saisie manuelle reste possible
   }
 }
 
@@ -585,6 +616,7 @@ watch(
     if (doc) {
       localFormData.value = JSON.parse(JSON.stringify(doc.formData ?? {}))
       applyAutofill()
+      void applyLettreBilanBioAutofill()
       nextTick(() => {
         resetFormValidation()
       })
@@ -600,7 +632,10 @@ watch(
 watch(
   () => props.documentType,
   () => {
-    if (props.document) applyAutofill()
+    if (props.document) {
+      applyAutofill()
+      void applyLettreBilanBioAutofill()
+    }
   },
 )
 

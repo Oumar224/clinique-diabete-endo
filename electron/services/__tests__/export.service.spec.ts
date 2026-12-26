@@ -172,6 +172,30 @@ describe('ExportService CRH/CRC formData override', () => {
     expect(html).not.toContain('class="cde-cover"')
   })
 
+  it('previewHdj génère la fiche HDJ avec calculs et sans page de garde', async () => {
+    const html = await service.previewHdj(undefined, {
+      date: '2026-12-26',
+      taMesures: [{ systolique: 130, diastolique: 85, fc: 76 }],
+      taBrasDroit: 120,
+      taChevilleDroite: 150,
+      'ho_allongée_sys': 120,
+      ho_assise_sys: 145,
+      dernierExamenSang: { date: '2026-12-19', results: [{ parameterName: 'Glycémie', value: '1.2', unit: 'g/L' }] },
+      graphiques: {
+        ta: {
+          title: 'TA moyenne (mmHg)',
+          labels: ['2026-12-26'],
+          series: [{ name: 'TA systolique', color: '#0E6B6A', values: [130] }],
+        },
+      },
+    }, 7)
+    expect(html).toContain('Fiche pratique HDJ')
+    expect(html).not.toContain('class="cde-cover"')
+    expect(html).toContain('Oui') // AOMI suspect IPS 120/150 = 0.8 -> non, HO +25 -> Oui
+    expect(html).toContain('Dernier examen de type sang')
+    expect(html).toContain('<polyline')
+  })
+
   it('previewCrhDiabete uses the provided formData override instead of the stored document formData', async () => {
     const html = await service.previewCrhDiabete('doc-1', OVERRIDE_FORM_DATA)
 

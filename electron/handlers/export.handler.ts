@@ -71,6 +71,14 @@ export function registerExportHandlers(): void {
     return await exportService.previewCrcGesta(params?.documentId ?? null, params?.formData, params?.patientId ?? null, params?.contactId ?? null)
   })
 
+  createHandler('export:hdj-pdf', async (params: CrhDiabeteExportParams) => {
+    return await exportService.exportHdjPdf(params?.documentId ?? null, params?.formData, params?.patientId ?? null, params?.contactId ?? null)
+  })
+
+  createHandler('export:hdj-preview', async (params: CrhDiabeteExportParams) => {
+    return await exportService.previewHdj(params?.documentId ?? null, params?.formData, params?.patientId ?? null, params?.contactId ?? null)
+  })
+
   createHandler('export:patients-list-excel', async (filters?: unknown) => {
     return await exportService.exportPatientsListExcel(filters)
   })

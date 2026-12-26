@@ -136,6 +136,7 @@ import * as CrcHideFicheDiabete from '../migrations/142-crc-hide-fiche-diabete'
 import * as RemovePatientIdentityFromClinicalForms from '../migrations/143-remove-patient-identity-from-clinical-forms'
 import * as ProtocoleInsulineUpdates from '../migrations/144-protocole-insuline-updates'
 import * as OrdonnanceLibreConsignesField from '../migrations/145-ordonnance-libre-consignes-field'
+import * as FichePratiqueHdjDynamicWidget from '../migrations/146-fiche-pratique-hdj-dynamic-widget'
 import * as AddDocumentDeliveryCc from '../migrations/141-add-document-delivery-cc'
 
 export const MIGRATIONS: Record<string, Migration> = {
@@ -277,6 +278,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '143-remove-patient-identity-from-clinical-forms': RemovePatientIdentityFromClinicalForms,
   '144-protocole-insuline-updates': ProtocoleInsulineUpdates,
   '145-ordonnance-libre-consignes-field': OrdonnanceLibreConsignesField,
+  '146-fiche-pratique-hdj-dynamic-widget': FichePratiqueHdjDynamicWidget,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

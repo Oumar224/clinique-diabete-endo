@@ -29,6 +29,7 @@ vi.mock('@/composables/usePatientContext', () => ({
   }),
 }))
 
+import { ipcInvoke } from '@/utils/ipc'
 import DynamicClinicalForm from '../DynamicClinicalForm.vue'
 
 const slotStub = { template: '<div><slot /></div>' }
@@ -384,6 +385,42 @@ describe('DynamicClinicalForm', () => {
     expect(last.dose_6_0).toBe(10.06)
     expect(last.dose_1_1).toBe(4.01)
     expect(last.dose_1_2).toBe(6.01)
+  })
+
+  it('charge les types et résout toutes les sections d’une variante CRH (extends) sans prop types', async () => {
+    const baseType = makeType({
+      code: 'CRH_DIABETE',
+      label: 'CRH Diabète',
+      formSchema: {
+        version: 2,
+        tabs: [
+          { key: 'admission', title: 'Admission', sections: [{ key: 'admissionSection', title: 'Admission', fields: [] }] },
+          { key: 'ficheDiabete', title: 'Fiche Diabète', sections: [{ key: 'diabeteSection', title: 'Diabète', fields: [] }] },
+          { key: 'bilanInitial', title: 'Bilan Initial', sections: [{ key: 'bilanSection', title: 'Bilan Initial', fields: [] }] },
+          { key: 'sortie', title: 'Sortie', sections: [{ key: 'sortieSection', title: 'Sortie', fields: [] }] },
+        ],
+      },
+    })
+    const variantType = makeType({
+      code: 'CRH_MED_GEN',
+      label: 'Compte-Rendu d’Hospitalisation — Médecine générale',
+      formSchema: { version: 2, extends: 'CRH_DIABETE', hiddenTabs: ['ficheDiabete'] },
+    })
+    ;(ipcInvoke as any).mockResolvedValueOnce([baseType, variantType])
+
+    const wrapper = mount(DynamicClinicalForm, {
+      props: { modelValue: {}, readonly: false, documentType: variantType, schema: variantType.formSchema },
+      global: { stubs: { ...EL_STUBS } },
+    })
+    await flushPromises()
+    await nextTick()
+
+    expect(ipcInvoke).toHaveBeenCalledWith('clinical-documents:get-types')
+    expect(wrapper.findAll('.el-tab-pane').map(t => t.attributes('data-name'))).toEqual([
+      'admission', 'bilanInitial', 'sortie',
+    ])
+    expect(wrapper.text()).toContain('Admission')
+    expect(wrapper.text()).not.toContain('Fiche Diabète')
   })
 
   it('ouvre l’aperçu via HtmlPreviewDialog', async () => {

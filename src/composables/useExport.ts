@@ -124,6 +124,10 @@ export function useExport() {
     return invokeExport(exportingPdf, 'export:crc-gesta-pdf', normalizeDiabeteParams(params, formData), "Erreur lors de l'export PDF du CRC Diabète gestationnel")
   }
 
+  async function exportHdjPdf(params: DiabeteExportParams | string, formData?: Record<string, any>): Promise<boolean> {
+    return invokeExport(exportingPdf, 'export:hdj-pdf', normalizeDiabeteParams(params, formData), "Erreur lors de l'export PDF de la fiche HDJ")
+  }
+
   async function exportOrdonnancePdf(patientId: number): Promise<boolean> {
     return invokeExport(exportingPdf, 'export:prescription-pdf', { patientId }, "Erreur lors de l'export PDF de l'ordonnance")
   }
@@ -200,6 +204,7 @@ export function useExport() {
     exportCrcDiabetePdf,
     exportCrcObesitePdf,
     exportCrcGestaPdf,
+    exportHdjPdf,
     exportOrdonnancePdf,
     exportInvoicesExcel,
     exportReceiptPdf,

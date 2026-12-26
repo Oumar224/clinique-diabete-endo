@@ -4337,6 +4337,315 @@ ${params.includeCoverPage ? generateCoverPageHtml({
 </body></html>`
 }
 
+export function generateHdjHtml(params: {
+  formData: Record<string, any>
+  patient: any
+  hospital: any
+  logo?: string | null
+  signedAt?: string
+  signedByName?: string
+}): string {
+  const data = params.formData ?? {}
+  const patient = params.patient ?? {}
+  const hospital = params.hospital ?? {}
+  const esc = (v: any): string => escapeHtml(v == null ? '' : String(v))
+  const num = (v: any): number | null => {
+    if (v === null || v === undefined || v === '') return null
+    const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v)
+    return Number.isFinite(n) ? n : null
+  }
+  const avg = (values: any[]): number | null => {
+    const nums = values.map(num).filter((n): n is number => n !== null)
+    if (nums.length === 0) return null
+    return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 100) / 100
+  }
+  const fmtNum = (v: any): string => {
+    if (v === null || v === undefined || v === '') return '—'
+    return esc(v)
+  }
+  const fmtDate = (v: any): string => {
+    if (!v) return '—'
+    const raw = String(v).slice(0, 10)
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    return m ? m[3] + '/' + m[2] + '/' + m[1] : esc(raw)
+  }
+  const rich = (v: any): string => {
+    const raw = typeof v === 'string' ? v.trim() : ''
+    if (!raw) return ''
+    const html = sanitizeRichHtml(raw)
+    const text = html.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
+    return text ? html : ''
+  }
+  const row = (label: string, value: any): string => {
+    if (value === null || value === undefined || value === '') return ''
+    return '<div class="hdj-field"><span class="hdj-label">' + esc(label) + '</span><span class="hdj-value">' + value + '</span></div>'
+  }
+  const block = (title: string, body: string): string => body.trim()
+    ? '<div class="hdj-block"><div class="hdj-block-title">' + esc(title) + '</div>' + body + '</div>'
+    : ''
+  const richBlock = (title: string, value: any): string => {
+    const html = rich(value)
+    return html ? block(title, '<div class="hdj-rich">' + html + '</div>') : ''
+  }
+
+  const mesures = Array.isArray(data.taMesures) && data.taMesures.length > 0
+    ? data.taMesures
+    : (num(data.taSystolique) !== null || num(data.taDiastolique) !== null || num(data.fc) !== null)
+      ? [{ systolique: data.taSystolique, diastolique: data.taDiastolique, fc: data.fc }]
+      : []
+  const taJour = {
+    systolique: avg(mesures.map((m: any) => m?.systolique)),
+    diastolique: avg(mesures.map((m: any) => m?.diastolique)),
+    fc: avg(mesures.map((m: any) => m?.fc)),
+  }
+  const taHisto = data.taMoyenneHistorique && typeof data.taMoyenneHistorique === 'object'
+    ? data.taMoyenneHistorique
+    : { systolique: null, diastolique: null, fc: null }
+  const imc = num(data.imc) ?? (num(data.poids) !== null && num(data.taille) !== null && Number(data.taille) > 0
+    ? Math.round((Number(data.poids) / Math.pow(Number(data.taille) / 100, 2)) * 10) / 10
+    : null)
+
+  const ips = (bras: any, cheville: any): number | null => {
+    const b = num(bras)
+    const c = num(cheville)
+    if (b === null || c === null || b <= 0 || c <= 0) return null
+    return Math.round((b / c) * 100) / 100
+  }
+  const ipsD = num(data.ipsDroit) ?? ips(data.taBrasDroit, data.taChevilleDroite)
+  const ipsG = num(data.ipsGauche) ?? ips(data.taBrasGauche, data.taChevilleGauche)
+  const ipsVals = [ipsD, ipsG].filter((n): n is number => n !== null)
+  const aomi = String(data.aomiSuspect || (ipsVals.length === 0 ? '' : ipsVals.some(n => n < 0.8) ? 'Oui' : 'Non'))
+
+  const hoPositions = [
+    { label: 'Allongée', sys: data['ho_allongée_sys'], dia: data['ho_allongée_dia'], fc: data['ho_allongée_fc'] },
+    { label: 'Assise', sys: data.ho_assise_sys, dia: data.ho_assise_dia, fc: data.ho_assise_fc },
+    { label: 'Debout 1 min', sys: data.ho_debout1min_sys, dia: data.ho_debout1min_dia, fc: data.ho_debout1min_fc },
+    { label: 'Debout 3 min', sys: data.ho_debout3min_sys, dia: data.ho_debout3min_dia, fc: data.ho_debout3min_fc },
+  ]
+  let hoPresent = ''
+  let hoObservation = ''
+  if (String(data.presenceHo || '') || String(data.observationHo || '')) {
+    hoPresent = String(data.presenceHo || '')
+    hoObservation = String(data.observationHo || '')
+  } else {
+    const baseSys = num(data['ho_allongée_sys'])
+    const baseDia = num(data['ho_allongée_dia'])
+    let maxAbs = 0
+    let maxSigned = 0
+    let maxLabel = ''
+    let comparable = false
+    const compares = [
+      { label: 'Assise', sys: data.ho_assise_sys, dia: data.ho_assise_dia },
+      { label: 'Debout 1 min', sys: data.ho_debout1min_sys, dia: data.ho_debout1min_dia },
+      { label: 'Debout 3 min', sys: data.ho_debout3min_sys, dia: data.ho_debout3min_dia },
+    ]
+    for (const c of compares) {
+      const s = num(c.sys)
+      const d = num(c.dia)
+      if (baseSys !== null && s !== null) {
+        comparable = true
+        const delta = s - baseSys
+        if (Math.abs(delta) > maxAbs) { maxAbs = Math.abs(delta); maxSigned = delta; maxLabel = c.label + ' — TA systolique' }
+      }
+      if (baseDia !== null && d !== null) {
+        comparable = true
+        const delta = d - baseDia
+        if (Math.abs(delta) > maxAbs) { maxAbs = Math.abs(delta); maxSigned = delta; maxLabel = c.label + ' — TA diastolique' }
+      }
+    }
+    if (comparable) {
+      hoPresent = maxAbs > 20 ? 'Oui' : 'Non'
+      hoObservation = maxAbs > 20
+        ? 'Variation max ' + (maxSigned > 0 ? '+' : '') + maxSigned + ' mmHg (' + maxLabel + ')'
+        : 'Aucune variation > 20 mmHg'
+    }
+  }
+
+  const dateRow = row('Date', data.date ? fmtDate(data.date) : '')
+  const motifRaw = String(data.motif || '')
+  const motifLower = motifRaw.toLowerCase()
+  const motifLabel = motifLower === 'diabete' ? 'Diabète' : motifLower === 'hta' ? 'HTA' : motifLower === 'autres' ? 'Autres' : motifRaw
+  const motifValue = motifLower === 'autres' && data.motifAutre
+    ? 'Autres — ' + esc(data.motifAutre)
+    : (motifLabel ? esc(motifLabel) : '')
+  const generalRows = [
+    dateRow,
+    row('Motif', motifValue),
+    row('Poids', num(data.poids) !== null ? esc(data.poids) + ' kg' : ''),
+    row('Taille', num(data.taille) !== null ? esc(data.taille) + ' cm' : ''),
+    row('IMC', imc !== null ? esc(imc) + ' kg/m²' : ''),
+  ].join('')
+
+  const zonesHtml = [
+    richBlock('Plaintes du jour', data.plaintesDuJour),
+    richBlock('Traitement actuel', data.traitementActuel),
+    richBlock('Examen physique', data.examenPhysique),
+  ].join('')
+
+  const glycemieDefs = [
+    ['Glycémie à jeun (8h)', data.glycemie1],
+    ['Post-prandiale 10h', data.glycemie2],
+    ['Pré-prandiale 12h', data.glycemie3],
+    ['Post-prandiale 16h', data.glycemie4],
+  ]
+  const glycemieHtml = glycemieDefs.map(([label, value]) => row(String(label), num(value) !== null ? esc(value) + ' g/L' : '')).join('')
+
+  const taRowsHtml = mesures.map((m: any, idx: number) => {
+    if (num(m?.systolique) === null && num(m?.diastolique) === null && num(m?.fc) === null) return ''
+    return '<tr><td>' + (idx + 1) + '</td><td>' + fmtNum(m?.systolique) + '</td><td>' + fmtNum(m?.diastolique) + '</td><td>' + fmtNum(m?.fc) + '</td></tr>'
+  }).join('')
+  const taTable = taRowsHtml
+    ? '<table class="hdj-table"><thead><tr><th>Mesure</th><th>TA systolique</th><th>TA diastolique</th><th>FC</th></tr></thead><tbody>'
+      + taRowsHtml
+      + '<tr class="hdj-avg"><td>Moyenne du jour</td><td>' + fmtNum(taJour.systolique) + '</td><td>' + fmtNum(taJour.diastolique) + '</td><td>' + fmtNum(taJour.fc) + '</td></tr>'
+      + '<tr class="hdj-avg"><td>Moyenne historique</td><td>' + fmtNum(taHisto.systolique) + '</td><td>' + fmtNum(taHisto.diastolique) + '</td><td>' + fmtNum(taHisto.fc) + '</td></tr>'
+      + '</tbody></table>'
+    : ''
+
+  const ipsHasData = num(data.taBrasDroit) !== null || num(data.taBrasGauche) !== null
+    || num(data.taChevilleDroite) !== null || num(data.taChevilleGauche) !== null || ipsD !== null || ipsG !== null
+  const ipsTable = ipsHasData
+    ? '<table class="hdj-table"><thead><tr><th>Paramètre</th><th>Droit</th><th>Gauche</th></tr></thead><tbody>'
+      + '<tr><td>TA systolique — bras</td><td>' + fmtNum(data.taBrasDroit) + '</td><td>' + fmtNum(data.taBrasGauche) + '</td></tr>'
+      + '<tr><td>TA systolique — cheville</td><td>' + fmtNum(data.taChevilleDroite) + '</td><td>' + fmtNum(data.taChevilleGauche) + '</td></tr>'
+      + '<tr class="hdj-avg"><td>IPS (TA bras / TA cheville)</td><td>' + fmtNum(ipsD) + '</td><td>' + fmtNum(ipsG) + '</td></tr>'
+      + '<tr class="hdj-avg"><td>AOMI suspect (IPS &lt; 0,8)</td><td colspan="2">' + (aomi ? esc(aomi) : '—') + '</td></tr>'
+      + '</tbody></table>'
+    : ''
+
+  const ecgRows = [
+    row('Rythme sinusal', data.rythmeSinusal ? esc(data.rythmeSinusal) : ''),
+    row('Fc (bpm)', num(data.fcEcg) !== null ? esc(data.fcEcg) : ''),
+    row('Troubles de conduction', data.troublesConduction ? esc(data.troublesConduction) : ''),
+    row('Troubles de repolarisation', data.troublesRepolarisation ? esc(data.troublesRepolarisation) : ''),
+  ].join('')
+  const ecgComment = rich(data.commentaireEnvoyerEcg)
+  const ecgHtml = ecgRows + (ecgComment ? '<div class="hdj-field-block"><div class="hdj-sub-title">Commentaire — Envoyer ECG</div><div class="hdj-rich">' + ecgComment + '</div></div>' : '')
+
+  const hoRowsHtml = hoPositions.map((p) => {
+    if (num(p.sys) === null && num(p.dia) === null && num(p.fc) === null) return ''
+    return '<tr><td>' + esc(p.label) + '</td><td>' + fmtNum(p.sys) + '</td><td>' + fmtNum(p.dia) + '</td><td>' + fmtNum(p.fc) + '</td></tr>'
+  }).join('')
+  const hoTable = hoRowsHtml
+    ? '<table class="hdj-table"><thead><tr><th>Position</th><th>TA systolique</th><th>TA diastolique</th><th>FC</th></tr></thead><tbody>'
+      + hoRowsHtml
+      + (hoPresent ? '<tr class="hdj-avg"><td>Présence d’HO (variation &gt; 20)</td><td colspan="3">' + esc(hoPresent) + '</td></tr>' : '')
+      + (hoObservation ? '<tr class="hdj-avg"><td>Observation</td><td colspan="3">' + esc(hoObservation) + '</td></tr>' : '')
+      + '</tbody></table>'
+    : ''
+
+  const dernier = data.dernierExamenSang && typeof data.dernierExamenSang === 'object' ? data.dernierExamenSang : {}
+  const bloodResults = Array.isArray(dernier.results) ? dernier.results : []
+  const bloodHtml = (dernier.date || bloodResults.length)
+    ? '<div class="hdj-blood"><div class="hdj-sub-title">Dernier examen de type sang' + (dernier.date ? ' — ' + fmtDate(dernier.date) : '') + '</div>'
+      + (bloodResults.length
+        ? '<ul>' + bloodResults.map((r: any) => '<li>' + esc(r?.parameterName || '') + ' : <strong>' + esc(r?.value ?? '') + '</strong> ' + esc(r?.unit || '') + '</li>').join('') + '</ul>'
+        : '<div class="hdj-muted">Aucun résultat renseigné.</div>')
+      + '</div>'
+    : ''
+  const bloodStatic = data.bilanStatique ? '<div class="hdj-static">' + esc(data.bilanStatique) + '</div>' : ''
+  const bloodComment = rich(data.commentaireBilanSanguin)
+
+  const chartSvg = (chart: any): string => {
+    if (!chart || !Array.isArray(chart.labels) || !Array.isArray(chart.series)) return ''
+    const labels: string[] = chart.labels.map((l: any) => String(l ?? ''))
+    const series = chart.series.filter((s: any) => s && Array.isArray(s.values))
+    const nums: number[] = []
+    for (const s of series) for (const v of s.values) if (typeof v === 'number' && Number.isFinite(v)) nums.push(v)
+    if (nums.length === 0) return ''
+    const W = 600
+    const H = 170
+    const P = 34
+    const min = Math.min(...nums)
+    const max = Math.max(...nums)
+    const span = max - min > 0 ? max - min : 1
+    const xAt = (i: number): number => labels.length <= 1 ? W / 2 : P + (i * (W - 2 * P)) / (labels.length - 1)
+    const yAt = (v: number): number => H - P - ((v - min) / span) * (H - 2 * P)
+    let grid = ''
+    for (const ratio of [0, 0.5, 1]) {
+      const y = P + ratio * (H - 2 * P)
+      grid += '<line x1="' + P + '" x2="' + (W - P) + '" y1="' + y + '" y2="' + y + '" stroke="#e2e8f0" stroke-width="1" />'
+      const tick = Math.round((max - ratio * span) * 100) / 100
+      grid += '<text x="4" y="' + (y + 4) + '" font-size="10" fill="#64748b">' + esc(tick) + '</text>'
+    }
+    let plots = ''
+    let legend = ''
+    for (const s of series) {
+      const color = /^#[0-9a-fA-F]{3,8}$/.test(String(s.color || '')) ? String(s.color) : '#0E6B6A'
+      const pts: string[] = []
+      let dots = ''
+      for (let i = 0; i < labels.length; i++) {
+        const v = s.values[i]
+        if (typeof v === 'number' && Number.isFinite(v)) {
+          const x = xAt(i)
+          const y = yAt(v)
+          pts.push(x + ',' + y)
+          dots += '<circle cx="' + x + '" cy="' + y + '" r="2.5" fill="' + color + '" />'
+        }
+      }
+      if (pts.length > 0) {
+        plots += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="' + color + '" stroke-width="2" />' + dots
+      }
+      legend += '<span class="hdj-chart-legend-item"><i style="background:' + color + '"></i>' + esc(s.name || '') + '</span>'
+    }
+    let xLabels = ''
+    const step = Math.max(1, Math.ceil(labels.length / 6))
+    for (let i = 0; i < labels.length; i += step) {
+      xLabels += '<text x="' + xAt(i) + '" y="' + (H - 6) + '" font-size="9" fill="#64748b" text-anchor="middle">' + esc(labels[i].slice(0, 10)) + '</text>'
+    }
+    return '<div class="hdj-chart"><div class="hdj-chart-title">' + esc(chart.title || '') + '</div>'
+      + '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" height="auto" role="img">' + grid + plots + xLabels + '</svg>'
+      + '<div class="hdj-chart-legend">' + legend + '</div></div>'
+  }
+
+  const graphs = data.graphiques && typeof data.graphiques === 'object' ? data.graphiques : {}
+  const chartsHtml = [graphs.ta, graphs.fc, graphs.glycemie, graphs.bio].map(chartSvg).filter(Boolean).join('')
+
+  const commentsHtml = rich(data.commentaires)
+  const rdv1 = data.prochainRdv1 ? fmtDate(data.prochainRdv1) : ''
+  const rdv2 = data.prochainRdv2 ? fmtDate(data.prochainRdv2) : ''
+  const rdvHtml = (rdv1 || rdv2)
+    ? row('Rendez-vous HDJ', rdv1) + row('Rendez-vous de suivi', rdv2)
+    : ''
+
+  const printDate = new Date().toLocaleDateString('fr-FR')
+  const printTime = new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const signedByName = params.signedByName || ''
+  const signedAt = params.signedAt || ''
+
+  const s: string[] = []
+  s.push('<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>')
+  s.push('@page { size: A4 portrait; margin: 16mm 14mm 18mm 14mm; }')
+  s.push('body { font-family: Arial, Helvetica, sans-serif; color: #1f2937; font-size: 10pt; line-height: 1.45; margin: 0; padding: 0; }')
+  s.push('.hdj-page { width: 210mm; min-height: 297mm; padding: 16mm 14mm 18mm; box-sizing: border-box; margin: 0 auto; }')
+  s.push('@media print { .hdj-page { width: auto; min-height: auto; padding: 0; margin: 0; } }')
+  s.push('.crh-hdr { display: flex; justify-content: space-between; margin-bottom: 10px; } .crh-hdr-left { font-size: 9pt; color: #333; flex: 1; } .crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #0E6B6A; letter-spacing: .5px; } .crh-hdr-left .devise { font-size: 9pt; font-weight: 600; color: #666; } .crh-hdr-left .separator { font-size: 10pt; color: #aaa; margin: 3px 0; } .crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #0E6B6A; margin-top: 4px; } .crh-hdr-left .inst-detail { font-size: 8.5pt; color: #555; margin-top: 1px; } .crh-hdr-right { font-size: 9pt; color: #222; text-align: right; min-width: 240px; padding-left: 20px; } .crh-hdr-right .pat-name { font-size: 11pt; font-weight: 700; color: #0E6B6A; } .crh-hdr-right .pat-meta { font-size: 8.5pt; color: #444; margin-top: 2px; }')
+  s.push('.hdj-title-block { text-align: center; margin: 12px 0 10px; padding: 6px 0; border-top: 2px solid #0E6B6A; border-bottom: 2px solid #0E6B6A; } .hdj-title { font-size: 14pt; font-weight: 700; color: #0E6B6A; } .hdj-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }')
+  s.push('.hdj-block { page-break-inside: avoid; margin-top: 10px; } .hdj-block-title { font-size: 10.5pt; font-weight: 700; color: #0E6B6A; border-left: 3px solid #0E6B6A; padding: 2px 0 2px 8px; margin: 0 0 5px; } .hdj-field { display: flex; margin-bottom: 3px; } .hdj-label { font-weight: 600; color: #555; min-width: 170px; flex-shrink: 0; } .hdj-value { color: #111; flex: 1; } .hdj-rich p { margin: 0 0 4px; } .hdj-rich ul { margin: 2px 0 4px 18px; padding: 0; } .hdj-sub-title { font-weight: 700; color: #334155; margin: 6px 0 2px; } .hdj-static { font-size: 9.5pt; color: #475569; margin: 4px 0; } .hdj-muted { color: #64748b; font-style: italic; } .hdj-field-block { margin-top: 6px; }')
+  s.push('.hdj-table { width: 100%; border-collapse: collapse; margin: 4px 0 6px; } .hdj-table th, .hdj-table td { border: 1px solid #cbd5e1; padding: 4px 6px; font-size: 9pt; text-align: left; } .hdj-table th { background: #f1f5f9; } .hdj-avg td { background: #f0fdfa; font-weight: 700; }')
+  s.push('.hdj-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .hdj-chart { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 8px; page-break-inside: avoid; } .hdj-chart-title { font-size: 9.5pt; font-weight: 700; color: #1e293b; margin-bottom: 2px; } .hdj-chart-legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 8pt; color: #475569; margin-top: 2px; } .hdj-chart-legend-item i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 3px; }')
+  s.push('.hdj-blood { border: 1px dashed #94a3b8; border-radius: 6px; padding: 6px 8px; margin: 4px 0 6px; background: #f8fafc; } .hdj-blood ul { margin: 3px 0 0 18px; padding: 0; } .hdj-blood li { font-size: 9pt; }')
+  s.push('.signature-block { margin-top: 18px; padding-top: 10px; border-top: 1px solid #cbd5e1; display: flex; justify-content: space-between; font-size: 9pt; }')
+  s.push(buildProfessionalPdfCss())
+  s.push('</style></head><body><div class="hdj-page">')
+  s.push(clinicalDocumentHeaderHtml(hospital, params.logo ?? null, patient))
+  s.push('<div class="hdj-title-block"><div class="hdj-title">Fiche pratique HDJ</div><div class="hdj-subtitle">Édité le ' + esc(printDate) + ' à ' + esc(printTime) + '</div></div>')
+  s.push(block('Informations générales', generalRows))
+  s.push(zonesHtml)
+  s.push(block('Section A — Holter glycémique', glycemieHtml))
+  s.push(block('Section B — Holter tensionnel', taTable))
+  s.push(block('Section C — Indice de pression systolique (IPS)', ipsTable))
+  s.push(block('Section D — Électrocardiogramme (ECG)', ecgHtml))
+  s.push(block('Section E — Test d’hypotension orthostatique (HO)', hoTable))
+  s.push(block('Section F — Bilan sanguin / urinaire', bloodStatic + bloodHtml + (bloodComment ? '<div class="hdj-field-block"><div class="hdj-sub-title">Commentaire — Bilan sanguin</div><div class="hdj-rich">' + bloodComment + '</div></div>' : '')))
+  if (chartsHtml) s.push(block('Courbes et graphiques', '<div class="hdj-charts">' + chartsHtml + '</div>'))
+  if (commentsHtml) s.push(block('Commentaires', '<div class="hdj-rich">' + commentsHtml + '</div>'))
+  if (rdvHtml) s.push(block('Prochains rendez-vous', rdvHtml))
+  s.push('<div class="signature-block"><div><strong>Responsable</strong><br>' + (signedByName ? esc(signedByName) : '&nbsp;') + '</div><div><strong>Date de signature</strong><br>' + (signedAt ? fmtDate(signedAt) : '&nbsp;') + '</div></div>')
+  s.push('</div></body></html>')
+  return s.join('')
+}
+
 function calculateAgeFromDates(dateNaissance: string, dateEntree: string): number {
   const birth = new Date(dateNaissance)
   const entry = new Date(dateEntree)

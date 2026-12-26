@@ -10,6 +10,7 @@ import OrdonnanceWidget from './OrdonnanceWidget.vue'
 import AnnexeWidget from './AnnexeWidget.vue'
 import CrcObesiteWidget from './CrcObesiteWidget.vue'
 import CrcGestaWidget from './CrcGestaWidget.vue'
+import FichePratiqueHdjWidget from './FichePratiqueHdjWidget.vue'
 
 export interface ClinicalWidgetDefinition {
   /** Thin adapter rendering an existing CRH/CRC tab component. */
@@ -56,6 +57,8 @@ export const clinicalWidgetRegistry: Record<string, ClinicalWidgetDefinition> = 
   // Lot 1-bis — formulaires dédiés restants enveloppés en widgets standalone
   CrcObesiteForm: { component: CrcObesiteWidget, dataKey: '', standalone: true },
   CrcGestaForm: { component: CrcGestaWidget, dataKey: '', standalone: true },
+  FichePratiqueHdjForm: { component: FichePratiqueHdjWidget, dataKey: '', standalone: true },
+  fichePratiqueHdj: { component: FichePratiqueHdjWidget, dataKey: '', standalone: true },
 }
 
 /** Resolve a widget definition from a schema `widget` key. */

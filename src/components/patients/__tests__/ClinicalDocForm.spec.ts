@@ -887,6 +887,56 @@ describe('ClinicalDocForm', () => {
 
   // ─── Aperçu et export PDF (footer du formulaire, comme CRC) ───────────────
 
+  describe('lettre bilan — dernier résultat bio', () => {
+    const lettreDocType: ClinicalDocumentTypeDTO = {
+      id: 'dt-lettre',
+      code: 'lettre-bilan-oph-cardio',
+      label: 'Lettre bilan ophtalmologique & cardiologique',
+      description: '',
+      formSchema: [
+        { key: 'hba1c', label: 'HbA1c (%)', type: 'number' },
+        { key: 'dateRealisee', label: 'Date réalisée', type: 'date' },
+      ],
+      category: 'other',
+    }
+    const lettreDoc: ClinicalDocumentDTO = {
+      ...draftDocument,
+      id: 'doc-lettre',
+      documentTypeId: 'dt-lettre',
+      title: 'Lettre bilan',
+      formData: {},
+    }
+
+    it('préremplit HbA1c et date réalisée depuis le dernier résultat bio', async () => {
+      mockIpcInvoke.mockResolvedValue([
+        { parameterName: 'Hémoglobine glyquée (HbA1c)', value: '7.4', requestDate: '2026-12-10' },
+        { parameterName: 'Glycémie', value: '1.1', requestDate: '2026-12-15' },
+      ])
+      const wrapper = createWrapper({ document: lettreDoc, docType: lettreDocType })
+      await flushPromises()
+      await nextTick()
+      expect(mockIpcInvoke).toHaveBeenCalledWith('exam-results:list-by-patient', { patientId: 42 })
+      const vm = wrapper.vm as any
+      expect(vm.localFormData.hba1c).toBe(7.4)
+      expect(vm.localFormData.dateRealisee).toBe('2026-12-10')
+    })
+
+    it('ne réécrit pas une saisie existante', async () => {
+      mockIpcInvoke.mockResolvedValue([
+        { parameterName: 'HbA1c', value: '8.2', requestDate: '2026-12-20' },
+      ])
+      const wrapper = createWrapper({
+        document: { ...lettreDoc, id: 'doc-lettre-2', formData: { hba1c: 6.5, dateRealisee: '2026-11-01' } },
+        docType: lettreDocType,
+      })
+      await flushPromises()
+      await nextTick()
+      const vm = wrapper.vm as any
+      expect(vm.localFormData.hba1c).toBe(6.5)
+      expect(vm.localFormData.dateRealisee).toBe('2026-11-01')
+    })
+  })
+
   describe('preview and pdf', () => {
     it('opens the inline preview dialog', async () => {
       const wrapper = createWrapper({ document: draftDocument, docType: documentType })

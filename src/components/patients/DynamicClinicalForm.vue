@@ -181,7 +181,7 @@ const localTypes = ref<ClinicalDocumentTypeDTO[]>([])
 const resolved = computed<ResolvedClinicalFormSchema>(() =>
   resolveClinicalSchema(
     props.schema ?? props.documentType?.formSchema ?? [],
-    props.types ?? localTypes.value,
+    props.types?.length ? props.types : localTypes.value,
   ),
 )
 
@@ -392,11 +392,12 @@ async function handleExportPdf(): Promise<void> {
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   if (!props.types?.length) {
     // Best-effort: inheritance also resolves from an explicitly provided
     // `schema`/`types`. Errors are surfaced by the composable.
-    void loadDocumentTypes()
+    const loaded = await loadDocumentTypes()
+    localTypes.value = Array.isArray(loaded) ? loaded : []
   }
 })
 </script>

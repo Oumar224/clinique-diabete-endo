@@ -18,7 +18,7 @@ import { PatientEntity } from '../entities/patient.entity'
 import { AdministrativeDocumentService } from './administrative-document.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateHdjHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -486,6 +486,15 @@ export class ExportService {
     ])
   }
 
+  async exportHdjPdf(documentId?: string | null, formData?: Record<string, any>, patientId?: number | null, _contactId?: string | number | null): Promise<string> {
+    const { html, patient } = await this.buildHdjHtml(documentId, formData, patientId)
+    const buffer = await this.generatePdf(html)
+    const safeName = `hdj-${patient.nom || 'inconnu'}-${patient.prenom || ''}.pdf`.replace(/[^a-zA-Z0-9\-_.]/g, '_')
+    return this.saveFile(buffer, safeName, [
+      { name: 'PDF', extensions: ['pdf'] },
+    ])
+  }
+
   async previewBonCommandeHtml(commandeId: number): Promise<string> {
     if (!this.commandeService) throw new Error('Service commandes indisponible')
     const [commande, hospital, logo] = await Promise.all([
@@ -674,6 +683,11 @@ export class ExportService {
     return html
   }
 
+  async previewHdj(documentId?: string | null, formData?: Record<string, any>, patientId?: number | null, _contactId?: string | number | null): Promise<string> {
+    const { html } = await this.buildHdjHtml(documentId, formData, patientId)
+    return html
+  }
+
   async generateClinicalDocumentPdf(documentId: string): Promise<string> {
     const { html, isCrh } = await this.buildClinicalDocumentHtml(documentId)
 
@@ -800,6 +814,11 @@ export class ExportService {
       ? await this.clinicalDocumentService.getDocumentTypeById(doc.documentTypeId)
       : null
 
+    if (doc.documentTypeCode === 'fiche-pratique-hdj') {
+      const { html } = await this.buildHdjHtml(doc.id!)
+      return { html, isCrh: false }
+    }
+
     const route = doc.documentTypeCode ? CLINICAL_EXPORT_ROUTES[doc.documentTypeCode] : undefined
     if (route) {
       // Dériver les options d'affichage depuis le schéma formSchema (hiddenTabs)
@@ -895,6 +914,34 @@ export class ExportService {
     const { patient, hospital, logo } = await this.patientExportService.enrich(patientId)
     const contact = { id: contactId ?? null }
     const html = generateCrhDiabeteHtml(formDataOverride, patient, contact, hospital as any, logo, undefined, undefined, options, undefined, this.buildOrdonnanceFromFormData(formDataOverride) ?? await this.buildOrdonnanceData(patientId, formDataOverride.admission?.dateEntree))
+    return { html, patient }
+  }
+
+  private async buildHdjHtml(documentId?: string | null, formDataOverride?: Record<string, any>, patientId?: number | null): Promise<{ html: string; patient: PatientDto }> {
+    let resolvedPatientId: number | null = patientId ?? null
+    let formData: Record<string, any> = {}
+    let signedAt: string | undefined
+    let signedByName: string | undefined
+    if (documentId) {
+      const doc = await this.clinicalDocumentService.getDocumentById(documentId)
+      if (!doc) throw new Error('Document introuvable')
+      if (doc.contactId) resolvedPatientId = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId)
+      formData = formDataOverride && Object.keys(formDataOverride).length > 0
+        ? formDataOverride
+        : (doc.formData ? JSON.parse(doc.formData) : {})
+      signedAt = doc.signedAt ?? undefined
+      if (doc.signedBy) {
+        const user = await this.authService.getUserById(Number(doc.signedBy))
+        signedByName = user ? ((user.prenom || '') + ' ' + ((user.nom || '').toUpperCase())).trim() : undefined
+      }
+    } else {
+      if (resolvedPatientId == null) throw new Error('Ni identifiant de document ni identifiant de patient fournis')
+      if (!formDataOverride || Object.keys(formDataOverride).length === 0) throw new Error('Les données du formulaire (formData) sont requises pour générer le document')
+      formData = formDataOverride
+    }
+    if (resolvedPatientId == null) throw new Error('Patient introuvable')
+    const { patient, hospital, logo } = await this.patientExportService.enrich(resolvedPatientId)
+    const html = generateHdjHtml({ formData, patient, hospital: hospital as any, logo, signedAt, signedByName })
     return { html, patient }
   }
 
