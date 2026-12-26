@@ -74,20 +74,20 @@ function flattenSchema(schema: LegacySchema): string {
 /** Regroupement en onglets (aligné sur `src/utils/document-sections.ts`). */
 const TAB_GROUPS: Record<string, Array<{ key: string; title: string; sections: string[] }>> = {
   'ordo-groupes': [
-    { key: 'identite', title: 'Identité', sections: ['identite'] },
+    { key: 'identite', title: 'Informations générales', sections: ['identite'] },
     { key: 'ordonnance', title: 'Ordonnance', sections: ['medicaments', 'quantites', 'protocoleInsulinotherapie', 'insulatard'] },
   ],
   'ordo-sortie': [
-    { key: 'identite', title: 'Identité', sections: ['identite'] },
+    { key: 'identite', title: 'Informations générales', sections: ['identite'] },
     { key: 'ordonnance', title: 'Ordonnance', sections: ['listes'] },
     { key: 'cloture', title: 'Clôture', sections: ['suivi', 'signature'] },
   ],
   'protocole-insuline-lente': [
-    { key: 'identite', title: 'Identité', sections: ['identite'] },
+    { key: 'identite', title: 'Informations générales', sections: ['identite'] },
     { key: 'protocole', title: 'Protocole', sections: ['grille', 'basal', 'regles'] },
   ],
   'protocole-insuline-semi-lente': [
-    { key: 'identite', title: 'Identité', sections: ['identite'] },
+    { key: 'identite', title: 'Informations générales', sections: ['identite'] },
     { key: 'protocole', title: 'Protocole', sections: ['grille', 'basal', 'regles'] },
   ],
 }

@@ -317,6 +317,9 @@ const props = withDefaults(defineProps<{
   fieldMeta: undefined,
 })
 
+if (!props.data.parametres) (props.data as any).parametres = {}
+if (!(props.data as any).apports) (props.data as any).apports = { lignes: [], objectifJourKcal: null }
+
 const emit = defineEmits<{
   change: []
   'open-history': [path: string]

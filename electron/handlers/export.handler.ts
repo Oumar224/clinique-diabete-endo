@@ -80,6 +80,7 @@ export function registerExportHandlers(): void {
     prescriptionIds?: number[]
     inlinePrescriptions?: Array<{ medicament: string; dosage: string; unite: string; voie: string; duree: number; frequenceType: string; frequence: string[]; prn: boolean; instructions: string }>
     ordonnanceItems?: any[]
+    consignes?: string | null
   }
 
   createHandler('export:prescription-preview', async (params: PrescriptionExportParams) => {

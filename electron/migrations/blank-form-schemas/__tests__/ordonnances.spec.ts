@@ -30,4 +30,14 @@ describe('ordonnances schemas', () => {
     expect(preset?.type).toBe('select')
     expect((preset?.options ?? []).length).toBeGreaterThan(0)
   })
+
+  it('removes patient identity fields from the grouped and exit orders', () => {
+    for (const schema of [ORDO_GROUPES_SCHEMA, ORDO_SORTIE_SCHEMA]) {
+      const fields = schema.sections.flatMap((s) => s.fields)
+      for (const key of ['nomPatient', 'patient', 'age']) {
+        expect(fields.some((f) => f.key === key)).toBe(false)
+      }
+      expect(schema.sections[0].title).toBe('Informations générales')
+    }
+  })
 })

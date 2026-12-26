@@ -72,6 +72,7 @@ const props = defineProps<{
     instructions: string
   }>
   ordonnanceItems?: PrescriptionSortie[] | null
+  consignes?: string | null
 }>()
 
 const emit = defineEmits<{
@@ -129,6 +130,22 @@ function open() {
   visible.value = true
 }
 
+function buildInvokePayload(): Record<string, any> {
+  const safeInline = props.inlinePrescriptions ? JSON.parse(JSON.stringify(props.inlinePrescriptions)) : undefined
+  const safeIds = props.prescriptionIds ? [...props.prescriptionIds] : undefined
+  const safeItems = props.ordonnanceItems ? JSON.parse(JSON.stringify(props.ordonnanceItems)) : undefined
+  const payload: Record<string, any> = {
+    patientId: props.patientId,
+    prescriptionIds: safeIds,
+    inlinePrescriptions: safeInline,
+    ordonnanceItems: safeItems,
+  }
+  if (typeof props.consignes === 'string' && props.consignes.trim()) {
+    payload.consignes = props.consignes
+  }
+  return payload
+}
+
 async function loadPreview() {
   if (!window.electronAPI) {
     ElMessage.error('API non disponible')
@@ -140,15 +157,7 @@ async function loadPreview() {
   manualZoom.value = false
   zoom.value = 1
   try {
-    const safeInline = props.inlinePrescriptions ? JSON.parse(JSON.stringify(props.inlinePrescriptions)) : undefined
-    const safeIds = props.prescriptionIds ? [...props.prescriptionIds] : undefined
-    const safeItems = props.ordonnanceItems ? JSON.parse(JSON.stringify(props.ordonnanceItems)) : undefined
-    const result: any = await window.electronAPI.invoke('export:prescription-preview', {
-      patientId: props.patientId,
-      prescriptionIds: safeIds,
-      inlinePrescriptions: safeInline,
-      ordonnanceItems: safeItems,
-    })
+    const result: any = await window.electronAPI.invoke('export:prescription-preview', buildInvokePayload())
     if (result?.success) {
       htmlContent.value = result.data as string
     } else {
@@ -166,15 +175,7 @@ async function downloadPdf() {
 
   downloading.value = true
   try {
-    const safeInline = props.inlinePrescriptions ? JSON.parse(JSON.stringify(props.inlinePrescriptions)) : undefined
-    const safeIds = props.prescriptionIds ? [...props.prescriptionIds] : undefined
-    const safeItems = props.ordonnanceItems ? JSON.parse(JSON.stringify(props.ordonnanceItems)) : undefined
-    const result: any = await window.electronAPI.invoke('export:prescription-pdf', {
-      patientId: props.patientId,
-      prescriptionIds: safeIds,
-      inlinePrescriptions: safeInline,
-      ordonnanceItems: safeItems,
-    })
+    const result: any = await window.electronAPI.invoke('export:prescription-pdf', buildInvokePayload())
     if (result?.success) {
       ElMessage.success(`Fichier enregistré : ${result.data}`)
     } else {

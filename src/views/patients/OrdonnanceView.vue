@@ -11,7 +11,7 @@
 
     <div class="cde-table-card">
       <el-table
-        :data="ordonnances"
+        :data="jourOrdonnances"
         style="width:100%"
         size="small"
         highlight-current-row
@@ -105,7 +105,7 @@
     </div>
 
     <div class="cde-footer">
-      <span class="cde-muted">{{ ordonnances.length }} ordonnance(s)</span>
+      <span class="cde-muted">{{ jourOrdonnances.length }} ordonnance(s)</span>
     </div>
 
     <!-- PDF Preview -->
@@ -115,6 +115,7 @@
       :prescription-ids="previewPrescriptionIds"
       :inline-prescriptions="previewInlinePrescriptions"
       :ordonnance-items="previewOrdonnanceItems"
+      :consignes="previewConsignes"
       @close="() => {}"
     />
 
@@ -147,6 +148,11 @@ import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
 import OrdonnanceCreateDialog from '@/components/prescriptions/OrdonnanceCreateDialog.vue'
 import SendDocumentDialog from '@/components/documents/SendDocumentDialog.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
+import {
+  buildOrdonnancePreviewPayload,
+  groupOrdonnancesByDay,
+  recordsOfDayRow,
+} from '@/utils/ordonnance-jour'
 
 const route = useRoute()
 const { ordonnances, loading, fetchOrdonnances, deleteOrdonnance } = useOrdonnanceLibre()
@@ -165,7 +171,7 @@ const patientDisplay = computed(() => {
 
 const sendDefaultRecipient = computed(() => {
   const p: any = activePatient?.value
-  return p?.email || p?.telephone || null
+  return p?.email || null
 })
 
 function openSend(row: OrdonnanceLibreRecord): void {
@@ -182,6 +188,8 @@ const ordonnancePreviewRef = ref<InstanceType<typeof OrdonnancePreview> | null>(
 const previewPrescriptionIds = ref<number[]>([])
 const previewInlinePrescriptions = ref<any[]>([])
 const previewOrdonnanceItems = ref<any[] | null>(null)
+const previewConsignes = ref<string | null>(null)
+const jourOrdonnances = computed(() => groupOrdonnancesByDay(ordonnances.value).map(g => g.row))
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '—'
@@ -291,32 +299,22 @@ function formatPrescripteur(row: OrdonnanceLibreRecord): string {
 }
 
 function viewPdf(row: OrdonnanceLibreRecord) {
-  const fd = parseFormData(row)
-
-  previewOrdonnanceItems.value = null
-  previewPrescriptionIds.value = []
-  previewInlinePrescriptions.value = []
-
-  if (fd) {
-    // Documents CRH/CRC générés : le groupe complet
-    if (fd.source === 'crh' && Array.isArray(fd.items)) {
-      previewOrdonnanceItems.value = JSON.parse(JSON.stringify(fd.items))
-    } else if (Array.isArray(fd.ordonnanceSortie) && fd.ordonnanceSortie.length > 0) {
-      previewOrdonnanceItems.value = JSON.parse(JSON.stringify(fd.ordonnanceSortie))
-    } else {
-      // Chemin legacy
-      previewPrescriptionIds.value = fd.linkedPrescriptionIds ? [...fd.linkedPrescriptionIds] : []
-      previewInlinePrescriptions.value = fd.inlinePrescriptions ? JSON.parse(JSON.stringify(fd.inlinePrescriptions)) : []
-    }
-  }
-
+  const payload = buildOrdonnancePreviewPayload(recordsOfDayRow(row as any))
+  previewOrdonnanceItems.value = payload.ordonnanceItems
+  previewPrescriptionIds.value = payload.prescriptionIds
+  previewInlinePrescriptions.value = payload.inlinePrescriptions
+  previewConsignes.value = payload.consignes
   ordonnancePreviewRef.value?.open()
 }
 
 async function onDelete(row: OrdonnanceLibreRecord) {
+  const records = recordsOfDayRow(row as any)
+  const label = records.length > 1
+    ? `l'ordonnance du jour (${records.length} documents)`
+    : `l'ordonnance #${row.id}`
   try {
     await ElMessageBox.confirm(
-      `Supprimer l'ordonnance #${row.id} ?`,
+      `Supprimer ${label} ?`,
       'Confirmation',
       { type: 'warning', confirmButtonText: 'Supprimer', cancelButtonText: 'Annuler' },
     )
@@ -325,7 +323,7 @@ async function onDelete(row: OrdonnanceLibreRecord) {
   }
 
   try {
-    await deleteOrdonnance(row.id)
+    for (const record of records) await deleteOrdonnance(record.id)
     ElMessage.success('Ordonnance supprimée')
     await loadData()
   } catch {

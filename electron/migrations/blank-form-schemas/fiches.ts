@@ -16,15 +16,8 @@ export const FICHE_PRATIQUE_HDJ_SCHEMA: FormSchema = {
   sections: [
     {
       key: 'identite',
-      title: 'Identité',
+      title: 'Informations générales',
       fields: [
-        { key: 'nom', label: 'Nom', type: 'text', required: true, layout: { width: 12 } },
-        { key: 'prenom', label: 'Prénom', type: 'text', required: true, layout: { width: 12 } },
-        { key: 'sexe', label: 'Sexe', type: 'select', options: [{ label: 'M', value: 'M' }, { label: 'F', value: 'F' }], layout: { width: 8 } },
-        { key: 'age', label: 'Age', type: 'number', required: true, layout: { width: 8 } },
-        { key: 'ageSecond', label: 'Age', type: 'number', layout: { width: 8 } },
-        { key: 'residence', label: 'Résidence', type: 'text', layout: { width: 12 } },
-        { key: 'tel', label: 'Tél', type: 'text', layout: { width: 12 } },
         { key: 'date', label: 'Date', type: 'date', required: true, layout: { width: 8 } },
         { key: 'motif', label: 'Motif', type: 'select', options: [{ label: 'Diabète', value: 'diabete' }, { label: 'HTA', value: 'hta' }, { label: 'Autres', value: 'autres' }], layout: { width: 8 } },
         { key: 'poids', label: 'Poids (kg)', type: 'number', layout: { width: 8 } },
@@ -136,20 +129,6 @@ function constantesFields(prefix: string, includeTaille: boolean): BlankFormFiel
 
 export const FICHE_REFERENCE_PATIENT_SCHEMA: FormSchema = {
   sections: [
-    {
-      key: 'identite',
-      title: 'Identité',
-      fields: [
-        { key: 'prenomsNom', label: 'Prénoms et Nom', type: 'text', required: true },
-        { key: 'age', label: 'Age', type: 'number', required: true, layout: { width: 8 } },
-        { key: 'profession', label: 'Profession', type: 'text', layout: { width: 8 } },
-        { key: 'tel', label: 'Tél', type: 'text', layout: { width: 8 } },
-        { key: 'adresse', label: 'Adresse', type: 'text', layout: { width: 12 } },
-        { key: 'personneAContacter', label: 'Personne à contacter', type: 'text', layout: { width: 12 } },
-        { key: 'quartier', label: 'Quartier', type: 'text', layout: { width: 8 } },
-        { key: 'commune', label: 'Commune', type: 'text', layout: { width: 8 } },
-      ],
-    },
     {
       key: 'admission',
       title: 'Admission',

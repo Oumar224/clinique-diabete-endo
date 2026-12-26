@@ -494,6 +494,9 @@ const props = defineProps<{
   fieldMeta?: Record<string, string>
 }>()
 
+if (!props.data.examenPhysique) (props.data as any).examenPhysique = {}
+if (!Array.isArray((props.data as any).vitalSignsHistory)) (props.data as any).vitalSignsHistory = []
+
 const emit = defineEmits<{
   change: []
   'open-history': [path: string]

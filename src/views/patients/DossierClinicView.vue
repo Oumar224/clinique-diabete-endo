@@ -415,7 +415,7 @@ const sendDocument = ref<ClinicalDocumentDTO | null>(null)
 
 const sendDefaultRecipient = computed(() => {
   const p: any = activePatient.value
-  return p?.email || p?.telephone || null
+  return p?.email || null
 })
 
 function openSendDocument(doc: ClinicalDocumentDTO): void {

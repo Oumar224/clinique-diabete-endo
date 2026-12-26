@@ -244,4 +244,30 @@ describe('OrdonnancePreview', () => {
       expect(mockElMessage.success).toHaveBeenCalledWith('Fichier enregistré : /tmp/ord.pdf')
     })
   })
+
+  describe('prop consignes', () => {
+    it('transmet les consignes à l’aperçu et au PDF', async () => {
+      const wrapper = createWrapper({ consignes: '<p>À jeun</p>' })
+      await openPreview(wrapper)
+
+      expect(mockInvoke).toHaveBeenCalledWith(
+        'export:prescription-preview',
+        expect.objectContaining({ patientId: 42, consignes: '<p>À jeun</p>' }),
+      )
+
+      mockInvoke.mockResolvedValue({ success: true, data: '/tmp/ord.pdf' })
+      const downloadBtn = wrapper.findAll('button.el-button').find(b => b.text().includes('Télécharger PDF'))!
+      await downloadBtn.trigger('click')
+      await flushPromises()
+      const pdfCall = mockInvoke.mock.calls.find(([channel]) => channel === 'export:prescription-pdf')!
+      expect(pdfCall[1].consignes).toBe('<p>À jeun</p>')
+    })
+
+    it('omet les consignes quand elles sont vides ou absentes', async () => {
+      const wrapper = createWrapper({ consignes: '   ' })
+      await openPreview(wrapper)
+      const payload = mockInvoke.mock.calls[0][1]
+      expect(payload.consignes).toBeUndefined()
+    })
+  })
 })

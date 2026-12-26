@@ -27,11 +27,9 @@ export const ORDO_GROUPES_SCHEMA: FormSchema = {
   sections: [
     {
       key: 'identite',
-      title: 'Identité',
+      title: 'Informations générales',
       fields: [
         { key: 'date', label: 'Date', type: 'date', required: true, layout: { width: 8 } },
-        { key: 'nomPatient', label: 'Nom du patient', type: 'text', required: true, layout: { width: 8 } },
-        { key: 'age', label: 'âge', type: 'number', required: true, layout: { width: 8 } },
         { key: 'typeDocument', label: 'Type de document', type: 'select', options: [
           { label: 'Ordonnance', value: 'ordonnance' },
           { label: "Lettre d'adressage", value: 'lettreAdressage' },
@@ -85,11 +83,9 @@ export const ORDO_SORTIE_SCHEMA: FormSchema = {
   sections: [
     {
       key: 'identite',
-      title: 'Identité',
+      title: 'Informations générales',
       fields: [
         { key: 'date', label: 'Date', type: 'date', required: true, layout: { width: 8 } },
-        { key: 'patient', label: 'Patient', type: 'text', required: true, layout: { width: 8 } },
-        { key: 'age', label: 'âge', type: 'number', layout: { width: 8 } },
         { key: 'corps', label: 'Corps', type: 'textarea' },
       ],
     },

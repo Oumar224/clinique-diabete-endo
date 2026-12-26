@@ -217,4 +217,19 @@ describe('CRC Obésité — field meta et multi', () => {
       'evolutionPonderale.lignes.tourTaille',
     ])
   })
+
+  it('deep-merge les sous-objets imbriqués manquants (modelValue partiel, pas de crash cetonurie)', async () => {
+    const wrapper = wrap({
+      bilanInitial: { vitalSignsHistory: [] },
+      suivi: { dateConsultation: '2026-01-01' },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.formData.bilanInitial.examenPhysique).toBeTruthy()
+    expect(vm.formData.bilanInitial.examenPhysique).toHaveProperty('cetonurie')
+    expect(vm.formData.suivi.parametres).toBeTruthy()
+    expect(vm.formData.suivi.parametres).toHaveProperty('cetonurie')
+    expect(vm.formData.suivi.apports).toBeTruthy()
+    wrapper.unmount()
+  })
 })

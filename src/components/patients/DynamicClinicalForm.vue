@@ -137,6 +137,14 @@ import type {
 } from '@/utils/clinicalFormSchema'
 import type { ClinicalWidgetDefinition } from './form-widgets/registry'
 import { getClinicalWidget } from './form-widgets/registry'
+import {
+  collectProtocoleDoseColumns,
+  isProtocoleInsulineCode,
+  snapshotProtocoleGrid,
+  propagateProtocoleGrid,
+  type ProtocoleDoseColumns,
+  type ProtocoleGridSnapshot,
+} from '@/utils/protocole-insuline-calc'
 import { ClinicalWidgetContextKey, type ClinicalWidgetContext } from './form-widgets/context'
 import DynamicFormRenderer from './DynamicFormRenderer.vue'
 import DossierPatientHeader from './DossierPatientHeader.vue'
@@ -205,7 +213,39 @@ watch(visibleTabs, (tabs) => {
 const formData = ref<Record<string, any>>({ ...(props.modelValue ?? {}) })
 let lastSnapshot: string | null = null
 
+// ─── Protocoles insulinothérapie : facteur de pondération ─────────────────
+const isProtocoleInsuline = computed(() => isProtocoleInsulineCode(props.documentType?.code))
+const protocoleDoseColumns = computed<ProtocoleDoseColumns>(() =>
+  collectProtocoleDoseColumns(
+    resolved.value.tabs.flatMap(tab => tab.sections).flatMap(section => section.fields ?? []),
+  ),
+)
+let protocoleSnapshot: ProtocoleGridSnapshot | null = null
+
+function resetProtocoleSnapshot(): void {
+  protocoleSnapshot = isProtocoleInsuline.value
+    ? snapshotProtocoleGrid(formData.value, protocoleDoseColumns.value)
+    : null
+}
+
+function applyProtocolePropagation(): void {
+  if (!isProtocoleInsuline.value) return
+  const columns = protocoleDoseColumns.value
+  if (Object.keys(columns).length === 0) return
+  if (!protocoleSnapshot) {
+    protocoleSnapshot = snapshotProtocoleGrid(formData.value, columns)
+    return
+  }
+  propagateProtocoleGrid(formData.value, columns, protocoleSnapshot)
+  protocoleSnapshot = snapshotProtocoleGrid(formData.value, columns)
+}
+
+watch([isProtocoleInsuline, protocoleDoseColumns], () => {
+  resetProtocoleSnapshot()
+}, { immediate: true })
+
 watch(formData, (val) => {
+  applyProtocolePropagation()
   const snapshot = JSON.stringify(val)
   if (snapshot === lastSnapshot) return
   lastSnapshot = snapshot
@@ -220,6 +260,7 @@ watch(
     if (snapshot === lastSnapshot) return
     lastSnapshot = snapshot
     formData.value = JSON.parse(JSON.stringify(val))
+    resetProtocoleSnapshot()
   },
   { deep: true, immediate: true },
 )

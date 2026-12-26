@@ -161,7 +161,6 @@ const EL_STUBS: Record<string, any> = {
   },
   AdmissionTab: AdmissionTabStub,
   ModeVieAtcdTab: ChildTabStub,
-  FicheDiabeteTab: ChildTabStub,
   BilanInitialTab: BilanInitialTabStub,
   ExamensComplementairesTab: ChildTabStub,
   EvolutionMedicaleTab: ChildTabStub,
@@ -261,6 +260,15 @@ describe('CrcDiabeteForm – form rendering (hideHeader prop)', () => {
     const header = wrapper.findComponent({ name: 'DossierPatientHeader' })
     expect(header.props('prominent')).toBe(false)
     expect(wrapper.find('.crc-form').classes()).not.toContain('crc-form--fullpage')
+  })
+
+  it('ne rend PAS l\u2019onglet Fiche Diabète (absent du CRC), l\u2019onglet évolution reste', () => {
+    const wrapper = createWrapper()
+
+    expect(wrapper.findComponent({ name: 'FicheDiabeteTab' }).exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Fiche Diabète')
+    // Le libellé « Évolution et avis » est rendu via le slot #label du tab-pane.
+    expect(wrapper.text()).toContain('Évolution et avis')
   })
 })
 
@@ -1067,5 +1075,17 @@ describe('CRC Diabète — field meta (pattern CRH)', () => {
     const expectedFieldMeta = { 'admission.dateEntree': '2026-01-01T10:00:00.000Z' }
     expect(wrapper.findComponent({ name: 'AdmissionTab' }).props('fieldMeta')).toEqual(expectedFieldMeta)
     expect(wrapper.findComponent({ name: 'BilanInitialTab' }).props('fieldMeta')).toEqual(expectedFieldMeta)
+  })
+
+  it('deep-merge les sous-objets imbriqués manquants (modelValue partiel, pas de crash cetonurie)', async () => {
+    const wrapper = wrap({
+      bilanInitial: { vitalSignsHistory: [] },
+    })
+    await flushPromises()
+    const vm = wrapper.vm as any
+    expect(vm.formData.bilanInitial.examenPhysique).toBeTruthy()
+    expect(vm.formData.bilanInitial.examenPhysique).toHaveProperty('cetonurie')
+    expect(vm.formData.bilanInitial).toHaveProperty('glasgow')
+    wrapper.unmount()
   })
 })

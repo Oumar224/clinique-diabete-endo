@@ -1,6 +1,6 @@
 <template>
   <div class="dossier-section cde">
-    <SectionHeader label="Ordonnances" level="secondary" collapsible :badge="ordonnances.length">
+    <SectionHeader label="Ordonnances" level="secondary" collapsible :badge="jourOrdonnances.length">
       <template #actions>
         <el-button size="small" :icon="Refresh" :loading="loading" @click="loadData">
           Rafraîchir
@@ -8,7 +8,7 @@
       </template>
       <div class="cde-table-card">
         <el-table
-          :data="ordonnances"
+          :data="jourOrdonnances"
           style="width:100%"
           size="small"
           v-loading="loading"
@@ -50,21 +50,23 @@
         </el-table>
       </div>
       <div class="cde-footer">
-        <span class="cde-muted">{{ ordonnances.length }} ordonnance(s)</span>
+        <span class="cde-muted">{{ jourOrdonnances.length }} ordonnance(s)</span>
       </div>
     </SectionHeader>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { usePatientContext } from '@/composables/usePatientContext'
 import { useOrdonnanceLibre, type OrdonnanceLibreRecord } from '@/composables/useOrdonnanceLibre'
 import SectionHeader from '@/components/common/SectionHeader.vue'
+import { groupOrdonnancesByDay } from '@/utils/ordonnance-jour'
 
 const { activePatient } = usePatientContext()
 const { ordonnances, loading, fetchOrdonnances } = useOrdonnanceLibre()
+const jourOrdonnances = computed(() => groupOrdonnancesByDay(ordonnances.value).map(g => g.row))
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '—'

@@ -133,6 +133,8 @@ describe('Migrations 132 & 133', () => {
     const crc = JSON.parse(map.get('CRC_DIABETE')!)
     expect(crc.version).toBe(2)
     expect(Array.isArray(crc.tabs)).toBe(true)
+    // Le CRC masque la fiche diabète (structure CRH moins la fiche diabète)
+    expect(crc.hiddenTabs).toContain('ficheDiabete')
   })
 
   it('133 insère les 6 variantes avec extends/hiddenTabs/contact_types/category', async () => {
@@ -157,7 +159,10 @@ describe('Migrations 132 & 133', () => {
     const crcCardio = map.get('CRC_CARDIO')
     const crcSchema = JSON.parse(crcCardio.form_schema)
     expect(crcSchema.extends).toBe('CRC_DIABETE')
-    expect(crcSchema.hiddenTabs).toContain('evolution')
+    // Depuis la migration 142, les variantes CRC masquent la fiche diabète
+    // (comme les CRH) et gardent l'onglet évolution visible.
+    expect(crcSchema.hiddenTabs).toContain('ficheDiabete')
+    expect(crcSchema.hiddenTabs).not.toContain('evolution')
     expect(crcCardio.category).toBe('consultation')
     expect(JSON.parse(crcCardio.contact_types)).toEqual(['consultation'])
 
@@ -238,10 +243,10 @@ describe('Migrations 132 & 133', () => {
 
     const lente = JSON.parse(map.get('protocole-insuline-lente')!)
     expect(lente.version).toBe(2)
-    expect(lente.tabs.map((t: any) => t.title)).toEqual(['Identité', 'Protocole'])
+    expect(lente.tabs.map((t: any) => t.title)).toEqual(['Informations générales', 'Protocole'])
     const sections = lente.tabs.flatMap((t: any) => t.sections)
     expect(sections.map((s: any) => s.title)).toEqual(
-      expect.arrayContaining(['Identité', 'Grille d’ajustement', 'Insulatard (basal)', 'Règles d’ajustement']),
+      expect.arrayContaining(['Informations générales', 'Grille d’ajustement', 'Insulatard (basal)', 'Règles d’ajustement']),
     )
     const fields = sections.flatMap((s: any) => s.fields.map((f: any) => f.key))
     expect(fields).toContain('range_0')

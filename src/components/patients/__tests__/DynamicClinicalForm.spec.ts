@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
+import { nextTick } from 'vue'
 
 const { mockConfirm, mockPreviewOpen, mockValidate } = vi.hoisted(() => ({
   mockConfirm: vi.fn(),
@@ -349,6 +350,40 @@ describe('DynamicClinicalForm', () => {
     expect(tab.exists()).toBe(true)
     expect(tab.props('data')).toEqual([])
     expect(Array.isArray(wrapper.emitted('update:modelValue')?.at(-1)?.[0]?.ordonnanceSortie)).toBe(true)
+  })
+
+  it('propage automatiquement les doses du protocole avec le facteur de pondération', async () => {
+    const schema = {
+      version: 2,
+      tabs: [{
+        key: 'protocole',
+        title: 'Protocole',
+        sections: [{
+          key: 'grille',
+          title: 'Grille',
+          fields: [
+            { key: 'facteurPonderation', label: 'Facteur de pondération', type: 'number' },
+            ...[0, 1, 2, 3, 4, 5, 6].flatMap(row => [0, 1, 2].map(col => ({
+              key: 'dose_' + row + '_' + col, label: 'Dose ' + row + '_' + col, type: 'number',
+            }))),
+          ],
+        }],
+      }],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      modelValue: {},
+      documentType: makeType({ code: 'protocole-insuline-lente', label: 'Protocole LENTE', formSchema: schema }),
+    })
+    const renderer = wrapper.findComponent({ name: 'DynamicFormRenderer' })
+    renderer.vm.$emit('update:modelValue', { facteurPonderation: 0.01, dose_0_0: 10, dose_0_1: 4, dose_0_2: 6 })
+    await nextTick()
+    await nextTick()
+    const last = wrapper.emitted('update:modelValue')?.at(-1)?.[0] as Record<string, any>
+    expect(last.dose_1_0).toBe(10.01)
+    expect(last.dose_6_0).toBe(10.06)
+    expect(last.dose_1_1).toBe(4.01)
+    expect(last.dose_1_2).toBe(6.01)
   })
 
   it('ouvre l’aperçu via HtmlPreviewDialog', async () => {

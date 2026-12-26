@@ -172,13 +172,19 @@ export function resolveClinicalFormSchema(
   const hiddenTabs = new Set(raw.hiddenTabs ?? [])
   const ext = raw.extends
   let baseTabs: ClinicalFormTab[] = []
+  let baseHiddenTabs: string[] = []
   if (ext && !seen.has(ext)) {
     const base = baseSchemas[ext]
     if (base) {
       const resolvedBase = resolveClinicalFormSchema(base, baseSchemas, new Set([...seen, ext]))
       baseTabs = resolvedBase?.tabs ?? []
+      // Les onglets masqués du parent se propagent aux variantes (aligné avec
+      // le résolveur frontend `resolveFormSchema`) : un enfant ne peut pas
+      // ré-afficher un onglet que sa base masque.
+      baseHiddenTabs = resolvedBase?.hiddenTabs ?? []
     }
   }
+  for (const key of baseHiddenTabs) hiddenTabs.add(key)
 
   const ownTabs: ClinicalFormTab[] = Array.isArray(raw.tabs) ? raw.tabs : []
   const ownKeys = new Set(ownTabs.map((tab) => tab.key))
@@ -3834,6 +3840,13 @@ export function generateClinicalDocumentHtml(params: {
     )
     currentRows = []
   }
+  const isEmptyValue = (value: any): boolean => {
+    if (value == null) return true
+    if (typeof value === 'string') return value.trim() === ''
+    if (Array.isArray(value)) return value.length === 0
+    if (typeof value === 'object') return Object.keys(value).length === 0
+    return false
+  }
   for (const field of flatFields) {
     if (field.type === 'static') {
       const text = String(field.text ?? '').trim()
@@ -3843,6 +3856,8 @@ export function generateClinicalDocumentHtml(params: {
       }
       continue
     }
+    const fieldKey = (field as any).key ?? (field as any).name ?? ''
+    if (!fieldKey || isEmptyValue(formData?.[fieldKey])) continue
     const row = renderFieldRow(field)
     if (row) currentRows.push(row)
   }
@@ -3969,6 +3984,7 @@ export function generateOrdonnanceHtml(params: {
   legalNotice: string
   barcodes: { ordreSvg: string; agrementSvg: string }
   qrCodes: { dossierSvg: string; notices?: Array<{ medicament: string; svg: string; sousTitre: string; url?: string }> }
+  consignes?: string | null
   includeCoverPage?: boolean
 }): string {
   const {
@@ -3976,8 +3992,14 @@ export function generateOrdonnanceHtml(params: {
     prescriptions, dispositifsMedicaux,
     soins, examens, avis,
     dateEmission, heureEmission, numeroOrdonnance, legalNotice,
-    barcodes, qrCodes,
+    barcodes, qrCodes, consignes,
   } = params
+
+  const consignesRaw = typeof consignes === 'string' ? consignes.trim() : ''
+  const consignesText = consignesRaw.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
+  const consignesHtml = consignesText
+    ? '<div style="margin-top:14px;"><div style="font-weight:bold;font-size:14px;margin-bottom:4px;text-transform:uppercase;letter-spacing:0.3px;">CONSIGNES</div><div style="font-size:0.9em;">' + sanitizeRichHtml(consignesRaw).replace(/^<p[^>]*>\s*/i, '').replace(/<\/p>\s*$/i, '').replace(/<\/p>\s*<p[^>]*>/gi, '<br>') + '</div></div>'
+    : ''
 
   // ── Logo ──
   const logoHtml = clinique.logoUrl
@@ -4291,6 +4313,7 @@ ${params.includeCoverPage ? generateCoverPageHtml({
       ${soinsHtml}
       ${examensHtml}
       ${avisHtml}
+      ${consignesHtml}
       ${hasInsulin
         ? '<div style="font-weight:bold;font-style:italic;margin-top:12px;">Les prescriptions d\u2019insuline (type et mat\u00e9riel) ne sont pas substituables.</div>'
         : ''}

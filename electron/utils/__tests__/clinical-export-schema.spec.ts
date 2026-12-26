@@ -43,6 +43,20 @@ describe('Résolution de schéma pour les exports', () => {
     expect(resolveClinicalFormSchema([])).toBeNull()
   })
 
+  it('les variantes CRC masquent la fiche diabète et gardent l\u2019évolution visible', () => {
+    const variant = CLINICAL_DOCUMENT_TYPE_VARIANTS.find(v => v.code === 'CRC_CARDIO')!
+    const schema = buildVariantSchema(variant)
+    expect(schema.extends).toBe('CRC_DIABETE')
+    expect(schema.hiddenTabs).toContain('ficheDiabete')
+    expect(schema.hiddenTabs).not.toContain('evolution')
+
+    const resolved = resolveClinicalFormSchema(schema)!
+    expect(resolved.hiddenTabs).not.toContain('evolution')
+    const keys = resolved.tabs!.map(t => t.key)
+    expect(keys).not.toContain('ficheDiabete')
+    expect(keys).toContain('evolution')
+  })
+
   it('rend les champs personnalisés en HTML générique', () => {
     const html = generateCustomFieldsSectionHtml(
       [
@@ -136,6 +150,59 @@ describe('Résolution de schéma pour les exports', () => {
     expect(html).toContain('@bottom-left')
   })
 
+  it('récupère automatiquement le nom et prénom du patient dans le document générique (protocole sans champ identité)', () => {
+    const html = generateClinicalDocumentHtml({
+      title: 'Protocole insulinothérapie LENTE',
+      formSchema: { version: 2, tabs: [{ key: 't', title: 'Informations générales', sections: [{ key: 's', title: 'Informations générales', fields: [{ key: 'typeInsuline', label: 'Type d’insuline', type: 'text' }] }] }], customFields: [] },
+      formData: { typeInsuline: 'LENTE' },
+      patient: { nom: 'Doe', prenom: 'Jane' },
+      hospital: { name: 'Clinique CDE' },
+      logo: null,
+    })
+    expect(html).toContain('DOE Jane')
+    expect(html).toContain('Protocole insulinothérapie LENTE')
+    expect(html).not.toContain('Nom et Prénoms')
+  })
+
+  it('n’imprime pas les champs ni sections vides dans le document générique (protocole/ordonnance)', () => {
+    const html = generateClinicalDocumentHtml({
+      title: 'Protocole insulinothérapie LENTE',
+      formSchema: {
+        version: 2,
+        tabs: [{
+          key: 'protocole',
+          title: 'Protocole',
+          sections: [
+            {
+              key: 'grille',
+              title: 'Grille',
+              fields: [
+                { key: 'facteurPonderation', label: 'Facteur de pondération', type: 'number' },
+                { key: 'dose_0_0', label: 'Dose 0', type: 'number' },
+                { key: 'dose_1_0', label: 'Dose 1', type: 'number' },
+                { key: 'dose_2_0', label: 'Dose 2', type: 'number' },
+              ],
+            },
+            {
+              key: 'vide',
+              title: 'Section vide',
+              fields: [{ key: 'champVide', label: 'Champ vide', type: 'text' }],
+            },
+          ],
+        }],
+        customFields: [],
+      },
+      formData: { facteurPonderation: 0.01, dose_0_0: 10, dose_1_0: 10.01 },
+      patient: { nom: 'Doe', prenom: 'Jane' },
+      hospital: { name: 'Clinique CDE' },
+      logo: null,
+    })
+    expect(html).toContain('Facteur de pondération')
+    expect(html).toContain('10.01')
+    expect(html).not.toContain('Dose 2')
+    expect(html).not.toContain('Section vide')
+  })
+
   it('génère le rapport d’activité (annuel + détail mensuel) pour PDF/impression', () => {
     const html = generateIndicateursReportHtml({
       hospital: { name: 'Clinique CDE', city: 'Conakry' },
@@ -196,9 +263,9 @@ describe('Résolution de schéma pour les exports', () => {
   })
 
   it('masque la section 11. ÉVOLUTION à l’export si showEvolution=false', () => {
-    const variant = CLINICAL_DOCUMENT_TYPE_VARIANTS.find(v => v.code === 'CRC_CARDIO')!
-    const schema = buildVariantSchema(variant)
-    const resolved = resolveClinicalFormSchema(schema)!
+    // Depuis la migration 142, plus aucune variante CRH/CRC ne masque
+    // l'évolution : le drapeau est testé via un schéma dédié.
+    const resolved = resolveClinicalFormSchema({ version: 2, hiddenTabs: ['evolution'] })!
     const args: any[] = [
       {},
       { nom: 'Doe', prenom: 'Jane' },
@@ -214,5 +281,10 @@ describe('Résolution de schéma pour les exports', () => {
     )
     expect(html).toContain('7. DIABÈTE')
     expect(html).not.toContain('11. ÉVOLUTION ET AVIS')
+
+    // Les variantes CRC gardent l'onglet évolution visible.
+    const crcVariant = CLINICAL_DOCUMENT_TYPE_VARIANTS.find(v => v.code === 'CRC_CARDIO')!
+    const crcResolved = resolveClinicalFormSchema(buildVariantSchema(crcVariant))!
+    expect(crcResolved.hiddenTabs).not.toContain('evolution')
   })
 })

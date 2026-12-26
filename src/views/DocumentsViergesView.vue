@@ -79,17 +79,31 @@
               :label="t.label"
               :value="t.code"
             />
+            <el-option label="Autre" :value="AUTRE_TYPE_VALUE" />
           </el-select>
+          <el-input
+            v-if="isCreationAutre"
+            v-model="creationSubject"
+            class="cde-documents-vierges-view__autre-subject"
+            placeholder="Objet du document"
+            maxlength="200"
+            aria-label="Objet du document"
+          />
         </el-form-item>
       </el-form>
       <p class="cde-documents-vierges-view__dialog-hint">
-        L'objet du document reprend le libellé du type choisi et pourra être saisi librement dans le formulaire.
+        <template v-if="isCreationAutre">
+          Saisissez librement l'objet du document : aucun type prédéfini ne sera associé.
+        </template>
+        <template v-else>
+          L'objet du document reprend le libellé du type choisi et pourra être saisi librement dans le formulaire.
+        </template>
       </p>
       <template #footer>
         <el-button @click="showTypeDialog = false">Annuler</el-button>
         <el-button
           type="primary"
-          :disabled="!selectedTypeId"
+          :disabled="!canCreateDocument"
           @click="handleConfirmType"
         >
           Créer
@@ -150,7 +164,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { Plus, ArrowLeft, Close } from '@element-plus/icons-vue'
 import {
@@ -182,6 +196,22 @@ const previewDialogRef = ref<InstanceType<typeof HtmlPreviewDialog> | null>(null
 const fullPageMode = ref(false)
 const showTypeDialog = ref(false)
 const selectedTypeId = ref<string | null>(null)
+const creationSubject = ref('')
+
+const AUTRE_TYPE_VALUE = '__autre__'
+
+const isCreationAutre = computed(() => selectedTypeId.value === AUTRE_TYPE_VALUE)
+
+const canCreateDocument = computed(() => {
+  if (!selectedTypeId.value) return false
+  if (isCreationAutre.value) return creationSubject.value.trim().length > 0
+  return true
+})
+
+// Réinitialise la saisie libre dès que le choix de type change.
+watch(selectedTypeId, () => {
+  creationSubject.value = ''
+})
 
 // ─── Filters ──────────────────────────────────────────────────────────────────
 const filterType = ref<string | null>(null)
@@ -214,7 +244,24 @@ onMounted(async () => {
 })
 
 async function handleConfirmType(): Promise<void> {
-  if (!selectedTypeId.value) return
+  if (!canCreateDocument.value) return
+  if (isCreationAutre.value) {
+    const subject = creationSubject.value.trim()
+    if (!subject) return
+    showTypeDialog.value = false
+    const doc = await createDocument({
+      typeCode: null,
+      subject,
+      bodyHtml: '',
+    })
+    selectedTypeId.value = null
+    creationSubject.value = ''
+    if (doc) {
+      selectDocument(doc)
+      fullPageMode.value = true
+    }
+    return
+  }
   const type = types.value.find((t) => t.code === selectedTypeId.value)
   showTypeDialog.value = false
   const doc = await createDocument({
@@ -223,6 +270,7 @@ async function handleConfirmType(): Promise<void> {
     bodyHtml: '',
   })
   selectedTypeId.value = null
+  creationSubject.value = ''
   if (doc) {
     selectDocument(doc)
     fullPageMode.value = true
@@ -339,6 +387,11 @@ function handleBackToList(): void {
   font-size: 12px;
   line-height: 1.5;
   color: var(--cde-muted);
+}
+
+.cde-documents-vierges-view__autre-subject {
+  width: 100%;
+  margin-top: 8px;
 }
 
 /* Formulaire plein écran */

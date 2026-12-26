@@ -86,17 +86,6 @@
         </template>
         <ModeVieAtcdTab :data="formData.modeVieAtcd" :field-meta="fieldMeta" @change="onFieldChange" />
       </el-tab-pane>
-      <el-tab-pane name="ficheDiabete">
-        <template #label>
-          <span class="tab-label">
-            <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-              <path d="M7 1L9.5 5.5L14 6.5L10.5 10L11.5 14L7 11.5L2.5 14L3.5 10L0 6.5L4.5 5.5L7 1Z" stroke="currentColor" stroke-width="0.8" fill="currentColor" fill-opacity="0.08"/>
-            </svg>
-            <span>Fiche Diabète</span>
-          </span>
-        </template>
-        <FicheDiabeteTab :field-meta="fieldMeta" :data="formData.ficheDiabete" :sexe="activePatient?.civilite === 'M' ? 'M' : 'F'" :age="patientAge" :date-entree="formData.admission.dateEntree" :examen-physique="formData.bilanInitial.examenPhysique" :bilan-initial="formData.bilanInitial" :examens-complementaires="formData.examensComplementaires" :patient-id="activePatient?.id ?? null" @change="onFieldChange" @open-history="openParameterHistory" @open-multi-history="openMultiHistory" />
-      </el-tab-pane>
       <el-tab-pane name="bilanInitial">
         <template #label>
           <span class="tab-label">
@@ -290,7 +279,8 @@ import { formatMedecinName } from '@/composables/useMedicalStaff'
 import { changedLeafPaths } from '@/utils/field-meta'
 import AdmissionTab from './AdmissionTab.vue'
 import ModeVieAtcdTab from './ModeVieAtcdTab.vue'
-import FicheDiabeteTab from './FicheDiabeteTab.vue'
+// Fiche diabète volontairement ABSENTE du CRC : la structure du CRC est celle
+// de la CRH moins cet onglet (les données déjà saisies restent en base).
 import BilanInitialTab from './BilanInitialTab.vue'
 import ExamensComplementairesTab from './ExamensComplementairesTab.vue'
 import EvolutionMedicaleTab from './EvolutionMedicaleTab.vue'
@@ -325,7 +315,7 @@ const emit = defineEmits<{
 }>()
 const { getEncounter } = useEncounters()
 
-const { calcAge, calcGlasgowScore } = useCrhDiabeteCalculations()
+const { calcGlasgowScore } = useCrhDiabeteCalculations()
 const { activePatient } = usePatientContext()
 const { exportCrcDiabetePdf } = useExport()
 const { user } = useAuth()
@@ -498,6 +488,28 @@ function jsonEquals(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function deepMergeWithDefaults(defaults: Record<string, any>, incoming: Record<string, any>): Record<string, any> {
+  const base = { ...defaults, ...incoming }
+  for (const key of Object.keys(defaults)) {
+    const defVal = (defaults as any)[key]
+    const inVal = (incoming as any)[key]
+    if (isPlainObject(defVal)) {
+      base[key] = isPlainObject(inVal)
+        ? deepMergeWithDefaults(defVal, inVal)
+        : inVal === undefined || inVal === null
+          ? JSON.parse(JSON.stringify(defVal))
+          : inVal
+    } else if (inVal === undefined) {
+      base[key] = defVal
+    }
+  }
+  return base
+}
+
 function mergeObjectSection(
   key: string,
   incoming: Record<string, any>,
@@ -507,7 +519,7 @@ function mergeObjectSection(
   // Incoming section matches any snapshot we emitted → our own echo, even a
   // stale one → keep the live (possibly newer) section untouched.
   if (isEmittedSection(key, incoming)) return live
-  const base = { ...(defaults[key] as Record<string, any>), ...incoming }
+  const base = deepMergeWithDefaults((defaults[key] as Record<string, any>), incoming)
   const baseline = lastEmittedSnapshot?.[key]
   if (baseline == null) return base
   const out: Record<string, any> = { ...base }
@@ -605,11 +617,6 @@ function mergeFormData(val: Record<string, any>) {
 function flattenFormData(data: CrcDiabeteFormData): Record<string, any> {
   return JSON.parse(JSON.stringify(data))
 }
-
-const patientAge = computed(() => {
-  const dateNaissance = activePatient.value?.date_naissance
-  return calcAge(dateNaissance || '', formData.value.admission.dateEntree)
-})
 
 const statusType = computed(() => {
   return props.resigning ? 'success' : 'warning'

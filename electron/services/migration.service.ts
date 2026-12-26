@@ -132,6 +132,11 @@ import * as AppointmentEmailIngestion from '../migrations/137-appointment-email-
 import * as CreateInternalAlerts from '../migrations/138-create-internal-alerts'
 import * as CreateDocumentDeliveries from '../migrations/139-create-document-deliveries'
 import * as AppointmentEmailSentMode from '../migrations/140-appointment-email-sent-mode'
+import * as CrcHideFicheDiabete from '../migrations/142-crc-hide-fiche-diabete'
+import * as RemovePatientIdentityFromClinicalForms from '../migrations/143-remove-patient-identity-from-clinical-forms'
+import * as ProtocoleInsulineUpdates from '../migrations/144-protocole-insuline-updates'
+import * as OrdonnanceLibreConsignesField from '../migrations/145-ordonnance-libre-consignes-field'
+import * as AddDocumentDeliveryCc from '../migrations/141-add-document-delivery-cc'
 
 export const MIGRATIONS: Record<string, Migration> = {
   '001-initial-schema': InitialSchema,
@@ -267,6 +272,11 @@ export const MIGRATIONS: Record<string, Migration> = {
   '138-create-internal-alerts': CreateInternalAlerts,
   '139-create-document-deliveries': CreateDocumentDeliveries,
   '140-appointment-email-sent-mode': AppointmentEmailSentMode,
+  '141-add-document-delivery-cc': AddDocumentDeliveryCc,
+  '142-crc-hide-fiche-diabete': CrcHideFicheDiabete,
+  '143-remove-patient-identity-from-clinical-forms': RemovePatientIdentityFromClinicalForms,
+  '144-protocole-insuline-updates': ProtocoleInsulineUpdates,
+  '145-ordonnance-libre-consignes-field': OrdonnanceLibreConsignesField,
 }
 
 class StaticMigrationProvider implements MigrationProvider {

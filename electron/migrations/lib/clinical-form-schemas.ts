@@ -107,10 +107,17 @@ export const CRH_DIABETE_FORM_SCHEMA: ClinicalFormSchemaV2 = {
   customFields: [],
 }
 
-/** Schéma v2 complet de la base CRC_DIABETE. */
+/**
+ * Schéma v2 complet de la base CRC_DIABETE.
+ *
+ * Même structure que la CRH sauf la fiche diabète : complètement absente du CRC
+ * (onglet masqué via `hiddenTabs`, les données déjà saisies restent en base mais
+ * ne sont plus affichées ni exportées). L'onglet évolution reste visible.
+ */
 export const CRC_DIABETE_FORM_SCHEMA: ClinicalFormSchemaV2 = {
   version: 2,
   tabs: buildBaseTabs(),
+  hiddenTabs: ['ficheDiabete'],
   customFields: [],
 }
 
@@ -178,33 +185,33 @@ export const CLINICAL_DOCUMENT_TYPE_VARIANTS: ClinicalDocumentTypeVariantSeed[] 
     id: 'c1000000-0000-4000-8000-000000000004',
     code: 'CRC_CARDIO',
     label: 'Compte-Rendu de Consultation — Cardiologie',
-    description: 'CRC pour un patient suivi en cardiologie (section évolution masquée).',
+    description: 'CRC pour un patient suivi en cardiologie (fiche diabète masquée).',
     category: 'consultation',
     contactTypes: ['consultation'],
     extendsFrom: 'CRC_DIABETE',
-    hiddenTabs: ['evolution'],
+    hiddenTabs: ['ficheDiabete'],
     serviceKey: 'CARDIO',
   },
   {
     id: 'c1000000-0000-4000-8000-000000000005',
     code: 'CRC_ENDO',
     label: 'Compte-Rendu de Consultation — Endocrinologie',
-    description: 'CRC pour un patient suivi en endocrinologie (section évolution masquée).',
+    description: 'CRC pour un patient suivi en endocrinologie (fiche diabète masquée).',
     category: 'consultation',
     contactTypes: ['consultation'],
     extendsFrom: 'CRC_DIABETE',
-    hiddenTabs: ['evolution'],
+    hiddenTabs: ['ficheDiabete'],
     serviceKey: 'ENDO',
   },
   {
     id: 'c1000000-0000-4000-8000-000000000006',
     code: 'CRC_MED_GEN',
     label: 'Compte-Rendu de Consultation — Médecine générale',
-    description: 'CRC pour un patient suivi en médecine générale (section évolution masquée).',
+    description: 'CRC pour un patient suivi en médecine générale (fiche diabète masquée).',
     category: 'consultation',
     contactTypes: ['consultation'],
     extendsFrom: 'CRC_DIABETE',
-    hiddenTabs: ['evolution'],
+    hiddenTabs: ['ficheDiabete'],
     serviceKey: 'MED_GEN',
   },
 ]

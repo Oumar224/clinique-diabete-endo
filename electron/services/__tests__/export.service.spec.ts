@@ -167,6 +167,11 @@ describe('ExportService CRH/CRC formData override', () => {
     } catch { /* cleanup best-effort */ }
   })
 
+  it('previewCrhDiabete ne met jamais de page de garde', async () => {
+    const html = await service.previewCrhDiabete('doc-1', OVERRIDE_FORM_DATA)
+    expect(html).not.toContain('class="cde-cover"')
+  })
+
   it('previewCrhDiabete uses the provided formData override instead of the stored document formData', async () => {
     const html = await service.previewCrhDiabete('doc-1', OVERRIDE_FORM_DATA)
 
@@ -194,6 +199,40 @@ describe('ExportService CRH/CRC formData override', () => {
     expect(html).toContain('COMPTE RENDU DE CONSULTATION')
     expect(html).toContain('MOTIF_OVERRIDE_BETA')
     expect(html).not.toContain('MOTIF_DB_ALPHA')
+  })
+
+  it('previewCrcDiabete omet la section 7. DIABÈTE même quand formData contient une fiche diabète', async () => {
+    const crcFormData = {
+      admission: { motifHospitalisation: '<p>CONSULTATION_OK</p>' },
+      ficheDiabete: { dateDiagnostic: '2020-01-15', typeDiabete: 'Type 2' },
+    }
+    const html = await service.previewCrcDiabete('doc-1', crcFormData)
+
+    // La fiche diabète est complètement absente du CRC (données ignorées, pas
+    // seulement masquées) ; l'onglet évolution reste visible.
+    expect(html).toContain('COMPTE RENDU DE CONSULTATION')
+    expect(html).toContain('CONSULTATION_OK')
+    expect(html).not.toContain('7. DIABÈTE')
+    expect(html).not.toContain('Date diagnostic')
+    expect(html).toContain('11. ÉVOLUTION ET AVIS')
+  })
+
+  it('résout les options CRC depuis le schéma (hiddenTabs ficheDiabete) sans masquer l\u2019évolution', async () => {
+    mockClinicalDocumentService.getDocumentById.mockResolvedValue({
+      ...createMockDoc(),
+      documentTypeCode: 'CRC_CARDIO',
+      documentTypeId: 'dt-crc-1',
+    })
+    mockClinicalDocumentService.getDocumentTypeById.mockResolvedValue({
+      code: 'CRC_CARDIO',
+      formSchema: { version: 2, extends: 'CRC_DIABETE', hiddenTabs: ['ficheDiabete'] },
+    })
+
+    const html = await service.previewClinicalDocumentHtml('doc-1')
+
+    // hiddenTabs ['ficheDiabete'] → showFicheDiabete=false, evolution non masquée.
+    expect(html).not.toContain('7. DIABÈTE')
+    expect(html).toContain('11. ÉVOLUTION ET AVIS')
   })
 
   it('exportCrhDiabetePdf prints the override formData into the PDF html', async () => {
@@ -698,6 +737,17 @@ describe('ExportService ordonnance par groupe (generateOrdonnancePreview / expor
     expect(mocks.prescriptionService.listByPatient).not.toHaveBeenCalled()
     expect(mocks.examRequestService.listByPatient).not.toHaveBeenCalled()
     expect(mocks.authService.getUserById).not.toHaveBeenCalled()
+  })
+
+  it('omet la page de garde et rend le champ Consignes formaté dans l’ordonnance', async () => {
+    const html = await service.generateOrdonnancePreview({
+      patientId: 7,
+      ordonnanceItems: GROUP_ITEMS,
+      consignes: '<p>À <strong>jeun</strong> le matin</p>',
+    })
+    expect(html).not.toContain('class="cde-cover"')
+    expect(html).toContain('>CONSIGNES<')
+    expect(html).toContain('<strong>jeun</strong>')
   })
 
   it('maps the rich soins fields through to the ordonnance HTML', async () => {

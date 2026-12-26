@@ -183,6 +183,69 @@ describe('DocumentsViergesView', () => {
     expect(wrapper.findComponent({ name: 'AdministrativeDocumentForm' }).exists()).toBe(true)
   })
 
+  it('shows a free-text subject input when "Autre" is chosen in the creation dialog', async () => {
+    const wrapper = mount(DocumentsViergesView, { global: { stubs, directives: { loading: {} } } })
+    await nextTick()
+
+    const newButton = wrapper.findAll('button.el-button').find((b) => b.text() === 'Nouveau document')!
+    await newButton.trigger('click')
+    await nextTick()
+
+    wrapper.vm.selectedTypeId = '__autre__'
+    await nextTick()
+
+    const dialog = wrapper.find('.el-dialog')
+    expect(dialog.text()).toContain('Autre')
+    const dialogInput = dialog.find('input.el-input')
+    expect(dialogInput.exists()).toBe(true)
+
+    // Le texte libre est réinitialisé quand le choix change.
+    wrapper.vm.creationSubject = 'Note libre'
+    await nextTick()
+    wrapper.vm.selectedTypeId = 'attestation'
+    await nextTick()
+    expect(wrapper.vm.creationSubject).toBe('')
+  })
+
+  it('creates a document with typeCode null and the typed subject when "Autre" is chosen', async () => {
+    const wrapper = mount(DocumentsViergesView, { global: { stubs, directives: { loading: {} } } })
+    await nextTick()
+
+    const newButton = wrapper.findAll('button.el-button').find((b) => b.text() === 'Nouveau document')!
+    await newButton.trigger('click')
+    await nextTick()
+
+    wrapper.vm.selectedTypeId = '__autre__'
+    await nextTick()
+
+    const createButton = wrapper.findAll('button.el-button').find((b) => b.text() === 'Créer')!
+
+    // Objet vide (espaces uniquement) : la création est bloquée.
+    expect(createButton.attributes('disabled')).toBeDefined()
+    await createButton.trigger('click')
+    await flushPromises()
+    expect(mocks.createDocument).not.toHaveBeenCalled()
+
+    // Objet saisi : la création est autorisée, l'objet est trimé.
+    const dialogInput = wrapper.find('.el-dialog input.el-input')
+    await dialogInput.setValue('  Note manuscrite  ')
+    await nextTick()
+    expect(createButton.attributes('disabled')).toBeUndefined()
+    await createButton.trigger('click')
+    await flushPromises()
+
+    expect(mocks.createDocument).toHaveBeenCalledTimes(1)
+    expect(mocks.createDocument).toHaveBeenCalledWith({
+      typeCode: null,
+      subject: 'Note manuscrite',
+      bodyHtml: '',
+    })
+    expect(wrapper.vm.fullPageMode).toBe(true)
+    expect(wrapper.vm.selectedTypeId).toBeNull()
+    expect(wrapper.vm.creationSubject).toBe('')
+    expect(wrapper.findComponent({ name: 'AdministrativeDocumentForm' }).exists()).toBe(true)
+  })
+
   it('forwards the form save payload with the document id', async () => {
     const doc = makeDoc()
     const wrapper = mount(DocumentsViergesView, { global: { stubs, directives: { loading: {} } } })

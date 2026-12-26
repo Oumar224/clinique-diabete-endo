@@ -24,15 +24,40 @@
       </div>
 
       <label class="sdd__label" for="sdd-recipient">
-        {{ form.channel === 'email' ? 'Adresse e-mail du destinataire' : 'Numéro WhatsApp du destinataire' }}
+        {{ form.channel === 'email' ? 'Adresse e-mail du destinataire' : 'Numéro(s) WhatsApp du destinataire' }}
       </label>
-      <input
+      <textarea
+        v-if="form.channel === 'whatsapp'"
         id="sdd-recipient"
         v-model="form.recipient"
         class="sdd__input"
         data-test="recipient"
-        :placeholder="form.channel === 'email' ? 'patient@example.com' : '+224 620 00 00 00'"
+        rows="2"
+        placeholder="+224 620 00 00 00, +224 622 11 22 33"
+      />
+      <input
+        v-else
+        id="sdd-recipient"
+        v-model="form.recipient"
+        class="sdd__input"
+        data-test="recipient"
+        placeholder="patient@example.com"
       >
+      <p v-if="form.channel === 'whatsapp'" class="sdd__hint">
+        Plusieurs numéros possibles, séparés par des virgules ou des retours à la ligne.
+      </p>
+
+      <template v-if="form.channel === 'email'">
+        <label class="sdd__label" for="sdd-cc">Copies (CC, facultatif)</label>
+        <input
+          id="sdd-cc"
+          v-model="form.cc"
+          class="sdd__input"
+          data-test="cc"
+          placeholder="copie1@example.com, copie2@example.com"
+        >
+        <p class="sdd__hint">Plusieurs adresses possibles, séparées par des virgules.</p>
+      </template>
 
       <label class="sdd__label">Objet (e-mail)</label>
       <input
@@ -60,6 +85,7 @@
         <ul class="sdd__history-list">
           <li v-for="d in deliveries" :key="d.id" class="sdd__history-item">
             <span class="sdd__history-main">{{ channelLabel(d.channel) }} → {{ d.recipient }}</span>
+            <span v-if="d.cc" class="sdd__history-cc">Copie : {{ d.cc }}</span>
             <span class="cde-badge" :class="d.status === 'sent' ? 'cde-badge--success' : d.status === 'failed' ? 'cde-badge--danger' : 'cde-badge--warning'">
               {{ deliveryStatusLabel(d.status) }}
             </span>
@@ -88,6 +114,7 @@ interface Delivery {
   id: string
   channel: string
   recipient: string
+  cc: string | null
   status: string
   errorMessage: string | null
   createdAt: string
@@ -117,6 +144,7 @@ const deliveries = ref<Delivery[]>([])
 const form = reactive({
   channel: 'email' as 'email' | 'whatsapp' | 'sms',
   recipient: '',
+  cc: '',
   subject: '',
   message: '',
 })
@@ -136,6 +164,7 @@ watch(visible, (open) => {
   error.value = null
   form.channel = 'email'
   form.recipient = props.defaultRecipient || ''
+  form.cc = ''
   form.subject = props.defaultSubject || props.documentTitle || ''
   form.message = ''
   void loadDeliveries()
@@ -147,17 +176,48 @@ async function onSend(): Promise<void> {
     error.value = 'Le canal SMS sera disponible dans une version ultérieure.'
     return
   }
+  if (form.channel === 'email' && !String(form.recipient ?? '').trim()) {
+    error.value = 'Saisissez l’adresse e-mail du destinataire'
+    ElMessage.error(error.value)
+    return
+  }
   error.value = null
   sending.value = true
   try {
-    await ipcInvoke('document-deliveries:send', {
+    const payload: Record<string, unknown> = {
       documentId: props.documentId,
       channel: form.channel,
       recipient: form.recipient || undefined,
       subject: form.subject || undefined,
       message: form.message || undefined,
-    })
-    ElMessage.success('Document envoyé')
+    }
+    if (form.channel === 'email') {
+      const ccItems = form.cc.split(/[,;\n]+/).map(value => value.trim()).filter(Boolean)
+      const invalidCc = ccItems.filter(value => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
+      if (invalidCc.length > 0) {
+        // Une adresse CC erronée ne doit pas être abandonnée en silence.
+        error.value = `Adresses en copie (CC) invalides : ${invalidCc.join(', ')}`
+        ElMessage.error(error.value)
+        return
+      }
+      if (ccItems.length > 0) payload.cc = ccItems
+    }
+    const res = await ipcInvoke<Delivery[] | Delivery | null | undefined>('document-deliveries:send', payload)
+    const results = res == null ? [] : (Array.isArray(res) ? res : [res])
+    if (results.length === 0 || results.some(r => !r)) {
+      // Une réponse vide ou incomplète du service est une erreur, pas un succès.
+      throw new Error('Le service de diffusion n’a renvoyé aucun résultat.')
+    }
+    const sentCount = results.filter(r => r?.status === 'sent').length
+    const failedCount = results.filter(r => r?.status === 'failed').length
+    const unit = form.channel === 'whatsapp' ? 'numéro(s) WhatsApp' : 'destinataire(s)'
+    if (sentCount === 0 && failedCount > 0) {
+      ElMessage.error(`Échec de l'envoi : aucun ${unit} n'a reçu le document`)
+    } else if (failedCount > 0) {
+      ElMessage.warning(`Envoyé à ${sentCount} ${unit} — ${failedCount} échec(s)`)
+    } else {
+      ElMessage.success(`Envoyé à ${sentCount} ${unit}`)
+    }
     emit('sent')
     await loadDeliveries()
     visible.value = false
@@ -241,6 +301,12 @@ function formatDateTime(value: string | null | undefined): string {
   font-size: 12px;
 }
 
+.sdd__hint {
+  margin: -2px 0 0;
+  color: var(--cde-muted, #98a2b3);
+  font-size: 11px;
+}
+
 .sdd__history {
   margin-top: 10px;
   border-top: 1px solid var(--cde-border-soft, #e5e9f0);
@@ -274,6 +340,10 @@ function formatDateTime(value: string | null | undefined): string {
 
 .sdd__history-main {
   font-weight: 600;
+}
+
+.sdd__history-cc {
+  color: var(--cde-muted);
 }
 
 .sdd__history-date {

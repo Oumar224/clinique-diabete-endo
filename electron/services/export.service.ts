@@ -64,6 +64,9 @@ const CRC_DIABETE_OPTIONS: CrhDiabeteOptions = {
   docTitle: 'COMPTE RENDU DE CONSULTATION — DIABÈTE',
   docRefPrefix: 'CDE-CRC',
   typeLabel: 'CRC',
+  // Le CRC n'a pas de fiche diabète (données conservées en base mais jamais
+  // exportées) ; l'onglet évolution reste visible (showEvolution par défaut).
+  showFicheDiabete: false,
 }
 
 const CRC_OBESITE_OPTIONS: CrhDiabeteOptions = {
@@ -95,7 +98,7 @@ const CLINICAL_EXPORT_ROUTES: Record<string, { renderer: 'crh' | 'crcObesite' | 
 
 // Options d'export déduites à partir du schéma formSchema (hiddenTabs)
 function resolveExportOptions(base: CrhDiabeteOptions, formSchema: unknown): CrhDiabeteOptions {
-  const options: CrhDiabeteOptions = { includeCoverPage: true, ...base }
+  const options: CrhDiabeteOptions = { ...base, includeCoverPage: false }
   if (formSchema && typeof formSchema === 'object' && !Array.isArray(formSchema)) {
     const resolved = resolveClinicalFormSchema(formSchema)
     if (resolved?.hiddenTabs) {
@@ -818,13 +821,15 @@ export class ExportService {
       const pid = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
       const formData = doc.formData ? JSON.parse(doc.formData) : {}
       const items = Array.isArray(formData.ordonnanceSortie) ? formData.ordonnanceSortie : []
+      const consignes = typeof formData.consignes === 'string' ? formData.consignes : null
       const html = await this.generateOrdonnancePreview(
         items.length > 0
-          ? { patientId: pid, ordonnanceItems: items }
+          ? { patientId: pid, ordonnanceItems: items, consignes }
           : {
               patientId: pid,
               prescriptionIds: Array.isArray(formData.linkedPrescriptionIds) ? formData.linkedPrescriptionIds : undefined,
               inlinePrescriptions: Array.isArray(formData.inlinePrescriptions) ? formData.inlinePrescriptions : undefined,
+              consignes,
             },
       )
       return { html, isCrh: false }
@@ -850,7 +855,6 @@ export class ExportService {
       logo,
       signedAt: doc.signedAt,
       signedByName,
-      includeCoverPage: doc.documentTypeCode === 'CR_LABO' || doc.documentTypeCode === 'CR_HDJ',
     })
     return { html, isCrh: false }
   }
@@ -1197,7 +1201,7 @@ export class ExportService {
     }
   }
 
-  async exportOrdonnancePdf(params: { patientId: number; prescriptionIds?: number[]; inlinePrescriptions?: Array<{ medicament: string; dosage: string; unite: string; voie: string; duree: number; frequenceType: string; frequence: string[]; prn: boolean; instructions: string }>; ordonnanceItems?: any[] }): Promise<string> {
+  async exportOrdonnancePdf(params: { patientId: number; prescriptionIds?: number[]; inlinePrescriptions?: Array<{ medicament: string; dosage: string; unite: string; voie: string; duree: number; frequenceType: string; frequence: string[]; prn: boolean; instructions: string }>; ordonnanceItems?: any[]; consignes?: string | null }): Promise<string> {
     const html = await this.generateOrdonnancePreview(params)
     const buffer = await this.generatePdf(html)
     const now = new Date()
@@ -1207,7 +1211,7 @@ export class ExportService {
     ])
   }
 
-  async generateOrdonnancePreview(params: { patientId: number; prescriptionIds?: number[]; inlinePrescriptions?: Array<{ medicament: string; dosage: string; unite: string; voie: string; duree: number; frequenceType: string; frequence: string[]; prn: boolean; instructions: string }>; ordonnanceItems?: any[] }): Promise<string> {
+  async generateOrdonnancePreview(params: { patientId: number; prescriptionIds?: number[]; inlinePrescriptions?: Array<{ medicament: string; dosage: string; unite: string; voie: string; duree: number; frequenceType: string; frequence: string[]; prn: boolean; instructions: string }>; ordonnanceItems?: any[]; consignes?: string | null }): Promise<string> {
     const patientEntity = await this.patientService.getById(params.patientId)
     if (!patientEntity) throw new Error('Patient introuvable')
 
@@ -1389,7 +1393,7 @@ export class ExportService {
       legalNotice: legalNoticeText,
       barcodes: { ordreSvg, agrementSvg },
       qrCodes: { dossierSvg: dossierQrSvg, notices: noticeQrCodes.length > 0 ? noticeQrCodes : undefined },
-      includeCoverPage: true,
+      consignes: typeof params.consignes === 'string' && params.consignes.trim() ? params.consignes : null,
     })
   }
 

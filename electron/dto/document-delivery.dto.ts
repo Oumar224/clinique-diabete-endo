@@ -8,6 +8,8 @@ export interface DocumentDeliveryDTO {
   patientId: number | null
   channel: DocumentDeliveryChannel
   recipient: string
+  /** Copie (CC) e-mail : liste d'adresses jointes par «, » ; null si absente. */
+  cc: string | null
   recipientName: string | null
   subject: string | null
   message: string | null
@@ -49,7 +51,13 @@ export interface DocumentDeliveryConfigInput {
 export interface SendDocumentParams {
   documentId: string
   channel: DocumentDeliveryChannel
+  /**
+   * Destinataire principal. Pour WhatsApp, peut contenir plusieurs numéros
+   * séparés par des virgules, points-virgules ou retours à la ligne.
+   */
   recipient?: string | null
+  /** Copies (CC), e-mail uniquement. Ignoré pour les canaux WhatsApp / SMS. */
+  cc?: string[] | null
   subject?: string | null
   message?: string | null
 }

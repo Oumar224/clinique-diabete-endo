@@ -10,15 +10,6 @@ const SIGNATURE = {
 export const LETTRE_BILAN_OPH_CARDIO_SCHEMA: FormSchema = {
   sections: [
     {
-      key: 'identite',
-      title: 'Identité',
-      fields: [
-        { key: 'civilite', label: 'Mr/Mme', type: 'select', options: [{ label: 'Mr', value: 'Mr' }, { label: 'Mme', value: 'Mme' }], layout: { width: 8 } },
-        { key: 'nom', label: 'Nom', type: 'text', required: true, layout: { width: 8 } },
-        { key: 'age', label: 'âge', type: 'number', required: true, layout: { width: 8 } },
-      ],
-    },
-    {
       key: 'bilans',
       title: 'Bilans',
       fields: [
@@ -48,10 +39,8 @@ export const LETTRE_DEMANDE_AVIS_SCHEMA: FormSchema = {
   sections: [
     {
       key: 'identite',
-      title: 'Identité',
+      title: 'Informations générales',
       fields: [
-        { key: 'nom', label: 'Nom', type: 'text', required: true, layout: { width: 8 } },
-        { key: 'age', label: 'âge', type: 'number', required: true, layout: { width: 8 } },
         { key: 'diabeteType', label: 'Diabétique de type', type: 'select', options: [
           { label: 'Type 1', value: 'type1' },
           { label: 'Type 2', value: 'type2' },

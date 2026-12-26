@@ -2,16 +2,19 @@ import type { BlankFormFieldSchema, FormSchema } from './form-schema.types'
 
 /** Literal decimal-comma glycemic ranges — configurable through the schema (G4). */
 export const INSULINE_RANGES: string[] = [
-  '<0,80', '0,80–1,00', '1,10–1,49', '1,50–1,99',
+  '<0,80', '0,80–1,09', '1,10–1,49', '1,50–1,99',
   '2,00–2,49', '2,50–2,99', '3,00–3,49', '3,50–4,00',
 ]
 const REPAS = ['Petit-déjeuner', 'Déjeuner', 'Dîner']
 
 function buildSchema(typeInsuline: 'LENTE' | 'SEMI-LENTE'): FormSchema {
-  const gridFields: BlankFormFieldSchema[] = [{
-    key: 'grilleEntete', label: 'Grille', type: 'static',
-    text: 'Glycémie mésurée | Petit-déjeuner | Déjeuner | Dîner',
-  }]
+  const gridFields: BlankFormFieldSchema[] = [
+    { key: 'facteurPonderation', label: 'Facteur de pondération', type: 'number', layout: { width: 8 } },
+    {
+      key: 'grilleEntete', label: 'Grille', type: 'static',
+      text: 'Glycémie mésurée | Petit-déjeuner | Déjeuner | Dîner',
+    },
+  ]
   INSULINE_RANGES.forEach((range, i) => {
     gridFields.push({ key: `range_${i}`, label: range, type: 'static', text: range, layout: { width: 6 } })
     REPAS.forEach((repas, j) => {
@@ -32,24 +35,21 @@ function buildSchema(typeInsuline: 'LENTE' | 'SEMI-LENTE'): FormSchema {
     })
   })
 
-  const basal: BlankFormFieldSchema[] = typeInsuline === 'LENTE'
-    ? [{ key: 'insulatardSoir', label: 'Insulatard du soir', type: 'number', layout: { width: 12 } }]
-    : [
-        { key: 'insulatardMatin', label: 'Insulatard du matin', type: 'number', layout: { width: 12 } },
-        { key: 'insulatardSoir', label: 'Insulatard du soir', type: 'number', layout: { width: 12 } },
-      ]
+  const basal: BlankFormFieldSchema[] = [
+    { key: 'insulatardMatin', label: 'Insulatard du matin', type: 'number', layout: { width: 12 } },
+    { key: 'insulatardSoir', label: 'Insulatard du soir', type: 'number', layout: { width: 12 } },
+  ]
 
   return {
     sections: [
       {
         key: 'identite',
-        title: 'Identité',
+        title: 'Informations générales',
         fields: [
           { key: 'typeInsuline', label: 'Type d’insuline', type: 'select', defaultValue: typeInsuline,
             options: [{ label: 'LENTE', value: 'LENTE' }, { label: 'SEMI-LENTE', value: 'SEMI-LENTE' }],
             layout: { width: 8 } },
           { key: 'date', label: 'Date', type: 'date', required: true, layout: { width: 8 } },
-          { key: 'nomPrenoms', label: 'Nom et Prénoms', type: 'text', required: true, layout: { width: 8 } },
           { key: 'consignes', label: 'Consignes', type: 'static',
             text: 'Respecter les horaires de repas. Adapter les doses selon la glycémie mésurée. En cas de doute, contacter le médecin traitant.' },
         ],

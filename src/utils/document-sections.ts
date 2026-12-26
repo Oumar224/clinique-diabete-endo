@@ -18,7 +18,7 @@ export interface SectionGroupConfig {
 export const SECTION_GROUPS: Record<string, readonly SectionGroupConfig[]> = {
   // Fiche pratique HDJ — identité, Examens du séjour, suivi
   'fiche-pratique-hdj': [
-    { label: 'Identité', sections: ['identite'] },
+    { label: 'Informations générales', sections: ['identite'] },
     {
       label: 'Examens',
       sections: [
@@ -35,7 +35,6 @@ export const SECTION_GROUPS: Record<string, readonly SectionGroupConfig[]> = {
 
   // Fiche référence patient — identité, admission, référence (sortie), clôture
   'fiche-reference-patient': [
-    { label: 'Identité', sections: ['identite'] },
     { label: 'Admission', sections: ['admission', 'constantesAdmission'] },
     { label: 'Référence', sections: ['constantesReference', 'reference'] },
     { label: 'Clôture', sections: ['suivi', 'signature'] },
@@ -43,19 +42,18 @@ export const SECTION_GROUPS: Record<string, readonly SectionGroupConfig[]> = {
 
   // Lettre bilan ophtalmologique & cardiologique
   'lettre-bilan-oph-cardio': [
-    { label: 'Identité', sections: ['identite'] },
     { label: 'Lettre', sections: ['bilans', 'corps', 'signature'] },
   ],
 
   // Lettre de demande d'avis
   'lettre-demande-avis': [
-    { label: 'Identité', sections: ['identite'] },
+    { label: 'Informations générales', sections: ['identite'] },
     { label: 'Demande', sections: ['objet', 'cloture', 'signature'] },
   ],
 
   // Ordonnance — patients groupés
   'ordo-groupes': [
-    { label: 'Identité', sections: ['identite'] },
+    { label: 'Informations générales', sections: ['identite'] },
     {
       label: 'Ordonnance',
       sections: ['medicaments', 'quantites', 'protocoleInsulinotherapie', 'insulatard'],
@@ -64,18 +62,18 @@ export const SECTION_GROUPS: Record<string, readonly SectionGroupConfig[]> = {
 
   // Ordonnance de sortie
   'ordo-sortie': [
-    { label: 'Identité', sections: ['identite'] },
+    { label: 'Informations générales', sections: ['identite'] },
     { label: 'Ordonnance', sections: ['listes'] },
     { label: 'Clôture', sections: ['suivi', 'signature'] },
   ],
 
   // Protocoles d'insulinothérapie (LENTE / SEMI-LENTE)
   'protocole-insuline-lente': [
-    { label: 'Identité', sections: ['identite'] },
+    { label: 'Informations générales', sections: ['identite'] },
     { label: 'Protocole', sections: ['grille', 'basal', 'regles'] },
   ],
   'protocole-insuline-semi-lente': [
-    { label: 'Identité', sections: ['identite'] },
+    { label: 'Informations générales', sections: ['identite'] },
     { label: 'Protocole', sections: ['grille', 'basal', 'regles'] },
   ],
 }

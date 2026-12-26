@@ -19,6 +19,7 @@
             :label="t.label"
             :value="t.label"
           />
+          <el-option label="Autre" :value="AUTRE_SUBJECT_VALUE" />
         </el-select>
         <span class="admin-doc-form__hint">
           Choisissez un type ou saisissez un objet librement (aucun type associé).
@@ -75,7 +76,15 @@ const localBodyHtml = ref<string>(props.document?.bodyHtml ?? '')
 const localTypeCode = ref<string | null>(props.document?.typeCode ?? null)
 const saving = ref(false)
 
+const AUTRE_SUBJECT_VALUE = '__autre__'
+
 function onSubjectChange(value: string): void {
+  if (value === AUTRE_SUBJECT_VALUE) {
+    // « Autre » : objet libre, aucun type associé (ne pas stocker le libellé « Autre »).
+    localSubject.value = ''
+    localTypeCode.value = null
+    return
+  }
   const type = props.types.find((t) => t.label === value)
   localTypeCode.value = type ? type.code : null
 }

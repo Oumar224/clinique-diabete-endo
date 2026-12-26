@@ -665,7 +665,7 @@ describe('ClinicalDocForm', () => {
       label: 'Protocole insulinothérapie LENTE',
       description: '',
       formSchema: [
-        { key: 'section_identite', label: 'Identité', type: 'static', text: 'Identité' },
+        { key: 'section_identite', label: 'Informations générales', type: 'static', text: 'Informations générales' },
         { key: 'typeInsuline', label: "Type d'insuline", type: 'select', options: [{ label: 'LENTE', value: 'LENTE' }, { label: 'SEMI-LENTE', value: 'SEMI-LENTE' }] },
         { key: 'date', label: 'Date', type: 'date', required: true },
         { key: 'nomPrenoms', label: 'Nom et Prénoms', type: 'text', required: true },
@@ -690,7 +690,7 @@ describe('ClinicalDocForm', () => {
       code: 'fiche-pratique-hdj',
       label: 'Fiche pratique HDJ',
       formSchema: [
-        { key: 'section_identite', label: 'Identité', type: 'static', text: 'Identité' },
+        { key: 'section_identite', label: 'Informations générales', type: 'static', text: 'Informations générales' },
         { key: 'motif', label: 'Motif', type: 'select' },
         { key: 'section_holterGlycemique', label: 'Section A — Holter glycémique', type: 'static', text: 'Section A — Holter glycémique' },
         { key: 'holterGlycemiqueResultats', label: 'Résultats', type: 'textarea' },
@@ -718,8 +718,8 @@ describe('ClinicalDocForm', () => {
       const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
       const tabs = wrapper.findAll('.el-tab-pane')
       expect(tabs).toHaveLength(2)
-      expect(wrapper.vm.activeTab).toBe('tab-Identité')
-      expect(sectionLabels(wrapper)).toEqual(['Identité', "Grille d'ajustement"])
+      expect(wrapper.vm.activeTab).toBe('tab-Informations générales')
+      expect(sectionLabels(wrapper)).toEqual(['Informations générales', "Grille d'ajustement"])
     })
 
     it('groups the HDJ fiche sections by theme', () => {
@@ -728,7 +728,7 @@ describe('ClinicalDocForm', () => {
         docType: hdjDocType,
       })
       const vm = wrapper.vm as any
-      expect(vm.formTabs.map((t: any) => t.label)).toEqual(['Identité', 'Examens', 'Suivi'])
+      expect(vm.formTabs.map((t: any) => t.label)).toEqual(['Informations générales', 'Examens', 'Suivi'])
       expect(vm.formTabs[1].sections).toHaveLength(6)
       expect(vm.formTabs[2].sections).toHaveLength(2)
     })
@@ -753,7 +753,7 @@ describe('ClinicalDocForm', () => {
       })
       const vm = wrapper.vm as any
       expect(vm.formTabs.map((t: any) => t.label)).toEqual([
-        'Identité',
+        'Informations générales',
         'Protocole',
         'Section personnalisée',
       ])
@@ -769,7 +769,7 @@ describe('ClinicalDocForm', () => {
     it('hides auto-retrievable fields from the form but keeps them in the document data', () => {
       const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
       const sections = wrapper.findAllComponents(ClinicalDocSectionStub)
-      const identitySection = sections.find((s: any) => s.props('label') === 'Identité')
+      const identitySection = sections.find((s: any) => s.props('label') === 'Informations générales')
       expect(identitySection!.props('fields').map((f: any) => f.key)).toEqual(['typeInsuline', 'consignes'])
 
       // Les valeurs auto-récupérables sont injectées dans les données (donc dans le PDF)
@@ -820,7 +820,7 @@ describe('ClinicalDocForm', () => {
       label: 'Fiche pratique HDJ',
       description: '',
       formSchema: [
-        { key: 'section_identite', label: 'Identité', type: 'static', text: 'Identité' },
+        { key: 'section_identite', label: 'Informations générales', type: 'static', text: 'Informations générales' },
         { key: 'nom', label: 'Nom', type: 'text', required: true },
         { key: 'prenom', label: 'Prénom', type: 'text', required: true },
         { key: 'age', label: 'Age', type: 'number', required: true },

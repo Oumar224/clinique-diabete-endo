@@ -525,6 +525,28 @@ function jsonEquals(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b)
 }
 
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function deepMergeWithDefaults(defaults: Record<string, any>, incoming: Record<string, any>): Record<string, any> {
+  const base = { ...defaults, ...incoming }
+  for (const key of Object.keys(defaults)) {
+    const defVal = (defaults as any)[key]
+    const inVal = (incoming as any)[key]
+    if (isPlainObject(defVal)) {
+      base[key] = isPlainObject(inVal)
+        ? deepMergeWithDefaults(defVal, inVal)
+        : inVal === undefined || inVal === null
+          ? JSON.parse(JSON.stringify(defVal))
+          : inVal
+    } else if (inVal === undefined) {
+      base[key] = defVal
+    }
+  }
+  return base
+}
+
 function mergeObjectSection(
   key: string,
   incoming: Record<string, any>,
@@ -534,7 +556,7 @@ function mergeObjectSection(
   // Incoming section matches any snapshot we emitted → our own echo, even a
   // stale one → keep the live (possibly newer) section untouched.
   if (isEmittedSection(key, incoming)) return live
-  const base = { ...(defaults[key] as Record<string, any>), ...incoming }
+  const base = deepMergeWithDefaults((defaults[key] as Record<string, any>), incoming)
   const baseline = lastEmittedSnapshot?.[key]
   if (baseline == null) return base
   const out: Record<string, any> = { ...base }

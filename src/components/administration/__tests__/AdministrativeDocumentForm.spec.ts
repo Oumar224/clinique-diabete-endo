@@ -83,6 +83,52 @@ describe('AdministrativeDocumentForm', () => {
     expect(wrapper.vm.localTypeCode).toBeNull()
   })
 
+  it('offers an explicit "Autre" option in the subject select', () => {
+    const wrapper = mount(AdministrativeDocumentForm, {
+      props: { document: makeDoc({ typeCode: null, subject: '' }), types, readonly: false },
+      global: { stubs },
+    })
+
+    const options = wrapper.findAll('option').map((o) => o.text())
+    expect(options).toContain('Autre')
+  })
+
+  it('clears the type code and the subject when "Autre" is selected so a free subject can be typed', async () => {
+    const wrapper = mount(AdministrativeDocumentForm, {
+      props: { document: makeDoc(), types, readonly: false },
+      global: { stubs },
+    })
+    await nextTick()
+
+    // Via l'évènement du select (comme un vrai utilisateur).
+    await wrapper.find('select.el-select').setValue('__autre__')
+    expect(wrapper.vm.localTypeCode).toBeNull()
+    expect(wrapper.vm.localSubject).toBe('')
+
+    // La sauvegarde n'embarque jamais le libellé « Autre ».
+    wrapper.vm.localSubject = 'Objet libre saisi'
+    wrapper.vm.localBodyHtml = '<p>Contenu</p>'
+    const saveButton = wrapper.findAll('button.el-button').find((b) => b.text() === 'Enregistrer le brouillon')!
+    await saveButton.trigger('click')
+
+    expect(wrapper.emitted('save')).toEqual([[{ subject: 'Objet libre saisi', typeCode: null, bodyHtml: '<p>Contenu</p>' }]])
+  })
+
+  it('keeps the label → type code mapping after "Autre" was selected', async () => {
+    const wrapper = mount(AdministrativeDocumentForm, {
+      props: { document: makeDoc({ typeCode: null, subject: '' }), types, readonly: false },
+      global: { stubs },
+    })
+    await nextTick()
+
+    wrapper.vm.onSubjectChange('__autre__')
+    expect(wrapper.vm.localTypeCode).toBeNull()
+
+    wrapper.vm.onSubjectChange('Attestation')
+    expect(wrapper.vm.localTypeCode).toBe('attestation')
+    expect(wrapper.vm.localSubject).toBe('')
+  })
+
   it('offers save, preview and sign for a draft', () => {
     const wrapper = mount(AdministrativeDocumentForm, {
       props: { document: makeDoc(), types, readonly: false },
