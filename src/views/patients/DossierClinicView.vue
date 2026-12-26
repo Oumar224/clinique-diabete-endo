@@ -662,6 +662,34 @@ async function downloadDocFile(channel: string, row: any) {
   }
 }
 
+async function askPassword(actionLabel: string): Promise<boolean> {
+  const userId = user.value?.id
+  if (!userId) {
+    ElMessage.error('Utilisateur non connecté')
+    return false
+  }
+  try {
+    const { value } = await ElMessageBox.prompt(
+      `Saisissez votre mot de passe pour ${actionLabel}.`,
+      'Confirmation par mot de passe',
+      {
+        confirmButtonText: 'Confirmer',
+        cancelButtonText: 'Annuler',
+        inputType: 'password',
+        inputPlaceholder: 'Mot de passe',
+        inputValidator: (v: string) => (v && v.trim() ? true : 'Le mot de passe est requis'),
+      },
+    )
+    await ipcInvoke('auth:verify-password', { userId, password: value })
+    return true
+  } catch (e: any) {
+    if (e === 'cancel' || e === 'close' || e?.action === 'cancel' || e?.action === 'close') return false
+    const msg = (e as Error)?.message
+    if (msg) ElMessage.error(msg)
+    return false
+  }
+}
+
 async function handleSave(formData: Record<string, any>) {
   if (!selectedDocument.value) return
   const success = await updateDocumentData(selectedDocument.value.id, formData)
@@ -672,6 +700,9 @@ async function handleSave(formData: Record<string, any>) {
 
 async function handleSign() {
   if (!selectedDocument.value) return
+  const label = selectedDocument.value.documentType?.label || selectedDocument.value.title || 'ce document'
+  const okPwd = await askPassword(`signer et verrouiller "${label}"`)
+  if (!okPwd) return
   const userId = user.value?.id?.toString() ?? ''
   const success = await signDocument(selectedDocument.value.id, userId)
   if (success) {
@@ -683,15 +714,9 @@ async function handleSign() {
 
 async function handleSignRow(row: any) {
   if (!row || row.source === 'imported' || row.status === 'signed') return
-  try {
-    await ElMessageBox.confirm(
-      `Signer et verrouiller "${row.documentType?.label || row.title}" ?`,
-      'Signature',
-      { type: 'warning', confirmButtonText: 'Signer', cancelButtonText: 'Annuler' },
-    )
-  } catch {
-    return
-  }
+  const label = row.documentType?.label || row.title || 'ce document'
+  const okPwd = await askPassword(`signer et verrouiller "${label}"`)
+  if (!okPwd) return
   const userId = user.value?.id?.toString() ?? ''
   const success = await signDocument(row.id, userId)
   if (success) {
@@ -700,15 +725,9 @@ async function handleSignRow(row: any) {
 }
 
 async function onDelete(row: any) {
-  try {
-    await ElMessageBox.confirm(
-      `Supprimer le document "${row.documentType?.label || row.title}" ?`,
-      'Confirmation',
-      { type: 'warning', confirmButtonText: 'Supprimer', cancelButtonText: 'Annuler' },
-    )
-  } catch {
-    return
-  }
+  const label = row.documentType?.label || row.title || 'ce document'
+  const okPwd = await askPassword(`supprimer "${label}"`)
+  if (!okPwd) return
   const ok = await deleteDocument(row.id)
   if (ok) {
     if (selectedDocument.value?.id === row.id) {

@@ -31,6 +31,18 @@ export class AuthService {
     this.sessionService = sessionService
   }
 
+  async verifyPassword(userId: number, password: string): Promise<boolean> {
+    const user = await this.db
+      .selectFrom('user')
+      .selectAll()
+      .where('id', '=', userId)
+      .executeTakeFirst()
+    if (!user) throw new Error('Utilisateur introuvable')
+    const isValid = await this.passwordService.verify(password, user.password_hash as string)
+    if (!isValid) throw new Error('Mot de passe incorrect')
+    return true
+  }
+
   async login(email: string, password: string, rememberMe = false): Promise<LoginResult> {
     const user = await this.db
       .selectFrom('user')

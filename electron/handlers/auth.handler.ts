@@ -57,6 +57,10 @@ export function registerAuthHandlers() {
     return await authService.validatePassword(dto.userId!, dto.oldPassword!, dto.newPassword!)
   })
 
+  createHandler('auth:verify-password', async ({ userId, password }: { userId: number; password: string }) => {
+    return await authService.verifyPassword(userId, password)
+  })
+
   createHandler('users:list', () => authService.listUsers())
   createHandler('users:create', async (dto: UserDto & { sendEmail?: boolean }) => {
     const user = await authService.createUser(dto)

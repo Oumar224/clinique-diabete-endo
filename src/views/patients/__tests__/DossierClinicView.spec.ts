@@ -28,7 +28,7 @@ const {
   mockDeleteDocument: vi.fn(),
   mockListEncountersByPatient: vi.fn(),
   mockElMessage: { success: vi.fn(), warning: vi.fn(), info: vi.fn(), error: vi.fn() },
-  mockElMessageBox: { confirm: vi.fn(() => Promise.resolve()), alert: vi.fn(() => Promise.resolve()) },
+  mockElMessageBox: { confirm: vi.fn(() => Promise.resolve()), alert: vi.fn(() => Promise.resolve()), prompt: vi.fn(() => Promise.resolve({ value: 'secret' })) },
   mockSelectDocument: vi.fn(),
   mockOpenPdf: vi.fn(),
   mockSignDocument: vi.fn(),
@@ -708,17 +708,18 @@ describe('DossierClinicView', () => {
       await waitForData()
       await nextTick()
 
-      expect(mockElMessageBox.confirm).toHaveBeenCalledWith(
-        expect.stringContaining('Compte rendu'),
-        'Confirmation',
-        expect.objectContaining({ type: 'warning' }),
+      expect(mockElMessageBox.prompt).toHaveBeenCalledWith(
+        expect.stringContaining('supprimer'),
+        'Confirmation par mot de passe',
+        expect.objectContaining({ inputType: 'password' }),
       )
+      expect(mockIpcInvoke).toHaveBeenCalledWith('auth:verify-password', { userId: 1, password: 'secret' })
       expect(mockDeleteDocument).toHaveBeenCalledWith('doc-1')
       expect(mockFetchDocumentsByPatient).toHaveBeenCalled()
     })
 
-    it('does not delete when confirmation is cancelled', async () => {
-      mockElMessageBox.confirm.mockRejectedValueOnce(new Error('cancel'))
+    it('does not delete when password prompt is cancelled', async () => {
+      mockElMessageBox.prompt.mockRejectedValueOnce('cancel')
 
       const doc = makeDocument({
         id: 'doc-1',
@@ -763,11 +764,12 @@ describe('DossierClinicView', () => {
 
       await wrapper.vm.handleSignRow(doc)
 
-      expect(mockElMessageBox.confirm).toHaveBeenCalledWith(
-        'Signer et verrouiller "Compte rendu" ?',
-        'Signature',
-        expect.objectContaining({ type: 'warning', confirmButtonText: 'Signer' }),
+      expect(mockElMessageBox.prompt).toHaveBeenCalledWith(
+        expect.stringContaining('signer'),
+        'Confirmation par mot de passe',
+        expect.objectContaining({ inputType: 'password' }),
       )
+      expect(mockIpcInvoke).toHaveBeenCalledWith('auth:verify-password', { userId: 1, password: 'secret' })
       expect(mockSignDocument).toHaveBeenCalledWith('doc-1', '1')
       expect(mockFetchDocumentsByPatient).toHaveBeenCalled()
     })
@@ -795,8 +797,8 @@ describe('DossierClinicView', () => {
       expect(mockSignDocument).not.toHaveBeenCalled()
     })
 
-    it('does not sign when confirmation is cancelled', async () => {
-      mockElMessageBox.confirm.mockRejectedValueOnce(new Error('cancel'))
+    it('does not sign when password prompt is cancelled', async () => {
+      mockElMessageBox.prompt.mockRejectedValueOnce('cancel')
 
       const doc = makeDocument({
         id: 'doc-1',
