@@ -1780,4 +1780,16 @@ describe('BilanInitialTab', () => {
       expect(wrapper.emitted('open-multi-history')![0]).toEqual([group])
     })
   })
+  describe('données partielles', () => {
+    it('initialise glasgow et les historiques manquants sans lever d’erreur', () => {
+      const partial = {} as any
+      const wrapper = createWrapper({ data: partial })
+      expect(wrapper.exists()).toBe(true)
+      expect(partial.glasgow).toEqual(expect.objectContaining({ ouvertureYeux: 4, reponseVerbale: 5, reponseMotrice: 6 }))
+      expect(Array.isArray(partial.vitalSignsHistory)).toBe(true)
+      expect(Array.isArray(partial.glasgowHistory)).toBe(true)
+      expect(Array.isArray(partial.douleurHistory)).toBe(true)
+    })
+  })
+
 })

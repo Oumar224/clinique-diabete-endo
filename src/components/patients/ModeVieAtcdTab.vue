@@ -353,7 +353,7 @@
 <script setup lang="ts">
 import { computed, ref, nextTick } from 'vue'
 import { Plus, Delete } from '@element-plus/icons-vue'
-import type { ModeVieAtcdData, AllergieEntry, AntecedentEntry, AutonomieSL } from '@/types/crh-diabete'
+import { createDefaultFormData, type ModeVieAtcdData, type AllergieEntry, type AntecedentEntry, type AutonomieSL } from '@/types/crh-diabete'
 import StagedCollapsibleSection from '@/components/common/StagedCollapsibleSection.vue'
 import FormPreview from '@/components/common/FormPreview.vue'
 import type { FormPreviewField } from '@/components/common/FormPreview.vue'
@@ -368,6 +368,31 @@ const props = defineProps<{
   data: ModeVieAtcdData
   fieldMeta?: Record<string, string>
 }>()
+
+// Défensif : les données d'un brouillon v2 peuvent être partielles.
+const defaultModeVie = createDefaultFormData().modeVieAtcd
+const rawModeVie = props.data as unknown as Record<string, any>
+if (!rawModeVie.autonomieSL || typeof rawModeVie.autonomieSL !== 'object' || Array.isArray(rawModeVie.autonomieSL)) {
+  rawModeVie.autonomieSL = { ...defaultModeVie.autonomieSL }
+} else {
+  rawModeVie.autonomieSL = { ...defaultModeVie.autonomieSL, ...rawModeVie.autonomieSL }
+}
+if (!Array.isArray(rawModeVie.allergies)) {
+  const legacy = rawModeVie.allergies
+  rawModeVie.allergies = typeof legacy === 'string' && legacy.trim() !== ''
+    ? [{ libelle: legacy.trim(), type: 'Autre' }]
+    : []
+}
+if (!Array.isArray(rawModeVie.antecedents)) {
+  const legacy = rawModeVie.antecedents
+  rawModeVie.antecedents = typeof legacy === 'string' && legacy.trim() !== ''
+    ? [{ libelle: legacy.trim(), annee: '', type: 'Familiale' }]
+    : []
+}
+if (rawModeVie.antecedents.length === 0 && typeof rawModeVie.antecedentsMedicaux === 'string' && rawModeVie.antecedentsMedicaux.trim() !== '') {
+  rawModeVie.antecedents = [{ libelle: rawModeVie.antecedentsMedicaux.trim(), annee: '', type: 'Familiale' }]
+}
+delete rawModeVie.antecedentsMedicaux
 
 const emit = defineEmits<{
   change: []

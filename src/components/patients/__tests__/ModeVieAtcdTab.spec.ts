@@ -1237,4 +1237,25 @@ describe('ModeVieAtcdTab', () => {
       expect(row!.find('.form-preview__updated').text()).toBe('Non modifié')
     })
   })
+  describe('données partielles', () => {
+    it('initialise autonomieSL et les listes manquantes sans lever d’erreur', () => {
+      const partial = {} as any
+      const wrapper = createWrapper({ data: partial })
+      expect(wrapper.exists()).toBe(true)
+      expect(partial.autonomieSL).toEqual(expect.objectContaining({ alimentation: 'Autonome' }))
+      expect(Array.isArray(partial.allergies)).toBe(true)
+      expect(Array.isArray(partial.antecedents)).toBe(true)
+    })
+
+    it('normalise les chaînes legacy allergies/antecedents en tableaux', () => {
+      const partial = { allergies: 'Pénicilline', antecedents: 'Diabète' } as any
+      const wrapper = createWrapper({ data: partial })
+      expect(wrapper.exists()).toBe(true)
+      expect(Array.isArray(partial.allergies)).toBe(true)
+      expect(partial.allergies[0]).toEqual(expect.objectContaining({ libelle: 'Pénicilline' }))
+      expect(Array.isArray(partial.antecedents)).toBe(true)
+      expect(partial.antecedents[0]).toEqual(expect.objectContaining({ libelle: 'Diabète' }))
+    })
+  })
+
 })

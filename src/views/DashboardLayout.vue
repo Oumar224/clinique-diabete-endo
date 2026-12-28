@@ -16,7 +16,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onErrorCaptured, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { showCapturedErrorOnce } from '@/utils/ui-error'
 import { providePatientContext } from '@/composables/usePatientContext'
 import { useAuth } from '@/composables/useAuth'
 
@@ -46,7 +46,7 @@ providePatientContext()
 
 onErrorCaptured((err) => {
   console.error('[Dashboard] Unhandled error:', err)
-  ElMessage.error(`Erreur: ${(err as Error).message}`)
+  showCapturedErrorOnce(err)
   return false
 })
 

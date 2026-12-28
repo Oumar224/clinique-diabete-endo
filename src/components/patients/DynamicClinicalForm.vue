@@ -119,6 +119,21 @@
       download-channel="clinical-documents:export-pdf"
       :params="previewParams"
     />
+
+    <ParameterHistoryDialog
+      v-model="historyDialogOpen"
+      :title="historyDialogTitle"
+      :path="historyDialogPath"
+      :loading="historyLoading"
+      :entries="historyEntries"
+    />
+
+    <ParameterMultiHistoryDialog
+      v-model="multiHistoryDialogOpen"
+      :title="multiHistoryTitle"
+      :series="multiHistorySeries"
+      :loading="multiHistoryLoading"
+    />
     </template>
   </div>
 </template>
@@ -149,6 +164,11 @@ import { ClinicalWidgetContextKey, type ClinicalWidgetContext } from './form-wid
 import DynamicFormRenderer from './DynamicFormRenderer.vue'
 import DossierPatientHeader from './DossierPatientHeader.vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
+import ParameterHistoryDialog from './ParameterHistoryDialog.vue'
+import ParameterMultiHistoryDialog, { type MultiHistorySeries } from './ParameterMultiHistoryDialog.vue'
+import { fetchParameterHistory, fetchParametersHistory, type ParameterHistoryEntry } from '@/composables/useParameterHistory'
+import { getParameterMeta, getFieldValue, PARAMETER_GROUPS, type ParameterGroupKey } from '@/utils/parameter-history'
+import { normalizeClinicalFormData } from '@/utils/clinicalFormDefaults'
 
 const props = defineProps<{
   modelValue: Record<string, any>
@@ -210,7 +230,8 @@ watch(visibleTabs, (tabs) => {
 }, { immediate: true })
 
 // ─── Form data (v-model contract) ──────────────────────────────────────────
-const formData = ref<Record<string, any>>({ ...(props.modelValue ?? {}) })
+const documentCode = computed(() => props.documentType?.code ?? '')
+const formData = ref<Record<string, any>>(normalizeClinicalFormData(documentCode.value, props.modelValue))
 let lastSnapshot: string | null = null
 
 // ─── Protocoles insulinothérapie : facteur de pondération ─────────────────
@@ -256,14 +277,19 @@ watch(
   () => props.modelValue,
   (val) => {
     if (!val) return
-    const snapshot = JSON.stringify(val)
+    const normalized = normalizeClinicalFormData(documentCode.value, val)
+    const snapshot = JSON.stringify(normalized)
     if (snapshot === lastSnapshot) return
     lastSnapshot = snapshot
-    formData.value = JSON.parse(JSON.stringify(val))
+    formData.value = normalized
     resetProtocoleSnapshot()
   },
   { deep: true, immediate: true },
 )
+
+watch(documentCode, (code) => {
+  formData.value = normalizeClinicalFormData(code, formData.value)
+})
 
 function mergeFormData(value: Record<string, any>): void {
   for (const [key, fieldValue] of Object.entries(value ?? {})) {
@@ -284,6 +310,121 @@ const fieldMeta = computed<Record<string, string>>(() => {
   return out
 })
 
+// ─── History dialogs (same contract as CrhDiabeteForm/CrcDiabeteForm) ─────
+const historyDocumentCodes = computed(() => (documentCode.value ? [documentCode.value] : []))
+const historyPrefix = computed(() => (documentCode.value.startsWith('CRC_') ? 'CRC' : 'CRH'))
+
+const historyDialogOpen = ref(false)
+const historyDialogTitle = ref('')
+const historyDialogPath = ref('')
+const historyLoading = ref(false)
+const historyEntries = ref<ParameterHistoryEntry[]>([])
+
+function currentEntriesForPath(path: string): ParameterHistoryEntry[] {
+  const meta = getParameterMeta(path)
+  if (!meta) return []
+  const raw = meta.extract
+    ? meta.extract(formData.value as unknown as Record<string, any>)
+    : getFieldValue(formData.value, path)
+  const now = new Date().toISOString()
+  if (Array.isArray(raw)) {
+    return (raw as Array<{ date: string; value: unknown }>)
+      .filter((e) => e && e.value != null && e.value !== '')
+      .map((e) => ({
+        date: e.date || now,
+        documentId: 'current',
+        documentLabel: 'Document actuel',
+        status: 'draft' as const,
+        value: e.value,
+      }))
+  }
+  if (raw == null || raw === '') return []
+  return [{ date: now, documentId: 'current', documentLabel: 'Document actuel', status: 'draft' as const, value: raw }]
+}
+
+function mergeWithCurrentEntries(path: string, archived: ParameterHistoryEntry[]): ParameterHistoryEntry[] {
+  const current = currentEntriesForPath(path)
+  if (!current.length) return archived
+  const seen = new Set(archived.map((e) => `${e.date}|${String(e.value)}|${e.documentId}`))
+  const extra = current.filter((e) => !seen.has(`${e.date}|${String(e.value)}|${e.documentId}`))
+  return [...extra, ...archived].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+async function openParameterHistory(path: string): Promise<void> {
+  if (!path || !getParameterMeta(path)) return
+  historyDialogTitle.value = `Historique — ${getParameterMeta(path)?.label ?? path}`
+  historyDialogPath.value = path
+  historyDialogOpen.value = true
+  historyLoading.value = true
+  historyEntries.value = []
+  try {
+    const entries = await fetchParameterHistory(activePatient.value?.id, historyDocumentCodes.value, path)
+    if (historyDialogPath.value !== path) return
+    historyEntries.value = mergeWithCurrentEntries(path, entries)
+  } catch {
+    historyDialogOpen.value = false
+  } finally {
+    if (historyDialogPath.value === path) historyLoading.value = false
+  }
+}
+
+const MULTI_GROUP_TITLES: Record<ParameterGroupKey, string> = {
+  vitals: 'Vitaux',
+  glasgow: 'Glasgow',
+  douleur: 'Douleur',
+  ficheTabac: 'Tabac',
+  ficheSubstance: 'Substance',
+  traitementMeds: 'Traitement – Médicaments',
+  traitementHabituel: 'Traitement habituel',
+  surveillance: 'Surveillance glycémique',
+  obesiteEvolution: 'Évolution pondérale',
+  obesiteSuivi: 'Suivi obésité',
+  equilibreGesta: 'Équilibre glycémique (grossesse)',
+  insulinotherapieGesta: 'Insulinothérapie (grossesse)',
+  conclusionGesta: 'Conclusion (grossesse)',
+}
+
+const multiHistoryDialogOpen = ref(false)
+const multiHistoryTitle = ref('')
+const multiHistorySeries = ref<MultiHistorySeries[]>([])
+const multiHistoryLoading = ref(false)
+let multiHistoryRequestId = 0
+
+function extractUnit(label: string): string | undefined {
+  const match = label.match(/\(([^)]+)\)\s*$/)
+  return match ? match[1].trim() : undefined
+}
+
+async function openMultiHistory(group: string): Promise<void> {
+  if (!(group in PARAMETER_GROUPS)) return
+  const key = group as ParameterGroupKey
+  const paths = PARAMETER_GROUPS[key]
+  const requestId = ++multiHistoryRequestId
+  multiHistoryTitle.value = `Historique ${historyPrefix.value} — ${MULTI_GROUP_TITLES[key]}`
+  multiHistorySeries.value = []
+  multiHistoryDialogOpen.value = true
+  multiHistoryLoading.value = true
+  try {
+    const byPath = await fetchParametersHistory(activePatient.value?.id, historyDocumentCodes.value, paths)
+    if (requestId !== multiHistoryRequestId) return
+    multiHistorySeries.value = paths.map((path) => {
+      const meta = getParameterMeta(path)
+      const label = meta?.label ?? path
+      return {
+        path,
+        label,
+        unit: extractUnit(label),
+        entries: mergeWithCurrentEntries(path, byPath[path] ?? []),
+      }
+    })
+  } catch {
+    if (requestId !== multiHistoryRequestId) return
+    multiHistoryDialogOpen.value = false
+  } finally {
+    if (requestId === multiHistoryRequestId) multiHistoryLoading.value = false
+  }
+}
+
 const widgetContext: ClinicalWidgetContext = reactive({
   get formData() { return formData.value },
   get readonly() { return props.readonly },
@@ -298,8 +439,8 @@ const widgetContext: ClinicalWidgetContext = reactive({
   get resigning() { return Boolean(props.resigning) },
   get hideHeader() { return Boolean(props.hideHeader) },
   notifyChange: () => { draftStatus.value = 'Modifications non enregistrées...' },
-  openHistory: () => { /* history dialogs are hosted by the parent view */ },
-  openMultiHistory: () => { /* history dialogs are hosted by the parent view */ },
+  openHistory: (path: string) => { void openParameterHistory(path) },
+  openMultiHistory: (group: string) => { void openMultiHistory(group) },
 })
 provide(ClinicalWidgetContextKey, widgetContext)
 
@@ -307,8 +448,10 @@ function widgetData(definition: ClinicalWidgetDefinition, section: ClinicalFormS
   const override = section.props?.dataKey
   const key = typeof override === 'string' ? override : definition.dataKey
   if (!key) return formData.value
-  if (formData.value[key] === undefined) {
-    formData.value[key] = key === 'ordonnanceSortie' || key === 'annexe' ? [] : {}
+  const mustBeArray = key === 'ordonnanceSortie' || key === 'annexe'
+  const current = formData.value[key]
+  if (mustBeArray ? !Array.isArray(current) : (current === undefined || current === null || typeof current !== 'object' || Array.isArray(current))) {
+    formData.value[key] = mustBeArray ? [] : {}
   }
   return formData.value[key]
 }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { nextTick, ref } from 'vue'
 
 const { mockConfirm, mockPreviewOpen, mockValidate } = vi.hoisted(() => ({
   mockConfirm: vi.fn(),
@@ -15,16 +15,26 @@ const mockElMessage = vi.hoisted(() => ({
   error: vi.fn(),
 }))
 
+const { mockFetchParameterHistory, mockFetchParametersHistory } = vi.hoisted(() => ({
+  mockFetchParameterHistory: vi.fn(),
+  mockFetchParametersHistory: vi.fn(),
+}))
+
 vi.mock('element-plus', () => ({
   ElMessage: mockElMessage,
   ElMessageBox: { confirm: mockConfirm },
+}))
+
+vi.mock('@/composables/useParameterHistory', () => ({
+  fetchParameterHistory: mockFetchParameterHistory,
+  fetchParametersHistory: mockFetchParametersHistory,
 }))
 
 vi.mock('@/utils/ipc', () => ({ ipcInvoke: vi.fn().mockResolvedValue('/tmp/doc.pdf') }))
 
 vi.mock('@/composables/usePatientContext', () => ({
   usePatientContext: () => ({
-    activePatient: { id: 42, nom: 'Doe', prenom: 'John', civilite: 'M' },
+    activePatient: ref({ id: 42, nom: 'Doe', prenom: 'John', civilite: 'M' }),
     age: 45,
   }),
 }))
@@ -68,6 +78,34 @@ const EL_STUBS: Record<string, any> = {
     emits: ['update:modelValue'],
     template: '<div class="dfr-stub" />',
     methods: { validate: mockValidate },
+  },
+  ParameterHistoryDialog: {
+    name: 'ParameterHistoryDialog',
+    props: ['modelValue', 'title', 'path', 'loading', 'entries'],
+    emits: ['update:modelValue'],
+    template: '<div class="parameter-history-dialog-stub" />',
+  },
+  ParameterMultiHistoryDialog: {
+    name: 'ParameterMultiHistoryDialog',
+    props: ['modelValue', 'title', 'series', 'loading'],
+    emits: ['update:modelValue'],
+    template: '<div class="parameter-multi-history-dialog-stub" />',
+  },
+  ModeVieAtcdWidget: {
+    name: 'ModeVieAtcdWidget',
+    props: ['data', 'fieldMeta'],
+    template: '<div class="mode-vie-widget-stub" />',
+  },
+  FicheDiabeteWidget: {
+    name: 'FicheDiabeteWidget',
+    props: ['data', 'fieldMeta'],
+    template: '<div class="fiche-diabete-widget-stub" />',
+  },
+  BilanInitialTab: {
+    name: 'BilanInitialTab',
+    props: ['data', 'fieldMeta', 'patientId', 'dateDebut', 'dateFin', 'linkVitalCheck', 'readonly'],
+    emits: ['change', 'open-history', 'open-multi-history'],
+    template: `<div class="bilan-initial-tab-stub"><button class="trigger-history" @click="$emit('open-history', 'bilanInitial.glasgow.ouvertureYeux')">H</button><button class="trigger-multi-history" @click="$emit('open-multi-history', 'glasgow')">M</button></div>`,
   },
   AdmissionWidget: {
     name: 'AdmissionWidget',
@@ -135,6 +173,8 @@ describe('DynamicClinicalForm', () => {
     vi.clearAllMocks()
     mockValidate.mockResolvedValue(true)
     mockConfirm.mockResolvedValue(true)
+    mockFetchParameterHistory.mockResolvedValue([])
+    mockFetchParametersHistory.mockResolvedValue({})
   })
 
   it('rend les onglets, sections et champs du schéma v2', () => {
@@ -421,6 +461,120 @@ describe('DynamicClinicalForm', () => {
     ])
     expect(wrapper.text()).toContain('Admission')
     expect(wrapper.text()).not.toContain('Fiche Diabète')
+  })
+
+  it('ouvre le dialogue d’historique depuis un widget et charge l’historique du document courant', async () => {
+    mockFetchParameterHistory.mockResolvedValue([
+      { date: '2026-01-01T10:00:00.000Z', documentId: 'doc-old', documentLabel: 'CRH Diabète', status: 'signed', value: 15 },
+    ])
+    const schema = {
+      version: 2,
+      tabs: [{ key: 'bilan', title: 'Bilan Initial', sections: [{ key: 'bilanSection', title: 'Bilan', widget: 'bilanInitial' }] }],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      documentType: makeType({ code: 'CRH_DIABETE', label: 'CRH Diabète', formSchema: schema }),
+      modelValue: {},
+    })
+    const btn = wrapper.find('.trigger-history')
+    expect(btn.exists()).toBe(true)
+    await btn.trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent({ name: 'ParameterHistoryDialog' })
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(dialog.props('path')).toBe('bilanInitial.glasgow.ouvertureYeux')
+    expect(String(dialog.props('title'))).toContain('Historique')
+    expect(mockFetchParameterHistory).toHaveBeenCalledWith(42, ['CRH_DIABETE'], 'bilanInitial.glasgow.ouvertureYeux')
+    expect(dialog.props('entries')).toEqual(expect.arrayContaining([expect.objectContaining({ value: 15 })]))
+  })
+
+  it('ouvre le multi-historique depuis un widget et charge les séries du groupe', async () => {
+    mockFetchParametersHistory.mockResolvedValue({})
+    const schema = {
+      version: 2,
+      tabs: [{ key: 'bilan', title: 'Bilan Initial', sections: [{ key: 'bilanSection', title: 'Bilan', widget: 'bilanInitial' }] }],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      documentType: makeType({ code: 'CRH_DIABETE', label: 'CRH Diabète', formSchema: schema }),
+      modelValue: {},
+    })
+    await wrapper.find('.trigger-multi-history').trigger('click')
+    await flushPromises()
+    const dialog = wrapper.findComponent({ name: 'ParameterMultiHistoryDialog' })
+    expect(dialog.exists()).toBe(true)
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(String(dialog.props('title'))).toContain('Glasgow')
+    expect(mockFetchParametersHistory).toHaveBeenCalledWith(42, ['CRH_DIABETE'], expect.any(Array))
+    expect(Array.isArray(dialog.props('series'))).toBe(true)
+    expect(dialog.props('series').length).toBeGreaterThan(0)
+  })
+
+  it('normalise les données par défaut des formulaires CRH/CRC v2 pour les widgets', async () => {
+    const schema = {
+      version: 2,
+      tabs: [
+        { key: 'modeVie', title: 'Mode de Vie / ATCD', sections: [{ key: 'modeVie', title: 'Mode de vie', widget: 'modeVieAtcd' }] },
+        { key: 'bilan', title: 'Bilan Initial', sections: [{ key: 'bilan', title: 'Bilan', widget: 'bilanInitial' }] },
+        { key: 'fiche', title: 'Fiche Diabète', sections: [{ key: 'fiche', title: 'Fiche', widget: 'ficheDiabete' }] },
+      ],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      documentType: makeType({ code: 'CRC_DIABETE', label: 'CRC Diabète', formSchema: schema }),
+      modelValue: {},
+    })
+    await nextTick()
+    const modeData = wrapper.findComponent({ name: 'ModeVieAtcdWidget' }).props('data')
+    expect(modeData.autonomieSL).toEqual(expect.objectContaining({ alimentation: 'Autonome' }))
+    expect(Array.isArray(modeData.allergies)).toBe(true)
+    expect(Array.isArray(modeData.antecedents)).toBe(true)
+    const ficheData = wrapper.findComponent({ name: 'FicheDiabeteWidget' }).props('data')
+    expect(Array.isArray(ficheData.tabacHistory)).toBe(true)
+    expect(Array.isArray(ficheData.medicamentsHistory)).toBe(true)
+    const bilanData = wrapper.findComponent({ name: 'BilanInitialTab' }).props('data')
+    expect(bilanData.glasgow).toEqual(expect.objectContaining({ ouvertureYeux: 4, reponseVerbale: 5, reponseMotrice: 6 }))
+    expect(Array.isArray(bilanData.vitalSignsHistory)).toBe(true)
+    expect(Array.isArray(bilanData.glasgowHistory)).toBe(true)
+  })
+
+  it('préserve les valeurs existantes et normalise les allergies/antécédents legacy', async () => {
+    const schema = {
+      version: 2,
+      tabs: [
+        { key: 'modeVie', title: 'Mode de Vie / ATCD', sections: [{ key: 'modeVie', title: 'Mode de vie', widget: 'modeVieAtcd' }] },
+        { key: 'bilan', title: 'Bilan Initial', sections: [{ key: 'bilan', title: 'Bilan', widget: 'bilanInitial' }] },
+        { key: 'fiche', title: 'Fiche Diabète', sections: [{ key: 'fiche', title: 'Fiche', widget: 'ficheDiabete' }] },
+      ],
+    }
+    const wrapper = mountForm({
+      formSchema: schema,
+      documentType: makeType({ code: 'CRC_DIABETE', label: 'CRC Diabète', formSchema: schema }),
+      modelValue: {
+        modeVieAtcd: {
+          autonomieSL: { alimentation: 'Aide partielle' },
+          allergies: 'Pénicilline',
+          antecedents: 'Diabète',
+        },
+        bilanInitial: { glasgow: { ouvertureYeux: 3 }, scoreDouleur: 7 },
+        ficheDiabete: { tabacHistory: [{ _key: 't1', date: '2026-01-01' }] },
+      },
+    })
+    await nextTick()
+    const modeData = wrapper.findComponent({ name: 'ModeVieAtcdWidget' }).props('data')
+    expect(modeData.autonomieSL.alimentation).toBe('Aide partielle')
+    expect(modeData.autonomieSL.hygiene).toBe('Autonome')
+    expect(Array.isArray(modeData.allergies)).toBe(true)
+    expect(modeData.allergies).toHaveLength(1)
+    expect(Array.isArray(modeData.antecedents)).toBe(true)
+    expect(modeData.antecedents).toHaveLength(1)
+    const ficheData = wrapper.findComponent({ name: 'FicheDiabeteWidget' }).props('data')
+    expect(ficheData.tabacHistory).toHaveLength(1)
+    const bilanData = wrapper.findComponent({ name: 'BilanInitialTab' }).props('data')
+    expect(bilanData.glasgow.ouvertureYeux).toBe(3)
+    expect(bilanData.glasgow.reponseVerbale).toBe(5)
+    expect(bilanData.scoreDouleur).toBe(7)
   })
 
   it('ouvre l’aperçu via HtmlPreviewDialog', async () => {

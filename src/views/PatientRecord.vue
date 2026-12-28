@@ -192,6 +192,7 @@
 import { ref, computed, onMounted, onErrorCaptured } from 'vue'
 import { useRoute } from 'vue-router'
 import { Edit, Delete } from '@element-plus/icons-vue'
+import { showCapturedErrorOnce } from '@/utils/ui-error'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { usePatients, type PatientDto } from '@/composables/usePatients'
 import { useTrustedPerson, type TrustedPersonDto } from '@/composables/useTrustedPerson'
@@ -263,7 +264,7 @@ const trustedPersonDisplayResidence = computed(() => {
 })
 
 onErrorCaptured((err) => {
-  ElMessage.error(`Erreur: ${(err as Error).message}`)
+  showCapturedErrorOnce(err)
   return false
 })
 

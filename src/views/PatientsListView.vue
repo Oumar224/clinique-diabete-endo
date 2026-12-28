@@ -109,6 +109,7 @@
 import { ref, reactive, computed, onMounted, onErrorCaptured } from 'vue'
 import { useRouter } from 'vue-router'
 import { Search, Plus, Edit, Delete, Download } from '@element-plus/icons-vue'
+import { showCapturedErrorOnce } from '@/utils/ui-error'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { usePatients } from '@/composables/usePatients'
 import { calculateAge } from '@/utils/age'
@@ -136,7 +137,7 @@ const filteredList = computed(() => {
 let searchTimer: ReturnType<typeof setTimeout> | null = null
 
 onErrorCaptured((err) => {
-  ElMessage.error(`Erreur: ${(err as Error).message}`)
+  showCapturedErrorOnce(err)
   return false
 })
 
