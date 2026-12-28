@@ -36,6 +36,10 @@ export interface LaboDemande {
   prelevementPar?: number
   validatedAt?: string | null
   realizedAt?: string | null
+  realizedBy?: number | null
+  realizedByName?: string
+  realisateurId?: number | null
+  realisateurNom?: string
   resultat?: string
   prescripteurId?: number | null
   factureId?: number | null

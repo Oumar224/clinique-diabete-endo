@@ -46,6 +46,10 @@ export interface ExamRequestDto {
 
   validatedAt?: string
   realizedAt?: string
+  realizedBy?: number
+  realizedByName?: string
+  realisateurId?: number
+  realisateurNom?: string
   resultat?: string
   prescripteurId?: number
   createdBy?: number

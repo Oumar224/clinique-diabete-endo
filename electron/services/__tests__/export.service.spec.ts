@@ -1215,6 +1215,7 @@ describe('Reçus de service (laboratoire / pharmacie)', () => {
     patientNip: 'NIP-001',
     patientTelephone: '+224620000010',
     prescripteur: 'Dr Bah',
+    realisateur: 'Dr Aïcha',
     statut: 'Réalisé',
     statutPaiement: 'partiel' as const,
     lignes: [
@@ -1241,6 +1242,8 @@ describe('Reçus de service (laboratoire / pharmacie)', () => {
     expect(html).toContain('Glycémie à jeun')
     expect(html).toContain('Partiellement payé')
     expect(html).toContain('Fatou DIALLO')
+    expect(html).toContain('Réalisateur')
+    expect(html).toContain('Dr Aïcha')
     expect(html).toMatch(/15[\s\u00a0\u202f]000 GNF/)
     expect(html).toMatch(/10[\s\u00a0\u202f]000 GNF/)
   })

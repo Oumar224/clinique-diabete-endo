@@ -36,6 +36,7 @@ export class ExamRequestEntity {
   @SchemaField() prelevement_par?: number
   @SchemaField() validated_at?: string
   @SchemaField() realized_at?: string
+  @SchemaField() realized_by?: number
   @SchemaField() resultat?: string
   @SchemaField() prescripteur_id?: number
   @SchemaField() facture_id?: number
@@ -49,6 +50,7 @@ export class ExamRequestEntity {
   examen_label?: string
   patient_nom?: string
   patient_prenom?: string
+  realized_by_nom?: string
 
   static toDto(entity: ExamRequestEntity): ExamRequestDto {
     return {
@@ -81,6 +83,10 @@ export class ExamRequestEntity {
       prelevementPar: entity.prelevement_par ?? undefined,
       validatedAt: entity.validated_at ?? undefined,
       realizedAt: entity.realized_at ?? undefined,
+      realizedBy: entity.realized_by ?? undefined,
+      realizedByName: entity.realized_by_nom,
+      realisateurId: entity.realized_by ?? undefined,
+      realisateurNom: entity.realized_by_nom,
       resultat: entity.resultat ?? undefined,
       prescripteurId: entity.prescripteur_id ?? undefined,
       factureId: entity.facture_id ?? undefined,
@@ -133,6 +139,7 @@ export class ExamRequestEntity {
     if (dto.prelevementPar !== undefined) e.prelevement_par = dto.prelevementPar
     if (dto.validatedAt !== undefined) e.validated_at = dto.validatedAt
     if (dto.realizedAt !== undefined) e.realized_at = dto.realizedAt
+    if (dto.realizedBy !== undefined || dto.realisateurId !== undefined) e.realized_by = dto.realizedBy ?? dto.realisateurId
     if (dto.resultat !== undefined) e.resultat = dto.resultat
     if (dto.prescripteurId !== undefined) e.prescripteur_id = dto.prescripteurId
     if (dto.factureId !== undefined) e.facture_id = dto.factureId
