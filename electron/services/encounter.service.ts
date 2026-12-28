@@ -34,6 +34,7 @@ export class EncounterService {
         'encounters.contact_type_precision',
         'encounters.start_date',
         'encounters.end_date',
+        'encounters.status',
         'encounters.service_id',
         'encounters.medecin_id',
         'encounters.responsable_id',
@@ -59,7 +60,10 @@ export class EncounterService {
       .select(sql<string>`TRIM(COALESCE(resp.nom, '') || ' ' || COALESCE(resp.prenom, ''))`.as('responsable_name'))
       .select(sql<string>`
         CASE
-          WHEN encounters.end_date IS NOT NULL AND datetime(encounters.end_date) <= datetime('now') THEN 'closed'
+          WHEN encounters.status = 'closed' THEN 'closed'
+          WHEN EXISTS (SELECT 1 FROM patient_clinical_documents d WHERE d.contact_id = CAST(encounters.id AS TEXT))
+           AND NOT EXISTS (SELECT 1 FROM patient_clinical_documents d WHERE d.contact_id = CAST(encounters.id AS TEXT) AND d.status <> 'signed')
+          THEN 'closed'
           ELSE encounters.status
         END
       `.as('effective_status'))
@@ -67,9 +71,12 @@ export class EncounterService {
       .orderBy('encounters.start_date', 'desc')
 
     if (status) {
-      query = query.where(sql`
+      query = query.where(sql<string>`
         CASE
-          WHEN encounters.end_date IS NOT NULL AND datetime(encounters.end_date) <= datetime('now') THEN 'closed'
+          WHEN encounters.status = 'closed' THEN 'closed'
+          WHEN EXISTS (SELECT 1 FROM patient_clinical_documents d WHERE d.contact_id = CAST(encounters.id AS TEXT))
+           AND NOT EXISTS (SELECT 1 FROM patient_clinical_documents d WHERE d.contact_id = CAST(encounters.id AS TEXT) AND d.status <> 'signed')
+          THEN 'closed'
           ELSE encounters.status
         END
       `, '=', status)
@@ -122,7 +129,10 @@ export class EncounterService {
       .select(sql<string>`TRIM(COALESCE(resp.nom, '') || ' ' || COALESCE(resp.prenom, ''))`.as('responsable_name'))
       .select(sql<string>`
         CASE
-          WHEN encounters.end_date IS NOT NULL AND datetime(encounters.end_date) <= datetime('now') THEN 'closed'
+          WHEN encounters.status = 'closed' THEN 'closed'
+          WHEN EXISTS (SELECT 1 FROM patient_clinical_documents d WHERE d.contact_id = CAST(encounters.id AS TEXT))
+           AND NOT EXISTS (SELECT 1 FROM patient_clinical_documents d WHERE d.contact_id = CAST(encounters.id AS TEXT) AND d.status <> 'signed')
+          THEN 'closed'
           ELSE encounters.status
         END
       `.as('effective_status'))
@@ -146,34 +156,24 @@ export class EncounterService {
   async create(dto: EncounterCreateDto): Promise<EncounterDto> {
     await this.validateForeignKeys(dto)
 
-    // Règle A.1: Un seul contact actif par patient à la fois
-    // Un contact ne bloque la création que s'il est *effectivement* actif :
-    // status='active' ET end_date NULL ou dans le futur — la même sémantique
-    // que le CASE effective_status utilisé par listByPatient / getById.
-    const existingActive = await this.db
+    // Règle A.1: Un seul contact actif par patient à la fois.
+    // Un contact actif sans documents ou avec au moins un brouillon bloque la création ;
+    // un contact dont tous les documents sont signés est effectivement clôturé.
+    const activeRows = await this.db
       .selectFrom('encounters')
       .select('id')
       .where('patient_id', '=', dto.patient_id)
-      .where(sql`
-        CASE
-          WHEN encounters.end_date IS NOT NULL AND datetime(encounters.end_date) <= datetime('now') THEN 'closed'
-          ELSE encounters.status
-        END
-      `, '=', 'active')
-      .executeTakeFirst()
-    if (existingActive) {
-      throw new Error(`Un contact actif (#${existingActive.id}) existe déjà pour ce patient. Veuillez d'abord clôturer le contact en cours.`)
+      .where('status', '=', 'active')
+      .execute()
+    for (const candidate of activeRows) {
+      const candidateId = candidate.id
+      if (candidateId != null && !(await this.isContactClosed(candidateId))) {
+        throw new Error(`Un contact actif (#${candidate.id}) existe déjà pour ce patient. Veuillez d'abord clôturer le contact en cours.`)
+      }
     }
 
     const startDate = dto.start_date || new Date().toISOString()
-
-    let endDate: string | undefined = undefined
-    if (dto.contact_type === 'consultation') {
-      const startMs = new Date(startDate).getTime()
-      endDate = new Date(startMs + 24 * 60 * 60 * 1000).toISOString()
-    } else if (dto.end_date) {
-      endDate = dto.end_date
-    }
+    const endDate: string | undefined = dto.end_date || undefined
 
     const encounter = await this.db.transaction().execute(async (trx: Transaction<DB>) => {
       const enc = await trx
@@ -462,6 +462,22 @@ export class EncounterService {
     })
   }
 
+  private async isContactClosed(id: number): Promise<boolean> {
+    const enc = await this.db
+      .selectFrom('encounters')
+      .select(['status'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!enc) return false
+    if (enc.status === 'closed') return true
+    const docs = await this.db
+      .selectFrom('patient_clinical_documents')
+      .select(['status'])
+      .where('contact_id', '=', String(id))
+      .execute()
+    return docs.length > 0 && docs.every(d => d.status === 'signed')
+  }
+
   async update(id: number, dto: Omit<EncounterUpdateDto, 'id'>): Promise<EncounterDto> {
     const updates: Record<string, any> = {}
     const fields: (keyof Omit<EncounterUpdateDto, 'id'>)[] = [
@@ -480,15 +496,13 @@ export class EncounterService {
     const now = new Date().toISOString()
     updates.updated_at = now
 
-    // Vérifier que le contact n'est pas fermé (fermeture effective via end_date)
+    // Vérifier que le contact n'est pas fermé (clôture manuelle ou tous documents signés)
     const existingEncounter = await this.db
       .selectFrom('encounters')
       .select(['status', 'end_date', 'patient_id', 'contact_type'])
       .where('id', '=', id)
       .executeTakeFirst()
-    const isClosed = existingEncounter?.status === 'closed' ||
-      (existingEncounter?.end_date != null && new Date(existingEncounter.end_date) <= new Date())
-    if (isClosed) {
+    if (await this.isContactClosed(id)) {
       throw new Error("Impossible de modifier un contact fermé.")
     }
 
@@ -559,15 +573,8 @@ export class EncounterService {
   }
 
   async delete(id: number): Promise<void> {
-    // Vérifier que le contact n'est pas fermé (fermeture effective via end_date)
-    const encounter = await this.db
-      .selectFrom('encounters')
-      .select(['status', 'end_date', 'patient_id', 'contact_type'])
-      .where('id', '=', id)
-      .executeTakeFirst()
-    const isClosed = encounter?.status === 'closed' ||
-      (encounter?.end_date != null && new Date(encounter.end_date) <= new Date())
-    if (isClosed) {
+    // Vérifier que le contact n'est pas fermé (clôture manuelle ou tous documents signés)
+    if (await this.isContactClosed(id)) {
       throw new Error("Impossible de supprimer un contact fermé.")
     }
 
@@ -654,14 +661,14 @@ export class EncounterService {
 
       if (!enc) return
 
-      const sortieDate = enc.end_date ?? now
+      const sortieDate = now
 
       // Close the encounter
       await trx
         .updateTable('encounters')
         .set({
           status: 'closed',
-          end_date: sql`COALESCE(end_date, ${now})`,
+          end_date: now,
           updated_at: now,
         })
         .where('id', '=', id)
@@ -672,7 +679,7 @@ export class EncounterService {
         .updateTable('stays')
         .set({
           status: 'cloture',
-          sortie_date: sql`COALESCE(sortie_date, ${now})`,
+          sortie_date: now,
           updated_at: now,
         })
         .where('patient_id', '=', enc.patient_id)
