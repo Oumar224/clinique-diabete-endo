@@ -76,6 +76,9 @@
         <el-table-column label="Prescripteur" width="150">
           <template #default="{ row }">{{ row.prescripteurNom || '—' }}</template>
         </el-table-column>
+        <el-table-column label="Réalisateur" width="150">
+          <template #default="{ row }">{{ row.realisateurNom || row.realizedByName || '—' }}</template>
+        </el-table-column>
         <el-table-column label="Planifié" width="130">
           <template #default="{ row }">{{ formatPlanned(row) }}</template>
         </el-table-column>
@@ -87,7 +90,7 @@
             <span class="cde-badge" :class="statutBadgeClass(row.statut)">{{ statutLabel(row.statut) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="320" fixed="right">
+        <el-table-column label="Actions" width="480" fixed="right">
           <template #default="{ row }">
             <el-button
               type="primary"
@@ -109,6 +112,22 @@
               @click.stop="onRealize(row)"
             >
               Réaliser
+            </el-button>
+            <el-button
+              v-if="canViewLaboResult(row)"
+              type="primary"
+              size="small"
+              plain
+              @click.stop="onVisualiserResultat(row)"
+            >
+              Visualiser
+            </el-button>
+            <el-button
+              v-if="canViewLaboResult(row)"
+              size="small"
+              @click.stop="onTelechargerResultat(row)"
+            >
+              Télécharger
             </el-button>
             <el-button size="small" @click.stop="onEditRequest(row)">Modifier</el-button>
             <el-popconfirm
@@ -137,17 +156,6 @@
 
     <el-dialog v-model="createDialogVisible" title="Nouvelle demande" width="620px" :close-on-click-modal="false" @closed="onCreateDialogClosed">
       <el-form ref="formRef" :model="form" :rules="formRules" label-position="top">
-        <el-form-item label="Prescripteur" prop="prescripteur">
-          <el-select v-model="form.prescripteur" placeholder="Sélectionner un prescripteur" style="width:100%" filterable>
-            <el-option
-              v-for="medecin in medecins"
-              :key="medecin.id!"
-              :label="formatMedecin(medecin)"
-              :value="medecin.id!"
-            />
-          </el-select>
-        </el-form-item>
-
         <el-form-item label="Type de demande" prop="type">
           <el-radio-group v-model="form.type">
             <el-radio value="imagerie" size="large" border>Imagerie (Radio, Scanner, IRM)</el-radio>
@@ -267,16 +275,6 @@
             </el-form-item>
           </el-col>
         </el-row>
-        <el-form-item label="Prescripteur">
-          <el-select v-model="editForm.prescripteurId" style="width:100%" filterable>
-            <el-option
-              v-for="medecin in medecins"
-              :key="medecin.id!"
-              :label="formatMedecin(medecin)"
-              :value="medecin.id!"
-            />
-          </el-select>
-        </el-form-item>
         <el-form-item v-if="editForm.type === 'avis'" label="Spécialité">
           <el-select v-model="editForm.specialtyId" style="width:100%" filterable>
             <el-option
@@ -354,6 +352,8 @@
       :title="avisTitle"
       @realized="onValidationComplete"
     />
+
+    <ResultatLaboDialog ref="resultatLaboRef" />
   </div>
 </template>
 
@@ -363,7 +363,6 @@ import { Plus, Refresh, View } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance, FormItemRule, FormRules } from 'element-plus'
 import { useAuth } from '@/composables/useAuth'
-import { useUsers, getUserDisplayName, type UserDto } from '@/composables/useUsers'
 import { useExamTypes, type ExamTypeDto } from '@/composables/useExamTypes'
 import { useExamRequests, type ExamRequestDto } from '@/composables/useExamRequests'
 import { useSpecialties } from '@/composables/useSpecialties'
@@ -376,7 +375,9 @@ import ExamRequestDetailDialog from '@/components/patients/ExamRequestDetailDial
 import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
 import AvisResultDialog from '@/components/patients/AvisResultDialog.vue'
+import ResultatLaboDialog from '@/components/common/ResultatLaboDialog.vue'
 import RichTextEditor from '@/components/patients/RichTextEditor.vue'
+import { ipcInvoke } from '@/utils/ipc'
 import { isRichTextEmpty } from '@/utils/rich-text'
 import { formatDate, formatDateTime } from '@/utils/date'
 
@@ -387,7 +388,6 @@ interface TreeNode {
 }
 
 const { user } = useAuth()
-const { users: allUsers, loadUsers } = useUsers()
 const { activePatient } = usePatientContext()
 const { fetchAllByCategory, allTypes } = useExamTypes()
 const {
@@ -399,7 +399,6 @@ const formRef = ref<FormInstance>()
 
 const imageriesDisponibles = ref<ExamTypeDto[]>([])
 const analysesDisponibles = ref<ExamTypeDto[]>([])
-const medecins = ref<UserDto[]>([])
 const saving = ref(false)
 
 const imagerieTreeData = computed<TreeNode[]>(() => buildTree(imageriesDisponibles.value))
@@ -430,7 +429,6 @@ function createExamForm() {
     examens: [] as number[],
     specialtyId: null as number | null,
     motif: '',
-    prescripteur: null as number | null,
     plannedDate: null as string | null,
     plannedHour: null as number | null,
   }
@@ -453,7 +451,6 @@ function richTextRequiredRule(message: string): FormItemRule {
 
 const formRules = computed<FormRules>(() => {
   const rules: FormRules = {
-    prescripteur: [{ required: true, message: 'Sélectionnez un prescripteur', trigger: 'change' }],
     type: [{ required: true, message: 'Sélectionnez un type de demande', trigger: 'change' }],
   }
   if (form.type === 'imagerie') {
@@ -482,10 +479,6 @@ watch(() => form.type, async (newType) => {
   }
   formRef.value?.clearValidate(['examen', 'examens', 'specialtyId', 'motif'])
 })
-
-function formatMedecin(m: UserDto): string {
-  return getUserDisplayName(m)
-}
 
 function typeLabel(type: string): string {
   const map: Record<string, string> = { imagerie: 'Imagerie', laboratoire: 'Laboratoire', avis: 'Avis spécialisé' }
@@ -562,7 +555,8 @@ async function onEnvoyer() {
     const dto: Record<string, unknown> = {
       patientId: activePatient.value.id,
       type: form.type,
-      prescripteurId: form.prescripteur,
+      prescripteurId: user.value?.id ?? undefined,
+      createdBy: user.value?.id ?? undefined,
       specialtyId: form.type === 'avis' ? form.specialtyId : null,
       motif: form.type !== 'laboratoire' ? form.motif : '',
       examenId: form.type !== 'laboratoire' ? form.examen : null,
@@ -634,7 +628,6 @@ function canRealize(row: ExamRequestDto): boolean {
 function createEditForm() {
   return {
     type: '' as string,
-    prescripteurId: null as number | null,
     specialtyId: null as number | null,
     examenId: null as number | null,
     examIds: [] as number[],
@@ -654,7 +647,6 @@ function onEditRequest(req: ExamRequestDto) {
   const r = req as unknown as Record<string, unknown>
   editRequestId.value = req.id ?? null
   editForm.type = req.type
-  editForm.prescripteurId = req.prescripteurId ?? null
   editForm.specialtyId = req.specialtyId ?? null
   editForm.examenId = req.examenId ?? null
   editForm.examIds = req.examIds ?? []
@@ -671,7 +663,6 @@ async function onEditSave() {
   try {
     const dto: Record<string, unknown> = {
       type: editForm.type,
-      prescripteurId: editForm.prescripteurId,
       specialtyId: editForm.type === 'avis' ? editForm.specialtyId : null,
       motif: editForm.motif,
       statut: editForm.statut,
@@ -775,6 +766,26 @@ function onRealize(row: ExamRequestDto) {
 async function onValidationComplete() {
   if (activePatient.value) {
     await fetchRequests(activePatient.value.id)
+  }
+}
+
+const resultatLaboRef = ref<InstanceType<typeof ResultatLaboDialog> | null>(null)
+
+function canViewLaboResult(row: ExamRequestDto): boolean {
+  return row.type === 'laboratoire' && row.statut === 'realise' && row.id != null
+}
+
+function onVisualiserResultat(row: ExamRequestDto): void {
+  if (row.id != null) resultatLaboRef.value?.open(row.id)
+}
+
+async function onTelechargerResultat(row: ExamRequestDto): Promise<void> {
+  if (row.id == null) return
+  try {
+    const saved = await ipcInvoke<string>('export:labo-resultat-pdf', { id: row.id })
+    ElMessage.success(`Fichier enregistré : ${saved}`)
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Téléchargement impossible')
   }
 }
 
@@ -918,16 +929,6 @@ async function onGenerateOrdonnance(row: ExamRequestDto) {
 }
 
 onMounted(async () => {
-  try {
-    await loadUsers()
-    medecins.value = allUsers.value.filter(u => u.role === 'MEDECIN' || u.role === 'ADMIN')
-    if (user.value && medecins.value.some(m => m.id === user.value!.id)) {
-      form.prescripteur = user.value.id as number
-    } else if (medecins.value.length > 0 && medecins.value[0].id != null) {
-      form.prescripteur = medecins.value[0].id
-    }
-  } catch { /* silent */ }
-
   if (activePatient.value) {
     await fetchRequests(activePatient.value.id)
   }

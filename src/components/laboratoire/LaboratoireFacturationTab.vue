@@ -89,6 +89,10 @@
         <span class="cde-summary__value summary-card__value">{{ formatMontant(totalFacture) }} GNF</span>
       </div>
       <div class="cde-summary__item">
+        <span class="cde-summary__label">Remises</span>
+        <span class="cde-summary__value summary-card__value">{{ formatMontant(totalRemise) }} GNF</span>
+      </div>
+      <div class="cde-summary__item">
         <span class="cde-summary__label">Encaissé</span>
         <span class="cde-summary__value summary-card__value">{{ formatMontant(totalEncaisse) }} GNF</span>
       </div>
@@ -176,8 +180,26 @@
           </template>
         </el-table-column>
         <el-table-column
-          label="Facturé (GNF)"
-          width="130"
+          label="Montant total (GNF)"
+          width="140"
+          align="right"
+        >
+          <template #default="{ row }">
+            <span class="cde-num">{{ formatMontant(row.montantBrut ?? row.montant ?? 0) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="Remise"
+          width="80"
+          align="right"
+        >
+          <template #default="{ row }">
+            <span class="cde-num">{{ formatMontant(row.remisePct ?? 0) }} %</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="Montant total avec remise (GNF)"
+          width="175"
           align="right"
         >
           <template #default="{ row }">
@@ -376,6 +398,7 @@ const lignes = computed(() => factures.value.filter((row) => {
 }))
 
 const totalFacture = computed(() => factures.value.reduce((sum, row) => sum + (row.montant ?? 0), 0))
+const totalRemise = computed(() => factures.value.reduce((sum, row) => sum + Math.max(0, (row.montantBrut ?? row.montant ?? 0) - (row.montant ?? 0)), 0))
 const totalEncaisse = computed(() => factures.value.reduce((sum, row) => sum + (row.montantPaye ?? 0), 0))
 const reste = computed(() => Math.max(0, totalFacture.value - totalEncaisse.value))
 const impayesCount = computed(() => factures.value.filter(

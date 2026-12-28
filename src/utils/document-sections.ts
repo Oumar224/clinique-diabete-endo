@@ -16,7 +16,7 @@ export interface SectionGroupConfig {
 }
 
 export const SECTION_GROUPS: Record<string, readonly SectionGroupConfig[]> = {
-  // Fiche pratique HDJ — identité, Examens du séjour, suivi
+  // Hôpital Du Jour — identité, Examens du séjour, suivi
   'fiche-pratique-hdj': [
     { label: 'Informations générales', sections: ['identite'] },
     {
