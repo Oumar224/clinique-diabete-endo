@@ -29,6 +29,8 @@ export interface LaboFactureComptable {
   patient: string
   patientExterne: boolean
   montant: number
+  montantBrut: number
+  remisePct: number
   montantPaye: number
   reste: number
   statutPaiement: ExamRequestStatutPaiement
@@ -107,6 +109,8 @@ export class LaboratoireService {
         'exam_requests.prescripteur_id',
         'exam_requests.facture_id',
         'exam_requests.montant',
+        'exam_requests.montant_brut',
+        'exam_requests.remise_pct',
         'exam_requests.statut_paiement',
         'exam_requests.created_by',
         'exam_requests.created_at',
@@ -215,12 +219,16 @@ export class LaboratoireService {
     })
 
     const sommeLignes = lignes.reduce((total, ligne) => total + ligne.montant, 0)
+    const remisePct = Number(demande.remise_pct ?? 0)
+    const montantBrut = demande.montant_brut != null
+      ? Number(demande.montant_brut)
+      : (demande.montant != null ? Number(demande.montant) : sommeLignes)
     const montantTotal = demande.montant != null && demande.montant > 0
       ? Number(demande.montant)
-      : sommeLignes
+      : Math.round(montantBrut * (1 - remisePct / 100))
     // Total figé supérieur à la somme des tarifs (frais, ajustement manuel).
-    if (montantTotal > sommeLignes) {
-      const complement = montantTotal - sommeLignes
+    if (montantBrut > sommeLignes) {
+      const complement = montantBrut - sommeLignes
       lignes.push({
         label: 'Frais complémentaires',
         quantite: 1,
@@ -287,6 +295,8 @@ export class LaboratoireService {
       patientNip,
       patientTelephone,
       prescripteur: demande.prescripteur_externe_nom ?? demande.prescripteur_nom ?? null,
+      montantBrut,
+      remisePct,
       statut: statuts[demande.statut ?? 'en_attente'] ?? demande.statut ?? null,
       statutPaiement: (demande.statut_paiement ?? 'non_paye') as RecuServiceDto['statutPaiement'],
       factureAuDossier: factureAuDossier || undefined,
@@ -342,7 +352,14 @@ export class LaboratoireService {
     if (entity.type === 'laboratoire') {
       const examIds = parseExamIds(entity.exam_ids)
       if (entity.examen_id != null) examIds.push(entity.examen_id)
-      entity.montant = await resolveExamMontant(this.db, examIds, entity.montant)
+      const brut = await resolveExamMontant(this.db, examIds, entity.montant)
+      const remise = entity.remise_pct == null ? 0 : Number(entity.remise_pct)
+      if (!Number.isFinite(remise) || remise < 0 || remise > 100) {
+        throw new Error('La remise doit être comprise entre 0 et 100 %')
+      }
+      entity.montant_brut = brut
+      entity.remise_pct = remise
+      entity.montant = Math.round(brut * (1 - remise / 100))
     }
 
     if (!entity.numero) entity.numero = await this.nextNumero()
@@ -383,6 +400,8 @@ export class LaboratoireService {
         prescripteur_externe_telephone: entity.prescripteur_externe_telephone,
         prescripteur_id: entity.prescripteur_id,
         montant: entity.montant,
+        montant_brut: entity.montant_brut,
+        remise_pct: entity.remise_pct ?? 0,
         statut_paiement: entity.statut_paiement ?? 'non_paye',
         created_by: entity.created_by,
       })
@@ -605,13 +624,18 @@ export class LaboratoireService {
    * l'écriture sont atomiques, donc un encaissement concurrent ne peut pas
    * se glisser entre les deux.
    */
-  async updateMontant(id: number, montant: number): Promise<ExamRequestEntity> {
+  async updateMontant(id: number, montant: number, remisePct?: number): Promise<ExamRequestEntity> {
     if (!Number.isFinite(montant) || montant < 0) {
       throw new Error('Le montant doit être un nombre positif ou nul')
     }
 
     const existing = await this.getDetail(id)
     if (!existing) throw new Error('Demande introuvable')
+    const remise = remisePct === undefined ? Number(existing.remise_pct ?? 0) : remisePct
+    if (!Number.isFinite(remise) || remise < 0 || remise > 100) {
+      throw new Error('La remise doit être comprise entre 0 et 100 %')
+    }
+    const montantNet = Math.round(montant * (1 - remise / 100))
     if (existing.type !== 'laboratoire') throw new Error('Seules les demandes de laboratoire sont facturables')
     if (existing.statut === 'annule') throw new Error('Une demande annulée ne peut pas être modifiée')
     if (existing.statut_paiement === 'exonere') throw new Error('Une demande exonérée ne peut pas être modifiée')
@@ -620,7 +644,7 @@ export class LaboratoireService {
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ')
     const updatedRow = await this.db
       .updateTable('exam_requests')
-      .set({ montant, updated_at: now })
+      .set({ montant: montantNet, montant_brut: montant, remise_pct: remise, updated_at: now })
       .where('id', '=', id)
       .where('type', '=', 'laboratoire')
       .where('statut', '!=', 'annule')
@@ -732,6 +756,8 @@ export class LaboratoireService {
 
     return rows.map((row) => {
       const montant = Number(row.montant ?? 0)
+      const montantBrut = row.montant_brut != null ? Number(row.montant_brut) : montant
+      const remisePct = Number(row.remise_pct ?? 0)
       const montantPaye = Number(row.montant_paye ?? 0)
       const exonere = row.statut_paiement === 'exonere'
       const reste = exonere ? 0 : Math.max(0, montant - montantPaye)
@@ -747,6 +773,8 @@ export class LaboratoireService {
         patient: nom || (externe ? 'Patient externe' : 'Patient'),
         patientExterne: externe,
         montant,
+        montantBrut,
+        remisePct,
         montantPaye,
         reste,
         statutPaiement: (row.statut_paiement ?? 'non_paye') as ExamRequestStatutPaiement,
@@ -778,6 +806,7 @@ export class LaboratoireService {
       internes: number | null
       externes: number | null
       ca_facture: number | null
+      remises: number | null
       exonerations: number | null
       impayes_count: number | null
     }>`
@@ -790,6 +819,11 @@ export class LaboratoireService {
         COALESCE(SUM(
           CASE WHEN statut != 'annule' AND montant > 0 THEN montant ELSE 0 END
         ), 0) AS ca_facture,
+        COALESCE(SUM(
+          CASE WHEN statut != 'annule' AND montant > 0
+               THEN MAX(0, COALESCE(montant_brut, montant) - montant)
+               ELSE 0 END
+        ), 0) AS remises,
         COALESCE(SUM(
           CASE WHEN statut != 'annule' AND statut_paiement = 'exonere' THEN montant ELSE 0 END
         ), 0) AS exonerations,
@@ -953,6 +987,7 @@ export class LaboratoireService {
     }
 
     const caFacture = Number(totaux.rows[0]?.ca_facture ?? 0)
+    const remises = Number(totaux.rows[0]?.remises ?? 0)
     const encaisse = Number(encaisseRow.rows[0]?.encaisse ?? 0)
     const t = totaux.rows[0]
 
@@ -965,6 +1000,7 @@ export class LaboratoireService {
       internes: Number(t?.internes ?? 0),
       externes: Number(t?.externes ?? 0),
       caFacture,
+      remises,
       encaisse,
       creances: Math.max(0, caFacture - encaisse),
       exonerations: Number(t?.exonerations ?? 0),

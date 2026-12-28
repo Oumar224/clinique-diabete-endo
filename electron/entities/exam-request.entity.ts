@@ -40,6 +40,8 @@ export class ExamRequestEntity {
   @SchemaField() prescripteur_id?: number
   @SchemaField() facture_id?: number
   @SchemaField() montant?: number
+  @SchemaField() montant_brut?: number
+  @SchemaField() remise_pct?: number
   @SchemaField() statut_paiement?: string
   montant_paye?: number
   @SchemaField() created_by?: number
@@ -51,6 +53,11 @@ export class ExamRequestEntity {
   patient_prenom?: string
 
   static toDto(entity: ExamRequestEntity): ExamRequestDto {
+    const montantNet = entity.montant != null ? Number(entity.montant) : undefined
+    const montantBrut = entity.montant_brut != null
+      ? Number(entity.montant_brut)
+      : montantNet
+    const remisePct = entity.remise_pct != null ? Number(entity.remise_pct) : 0
     return {
       id: entity.id,
       numero: entity.numero ?? undefined,
@@ -85,6 +92,10 @@ export class ExamRequestEntity {
       prescripteurId: entity.prescripteur_id ?? undefined,
       factureId: entity.facture_id ?? undefined,
       montant: entity.montant ?? undefined,
+      montantBrut,
+      montantTotal: montantBrut,
+      montantNet,
+      remisePct,
       statutPaiement: (entity.statut_paiement ?? 'non_paye') as ExamRequestDto['statutPaiement'],
       montantPaye: entity.montant_paye != null ? Number(entity.montant_paye) : undefined,
       createdBy: entity.created_by ?? undefined,
@@ -137,6 +148,10 @@ export class ExamRequestEntity {
     if (dto.prescripteurId !== undefined) e.prescripteur_id = dto.prescripteurId
     if (dto.factureId !== undefined) e.facture_id = dto.factureId
     if (dto.montant !== undefined) e.montant = dto.montant
+    else if (dto.montantNet !== undefined) e.montant = dto.montantNet
+    if (dto.montantBrut !== undefined) e.montant_brut = dto.montantBrut
+    else if (dto.montantTotal !== undefined) e.montant_brut = dto.montantTotal
+    if (dto.remisePct !== undefined) e.remise_pct = dto.remisePct
     if (dto.statutPaiement !== undefined) e.statut_paiement = dto.statutPaiement
     if (dto.createdBy !== undefined) e.created_by = dto.createdBy
     return e

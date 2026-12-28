@@ -2123,6 +2123,7 @@ export class ExportService {
       ...(recu.origine ? [{ label: 'Origine', value: recu.origine }] : []),
       { label: 'Date', value: formatDate(recu.date) },
       ...(recu.prescripteur ? [{ label: 'Prescripteur', value: recu.prescripteur }] : []),
+      ...(recu.remisePct ? [{ label: 'Remise', value: `${recu.remisePct} %` }] : []),
       ...(recu.statut ? [{ label: 'Statut', value: recu.statut }] : []),
     ]
     const identite = champs.map((champ) => `

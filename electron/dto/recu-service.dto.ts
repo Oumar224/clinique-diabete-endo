@@ -36,6 +36,8 @@ export interface RecuServiceDto {
   patientNip?: string | null
   patientTelephone?: string | null
   prescripteur?: string | null
+  montantBrut?: number | null
+  remisePct?: number | null
   /** Libellé lisible du statut de la demande (laboratoire). */
   statut?: string | null
   statutPaiement: RecuServiceStatutPaiement

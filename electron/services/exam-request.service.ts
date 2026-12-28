@@ -145,7 +145,14 @@ export class ExamRequestService {
     if (entity.type === 'laboratoire') {
       const examIds = parseExamIds(entity.exam_ids)
       if (entity.examen_id != null) examIds.push(entity.examen_id)
-      entity.montant = await resolveExamMontant(this.db, examIds, entity.montant)
+      const brut = await resolveExamMontant(this.db, examIds, entity.montant)
+      const remise = entity.remise_pct == null ? 0 : Number(entity.remise_pct)
+      if (!Number.isFinite(remise) || remise < 0 || remise > 100) {
+        throw new Error('La remise doit être comprise entre 0 et 100 %')
+      }
+      entity.montant_brut = brut
+      entity.remise_pct = remise
+      entity.montant = Math.round(brut * (1 - remise / 100))
     }
 
     const result = await this.db
@@ -166,6 +173,8 @@ export class ExamRequestService {
         prescripteur_id: entity.prescripteur_id ?? undefined,
         created_by: entity.created_by ?? entity.prescripteur_id ?? undefined,
         montant: entity.montant ?? undefined,
+        montant_brut: entity.montant_brut ?? undefined,
+        remise_pct: entity.remise_pct ?? 0,
       })
       .returningAll()
       .executeTakeFirst()

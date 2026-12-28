@@ -209,7 +209,7 @@ describe('LaboratoireFacturationTab', () => {
     expect(text).toContain('LAB-2026-0003')
     expect(text).not.toContain('LAB-2026-0004')
     expect(text).toContain('Tarif à définir')
-    expect(columnText(rows(wrapper)[2], 'Facturé (GNF)')).toContain('Tarif à définir')
+    expect(columnText(rows(wrapper)[2], 'Montant total avec remise (GNF)')).toContain('Tarif à définir')
   })
 
   it('n’affiche pas « Tarif à définir » sur une facture exonérée', async () => {
@@ -236,7 +236,7 @@ describe('LaboratoireFacturationTab', () => {
     const wrapper = mountTab()
     await flushPromises()
 
-    expect(columnText(rows(wrapper)[0], 'Facturé (GNF)')).not.toContain('Tarif à définir')
+    expect(columnText(rows(wrapper)[0], 'Montant total avec remise (GNF)')).not.toContain('Tarif à définir')
   })
 
   it('affiche l’origine Dossier ou Externe pour chaque ligne', async () => {
@@ -254,9 +254,39 @@ describe('LaboratoireFacturationTab', () => {
     const values = wrapper.findAll('.summary-card__value').map((node) => node.text())
     expect(values).toEqual([
       money(23000),
+      money(0),
       money(3000),
       money(20000),
       '2',
+      money(0),
+    ])
+  })
+
+  it('affiche Montant total, Remise et Montant total avec remise', async () => {
+    mockIpcInvoke.mockImplementation((channel: string) => {
+      if (channel === 'labo:worklist') {
+        return Promise.resolve([{
+          ...FACTURES[0],
+          montant: 9000,
+          montantBrut: 10000,
+          remisePct: 10,
+        }])
+      }
+      return Promise.resolve(null)
+    })
+    const wrapper = mountTab()
+    await flushPromises()
+    const row = rows(wrapper)[0]
+    expect(columnText(row, 'Montant total (GNF)')).toContain(nf.format(10000))
+    expect(columnText(row, 'Remise')).toContain('10 %')
+    expect(columnText(row, 'Montant total avec remise (GNF)')).toContain(nf.format(9000))
+    const values = wrapper.findAll('.summary-card__value').map((node) => node.text())
+    expect(values).toEqual([
+      money(9000),
+      money(1000),
+      money(0),
+      money(9000),
+      '1',
       money(0),
     ])
   })
