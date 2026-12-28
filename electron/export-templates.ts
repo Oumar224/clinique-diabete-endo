@@ -3772,9 +3772,16 @@ export function generateClinicalDocumentHtml(params: {
   const { title, formSchema, formData, patient, hospital, signedAt, signedByName } = params
 
   // Normalisation du schéma : plat (legacy) ou schéma v2 (héritage / hiddenTabs / customFields)
+  const isLegacyBlankSchema = !!formSchema && typeof formSchema === 'object' && !Array.isArray(formSchema)
+    && !('version' in (formSchema as any)) && Array.isArray((formSchema as any).sections)
   const flatFields: ClinicalFormField[] = Array.isArray(formSchema)
     ? formSchema as ClinicalFormField[]
-    : clinicalSchemaToFields(resolveClinicalFormSchema(formSchema) ?? { version: 2, tabs: [], customFields: [] })
+    : isLegacyBlankSchema
+      ? ((formSchema as any).sections as any[]).flatMap((section: any) => [
+          { key: '__section__' + section.key, label: section.title || 'Informations', type: '__section__', text: section.title || 'Informations' },
+          ...(Array.isArray(section.fields) ? section.fields : []),
+        ]) as ClinicalFormField[]
+      : clinicalSchemaToFields(resolveClinicalFormSchema(formSchema) ?? { version: 2, tabs: [], customFields: [] })
   const logo = params.logo ?? null
 
   const dateFmt = clinicalDateFmt
@@ -3798,7 +3805,12 @@ export function generateClinicalDocumentHtml(params: {
   }
 
   const formatValue = (value: any, field: any): string => {
-    if (value == null || value === '') return '—'
+    if (value == null || value === '') {
+      if (isLegacyBlankSchema && Array.isArray(field?.options) && field.options.length > 0) {
+        return field.options.map((o: any) => '☐ ' + escapeHtml(o.label)).join(' · ')
+      }
+      return '—'
+    }
     if (Array.isArray(value)) {
       if (value.length === 0) return '—'
       return value
@@ -3855,6 +3867,11 @@ export function generateClinicalDocumentHtml(params: {
     return false
   }
   for (const field of flatFields) {
+    if ((field as any).type === '__section__') {
+      flushSection()
+      currentTitle = String((field as any).text || (field as any).label || 'Informations')
+      continue
+    }
     if (field.type === 'static') {
       const text = String(field.text ?? '').trim()
       if (text) {
@@ -3864,7 +3881,7 @@ export function generateClinicalDocumentHtml(params: {
       continue
     }
     const fieldKey = (field as any).key ?? (field as any).name ?? ''
-    if (!fieldKey || isEmptyValue(formData?.[fieldKey])) continue
+    if (!fieldKey || (isEmptyValue(formData?.[fieldKey]) && !isLegacyBlankSchema)) continue
     const row = renderFieldRow(field)
     if (row) currentRows.push(row)
   }
@@ -4383,13 +4400,18 @@ export function generateHdjHtml(params: {
     const text = html.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim()
     return text ? html : ''
   }
+  const isBlankDocument = Object.keys(data).length === 0
   const row = (label: string, value: any): string => {
-    if (value === null || value === undefined || value === '') return ''
-    return '<div class="hdj-field"><span class="hdj-label">' + esc(label) + '</span><span class="hdj-value">' + value + '</span></div>'
+    const display = (value === null || value === undefined || value === '')
+      ? (isBlankDocument ? '—' : '')
+      : value
+    if (!display) return ''
+    return '<div class="hdj-field"><span class="hdj-label">' + esc(label) + '</span><span class="hdj-value">' + display + '</span></div>'
   }
-  const block = (title: string, body: string): string => body.trim()
-    ? '<div class="hdj-block"><div class="hdj-block-title">' + esc(title) + '</div>' + body + '</div>'
-    : ''
+  const block = (title: string, body: string): string => {
+    const content = body.trim() ? body : (isBlankDocument ? '<div class="hdj-muted">—</div>' : '')
+    return content ? '<div class="hdj-block"><div class="hdj-block-title">' + esc(title) + '</div>' + content + '</div>' : ''
+  }
   const richBlock = (title: string, value: any): string => {
     const html = rich(value)
     return html ? block(title, '<div class="hdj-rich">' + html + '</div>') : ''
@@ -4645,9 +4667,9 @@ export function generateHdjHtml(params: {
   s.push(block('Section D — Électrocardiogramme (ECG)', ecgHtml))
   s.push(block('Section E — Test d’hypotension orthostatique (HO)', hoTable))
   s.push(block('Section F — Bilan sanguin / urinaire', bloodStatic + bloodHtml + (bloodComment ? '<div class="hdj-field-block"><div class="hdj-sub-title">Commentaire — Bilan sanguin</div><div class="hdj-rich">' + bloodComment + '</div></div>' : '')))
-  if (chartsHtml) s.push(block('Courbes et graphiques', '<div class="hdj-charts">' + chartsHtml + '</div>'))
-  if (commentsHtml) s.push(block('Commentaires', '<div class="hdj-rich">' + commentsHtml + '</div>'))
-  if (rdvHtml) s.push(block('Prochains rendez-vous', rdvHtml))
+  if (chartsHtml || isBlankDocument) s.push(block('Courbes et graphiques', chartsHtml ? '<div class="hdj-charts">' + chartsHtml + '</div>' : ''))
+  if (commentsHtml || isBlankDocument) s.push(block('Commentaires', commentsHtml ? '<div class="hdj-rich">' + commentsHtml + '</div>' : ''))
+  if (rdvHtml || isBlankDocument) s.push(block('Prochains rendez-vous', rdvHtml))
   s.push('<div class="signature-block"><div><strong>Responsable</strong><br>' + (signedByName ? esc(signedByName) : '&nbsp;') + '</div><div><strong>Date de signature</strong><br>' + (signedAt ? fmtDate(signedAt) : '&nbsp;') + '</div></div>')
   s.push('</div></body></html>')
   return s.join('')
