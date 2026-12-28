@@ -5864,7 +5864,7 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
       ? '<p class="crh-para">Concernant votre Insuline lente ' + escapeHtml(typeInsulineLente) + ' : ' + escapeHtml(doseLente) + ' le ' + escapeHtml(periodeLabel.toLowerCase()) + '</p>'
       : '<p class="crh-para">Concernant votre Insuline semi-lente INSULATARD : ' + escapeHtml(matin) + ' le matin / ' + escapeHtml(soir) + ' le soir</p>') +
     '<p class="crh-para">' + objectifJeun + '</p>' +
-    '<p class="crh-para crh-static"><strong>Consignes :</strong> Respecter les horaires de repas. Adapter les doses selon la glycémie mesurée. En cas de doute, contacter le médecin traitant.</p>' +
+    '<p class="crh-para crh-static"><strong>Consignes :</strong> Respecter les horaires de repas. Adapter les doses selon la glycémie mesurée. En cas de doute, contacter le médecin traitant. Ne jamais doubler une dose sans avis médical. Surveillance glycémique renforcée en cas d’hypoglycémie.</p>' +
     '<div class="crh-para crh-static">' + adjustmentRules.map(rule => '<div>' + escapeHtml(rule) + '</div>').join('') + '</div>' +
     '</div></div>' +
     '<div class="signature-block"><div></div><div><strong>Dr BAH Elhadj Zainoul</strong><br>Spécialiste en Endocrinologie-Diabétologie-Nutrition</div></div>' +
