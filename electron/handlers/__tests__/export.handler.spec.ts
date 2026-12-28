@@ -42,6 +42,8 @@ const mockExportService = {
   exportBonCommandeLaboPdf: vi.fn(),
   previewBonReceptionHtml: vi.fn(),
   exportBonReceptionPdf: vi.fn(),
+  previewLaboResultatHtml: vi.fn(),
+  exportLaboResultatPdf: vi.fn(),
 }
 
 describe('registerExportHandlers', () => {
@@ -241,5 +243,35 @@ describe('registerExportHandlers', () => {
       'export:labo-commande-pdf',
       expect.arrayContaining(['ADMIN', 'MEDECIN', 'INFIRMIER', 'SECRETAIRE']),
     )
+  })
+
+  it('enregistre les canaux du résultat de laboratoire', () => {
+    registerExportHandlers()
+    const channels = mockHandle.mock.calls.map((c: any[]) => c[0])
+    expect(channels).toContain('export:labo-resultat-preview')
+    expect(channels).toContain('export:labo-resultat-pdf')
+  })
+
+  it('export:labo-resultat-preview délègue au service avec l’id', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-resultat-preview')![1]
+    await handler({}, { id: 12 })
+    expect(mockExportService.previewLaboResultatHtml).toHaveBeenCalledWith(12)
+  })
+
+  it('export:labo-resultat-pdf délègue au service avec l’id', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-resultat-pdf')![1]
+    await handler({}, { id: 12 })
+    expect(mockExportService.exportLaboResultatPdf).toHaveBeenCalledWith(12)
+  })
+
+  it('export:labo-resultat-pdf refuse un identifiant manquant', async () => {
+    registerExportHandlers()
+    const handler = mockHandle.mock.calls.find((c: any[]) => c[0] === 'export:labo-resultat-pdf')![1]
+    const result = await handler({}, { id: 0 })
+    expect(result).toMatchObject({ success: false })
+    expect((result as { message?: string }).message).toMatch(/id requis/)
+    expect(mockExportService.exportLaboResultatPdf).not.toHaveBeenCalled()
   })
 })

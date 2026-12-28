@@ -55,7 +55,7 @@ describe('EncounterService', () => {
 
   // ─── Create ─────────────────────────────────────────────────────
 
-  it('should create an encounter and return it with default 24h end_date', async () => {
+  it('should create an encounter without automatic 24h end_date', async () => {
     const service = container.resolve(EncounterService)
     const patientId = await createTestPatient()
     const serviceId = await createTestService()
@@ -78,10 +78,7 @@ describe('EncounterService', () => {
     expect(result.service_id).toBe(serviceId)
     expect(result.status).toBe('active')
 
-    const startMs = new Date(result.start_date).getTime()
-    const endMs = new Date(result.end_date!).getTime()
-    const diffHours = (endMs - startMs) / (1000 * 60 * 60)
-    expect(diffHours).toBeCloseTo(24, 0)
+    expect(result.end_date ?? null).toBeNull()
   })
 
   it('should create an encounter with optional fields', async () => {
@@ -838,9 +835,9 @@ describe('EncounterService', () => {
     expect(await db.selectFrom('exam_request_attachments').select('id').where('exam_request_id', '=', examReq.id).executeTakeFirst()).toBeUndefined()
   })
 
-  // ─── computed status (virtual closed when end_date <= now) ────────
+  // ─── statut : pas de fermeture automatique sur end_date passée ───
 
-  it('should return status closed when end_date is in the past', async () => {
+  it('should keep status active when end_date is in the past (pas de clôture auto)', async () => {
     const service = container.resolve(EncounterService)
     const patientId = await createTestPatient()
     const serviceId = await createTestService()
@@ -855,15 +852,13 @@ describe('EncounterService', () => {
       prise_en_charge: 'maladie_naturelle',
     })
 
-    // Set end_date in the past
     await service.update(enc.id!, { end_date: new Date('2020-01-01').toISOString() })
 
     const found = await service.getById(enc.id!)
-    expect(found!.status).toBe('closed')
+    expect(found!.status).toBe('active')
 
-    // Also check via listByPatient
     const list = await service.listByPatient(patientId)
-    expect(list.find(e => e.id === enc.id)!.status).toBe('closed')
+    expect(list.find(e => e.id === enc.id)!.status).toBe('active')
   })
 
   it('should return status active when end_date is in the future', async () => {
@@ -881,7 +876,6 @@ describe('EncounterService', () => {
       prise_en_charge: 'maladie_naturelle',
     })
 
-    // Set end_date in the future
     const futureDate = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
     await service.update(enc.id!, { end_date: futureDate })
 
@@ -889,9 +883,9 @@ describe('EncounterService', () => {
     expect(found!.status).toBe('active')
   })
 
-  // ─── Règle A.1: un seul contact *effectivement* actif par patient ──
+  // ─── Règle A.1: un seul contact actif par patient ────────────────
 
-  it('should allow creating a new contact when the only active one is effectively closed (end_date in the past)', async () => {
+  it('should still block creating a new contact when the active one has a past end_date', async () => {
     const service = container.resolve(EncounterService)
     const patientId = await createTestPatient()
     const serviceId = await createTestService()
@@ -906,13 +900,9 @@ describe('EncounterService', () => {
       prise_en_charge: 'maladie_naturelle' as const,
     }
 
-    // e1 : consultation → end_date par défaut = now + 24h (donc modifiable)
     const e1 = await service.create(baseDto)
-
-    // Expirer e1 : end_date dans le passé, le statut brut reste 'active'
     await service.update(e1.id!, { end_date: new Date('2020-01-01T12:00:00.000Z').toISOString() })
 
-    // Le statut brut doit bien être resté 'active' (scénario du bug en production)
     const db = (container.resolve(AppDatabaseDatasource)).getInstance()
     const raw = await db
       .selectFrom('encounters')
@@ -920,14 +910,9 @@ describe('EncounterService', () => {
       .where('id', '=', e1.id!)
       .executeTakeFirst()
     expect(raw?.status).toBe('active')
+    expect((await service.getById(e1.id!))!.status).toBe('active')
 
-    // Mais le statut effectif est 'closed' (même sémantique que l'UI)
-    expect((await service.getById(e1.id!))!.status).toBe('closed')
-
-    // Un deuxième contact pour le même patient doit être créable
-    const e2 = await service.create(baseDto)
-    expect(e2.id).toBeDefined()
-    expect(e2.status).toBe('active')
+    await expect(service.create(baseDto)).rejects.toThrow(/existe déjà/)
   })
 
   it('should still block creating a new contact when a genuinely active contact exists (future end_date)', async () => {

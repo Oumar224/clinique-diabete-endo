@@ -4,7 +4,7 @@ import { AppDatabaseDatasource } from '../sqlite-data-source'
 import type { DB } from '../entities/database'
 import { ExamRequestEntity } from '../entities/exam-request.entity'
 import type { ExamRequestDto, ExamRequestStatut, ExamRequestStatutPaiement } from '../dto/exam-request.dto'
-import type { LaboComptabiliteSyntheseDto, LaboModePaiement } from '../dto/laboratoire.dto'
+import type { LaboComptabiliteSyntheseDto, LaboModePaiement, LaboResultatDto, LaboResultatLineDto } from '../dto/laboratoire.dto'
 import { LaboPaiementEntity } from '../entities/laboratoire.entity'
 import { entityEventBus } from '../automerge/event-bus'
 import { nextExamRequestNumero } from '../utils/exam-request-numero'
@@ -105,6 +105,7 @@ export class LaboratoireService {
         'exam_requests.prelevement_par',
         'exam_requests.validated_at',
         'exam_requests.realized_at',
+        'exam_requests.realized_by',
         'exam_requests.resultat',
         'exam_requests.prescripteur_id',
         'exam_requests.facture_id',
@@ -167,7 +168,22 @@ export class LaboratoireService {
       .orderBy('exam_requests.id', 'desc')
       .limit(filters.limit ?? 500)
       .execute()
-    return rows as unknown as ExamRequestEntity[]
+    return this.attachRealizedNames(rows as unknown as ExamRequestEntity[])
+  }
+
+  private async attachRealizedNames(rows: ExamRequestEntity[]): Promise<ExamRequestEntity[]> {
+    const ids = [...new Set(rows.map(r => r.realized_by).filter((id): id is number => typeof id === 'number' && id > 0))]
+    if (ids.length === 0) return rows
+    const users = await this.db
+      .selectFrom('user')
+      .select(['id', 'nom', 'prenom'])
+      .where('id', 'in', ids)
+      .execute()
+    const names = new Map(users.map(u => [u.id, `${u.prenom ?? ''} ${(u.nom ?? '').toUpperCase()}`.trim()]))
+    return rows.map(r => ({
+      ...r,
+      realized_by_nom: r.realized_by != null ? names.get(r.realized_by as number) ?? undefined : undefined,
+    }))
   }
 
   async getDetail(id: number): Promise<ExamRequestEntity | null> {
@@ -190,7 +206,9 @@ export class LaboratoireService {
       ])
       .where('exam_requests.id', '=', id)
       .executeTakeFirst()
-    return row ? (row as unknown as ExamRequestEntity) : null
+    if (!row) return null
+    const [entity] = await this.attachRealizedNames([row as unknown as ExamRequestEntity])
+    return entity
   }
 
   /**
@@ -278,6 +296,16 @@ export class LaboratoireService {
       if (user) caissier = `${user.prenom ?? ''} ${(user.nom ?? '').toUpperCase()}`.trim() || null
     }
 
+    let realisateur: string | null = null
+    if (demande.realized_by != null) {
+      const user = await this.db
+        .selectFrom('user')
+        .select(['nom', 'prenom'])
+        .where('id', '=', demande.realized_by)
+        .executeTakeFirst()
+      if (user) realisateur = `${user.prenom ?? ''} ${(user.nom ?? '').toUpperCase()}`.trim() || null
+    }
+
     const statuts: Record<string, string> = {
       en_attente: 'En attente',
       en_cours: 'En cours',
@@ -297,6 +325,7 @@ export class LaboratoireService {
       prescripteur: demande.prescripteur_externe_nom ?? demande.prescripteur_nom ?? null,
       montantBrut,
       remisePct,
+      realisateur,
       statut: statuts[demande.statut ?? 'en_attente'] ?? demande.statut ?? null,
       statutPaiement: (demande.statut_paiement ?? 'non_paye') as RecuServiceDto['statutPaiement'],
       factureAuDossier: factureAuDossier || undefined,
@@ -312,6 +341,114 @@ export class LaboratoireService {
       montantPaye,
       reste,
       caissier,
+    }
+  }
+
+  /**
+   * Résultat d'examens de laboratoire d'une demande (aperçu / PDF).
+   *
+   * Fonctionne pour les demandes internes et externes. Les lignes sont les
+   * résultats saisis dans `exam_results` joints aux paramètres d'examen ; une
+   * demande réalisée sans résultat structuré reste renvoyée avec `lignes: []`.
+   */
+  async getResultat(id: number): Promise<LaboResultatDto> {
+    const demande = await this.getDetail(id)
+    if (!demande) throw new Error('Demande introuvable')
+    if (demande.type && demande.type !== 'laboratoire') {
+      throw new Error('Cette demande n’est pas une demande de laboratoire')
+    }
+
+    const ids = [...new Set([
+      ...parseExamIds(demande.exam_ids),
+      ...(demande.examen_id != null ? [demande.examen_id] : []),
+    ])]
+    const exams = ids.length > 0
+      ? await this.db
+          .selectFrom('lab_exams')
+          .select(['id', 'name'])
+          .where('id', 'in', ids)
+          .orderBy('name', 'asc')
+          .execute()
+      : []
+
+    const resultRows = await this.db
+      .selectFrom('exam_results')
+      .innerJoin('exam_parameters', 'exam_parameters.id', 'exam_results.parameter_id')
+      .leftJoin('lab_exams', 'lab_exams.id', 'exam_parameters.exam_id')
+      .leftJoin('user', 'user.id', 'exam_results.filled_by')
+      .select([
+        'exam_results.value',
+        'exam_results.is_normal',
+        'exam_results.filled_at',
+        'exam_parameters.name as parameter_name',
+        'exam_parameters.unit as parameter_unit',
+        'exam_parameters.reference_values as parameter_reference_values',
+        'lab_exams.name as exam_name',
+        'user.prenom as filled_by_prenom',
+        'user.nom as filled_by_nom',
+      ])
+      .where('exam_results.exam_request_id', '=', id)
+      .orderBy('lab_exams.name', 'asc')
+      .orderBy('exam_parameters.sort_order', 'asc')
+      .orderBy('exam_parameters.name', 'asc')
+      .execute()
+
+    const lignes: LaboResultatLineDto[] = resultRows.map((row) => {
+      let referenceValues: LaboResultatLineDto['referenceValues'] = null
+      if (row.parameter_reference_values) {
+        try { referenceValues = JSON.parse(row.parameter_reference_values) } catch { referenceValues = null }
+      }
+      const filledByName = [row.filled_by_prenom, row.filled_by_nom].filter(Boolean).join(' ').trim() || null
+      return {
+        examName: row.exam_name ?? 'Analyses',
+        parameterName: row.parameter_name,
+        value: row.value ?? null,
+        unit: row.parameter_unit ?? null,
+        referenceValues,
+        isNormal: row.is_normal == null ? null : row.is_normal === 1,
+        filledByName,
+        filledAt: row.filled_at ?? null,
+      }
+    })
+
+    const patientRow = demande.patient_id
+      ? await this.db
+          .selectFrom('patient')
+          .select(['nom', 'prenom', 'date_naissance', 'nip', 'telephone'])
+          .where('id', '=', demande.patient_id)
+          .executeTakeFirst()
+      : null
+    const prescripteurRow = demande.prescripteur_id
+      ? await this.db
+          .selectFrom('user')
+          .select(['prenom', 'nom'])
+          .where('id', '=', demande.prescripteur_id)
+          .executeTakeFirst()
+      : null
+    const prescripteur = prescripteurRow
+      ? [prescripteurRow.prenom, prescripteurRow.nom].filter(Boolean).join(' ').trim()
+      : (demande.prescripteur_externe_nom ?? demande.prescripteur_nom ?? null)
+    const externe = Boolean(demande.patient_externe)
+
+    return {
+      id: demande.id as number,
+      numero: demande.numero ?? null,
+      dateDemande: demande.created_at ?? null,
+      dateRealisation: demande.realized_at ?? null,
+      valideLe: demande.validated_at ?? null,
+      statut: demande.statut ?? null,
+      patientNom: externe ? (demande.externe_nom ?? null) : (patientRow?.nom ?? demande.patient_nom ?? null),
+      patientPrenom: externe ? (demande.externe_prenom ?? null) : (patientRow?.prenom ?? demande.patient_prenom ?? null),
+      patientExterne: externe,
+      patientDateNaissance: externe ? (demande.externe_date_naissance ?? null) : (patientRow?.date_naissance ?? null),
+      patientNip: externe ? null : (patientRow?.nip ?? null),
+      patientTelephone: externe ? (demande.externe_telephone ?? null) : (patientRow?.telephone ?? null),
+      prescripteur,
+      prescripteurStructure: demande.prescripteur_externe_structure ?? null,
+      motif: demande.motif ?? null,
+      conclusion: demande.resultat ?? null,
+      examens: exams.map((e) => ({ id: e.id as number, name: e.name ?? null })),
+      lignes,
     }
   }
 
@@ -420,7 +557,7 @@ export class LaboratoireService {
     return (await this.getDetail(result.id!)) as ExamRequestEntity
   }
 
-  async updateStatut(id: number, statut: ExamRequestStatut): Promise<ExamRequestEntity> {
+  async updateStatut(id: number, statut: ExamRequestStatut, realizedBy?: number): Promise<ExamRequestEntity> {
     if (!STATUTS_AUTORISES.includes(statut)) throw new Error('Statut invalide')
     const existing = await this.getDetail(id)
     if (!existing) throw new Error('Demande introuvable')
@@ -443,9 +580,13 @@ export class LaboratoireService {
 
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ')
     const patch: Record<string, unknown> = { statut, updated_at: now }
-    if (statut === 'realise') patch.realized_at = new Date().toISOString()
+    if (statut === 'realise') {
+      patch.realized_at = new Date().toISOString()
+      patch.realized_by = realizedBy ?? null
+    }
     if (statut === 'en_attente') {
       patch.realized_at = null
+      patch.realized_by = null
       patch.validated_at = null
     }
 

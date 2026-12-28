@@ -140,6 +140,9 @@ import * as FichePratiqueHdjDynamicWidget from '../migrations/146-fiche-pratique
 import * as UnifyProtocoleInsuline from '../migrations/149-unify-protocole-insuline'
 import * as BlankDocumentsConsultationHospitalisation from '../migrations/150-blank-documents-consultation-hospitalisation'
 import * as RenameDiabeteReportLabels from '../migrations/151-rename-diabete-report-labels'
+import * as HopitalDuJour from '../migrations/152-hopital-du-jour'
+import * as RemoveCrLabo from '../migrations/153-remove-cr-labo'
+import * as AddExamRequestRealizedBy from '../migrations/154-add-exam-request-realized-by'
 import * as ExamRequestRemiseMontants from '../migrations/155-exam-request-remise-montants'
 import * as AddDocumentDeliveryCc from '../migrations/141-add-document-delivery-cc'
 
@@ -286,6 +289,9 @@ export const MIGRATIONS: Record<string, Migration> = {
   '149-unify-protocole-insuline': UnifyProtocoleInsuline,
   '150-blank-documents-consultation-hospitalisation': BlankDocumentsConsultationHospitalisation,
   '151-rename-diabete-report-labels': RenameDiabeteReportLabels,
+  '152-hopital-du-jour': HopitalDuJour,
+  '153-remove-cr-labo': RemoveCrLabo,
+  '154-add-exam-request-realized-by': AddExamRequestRealizedBy,
   '155-exam-request-remise-montants': ExamRequestRemiseMontants,
 }
 

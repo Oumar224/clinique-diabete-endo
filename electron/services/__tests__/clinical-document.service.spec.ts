@@ -411,32 +411,22 @@ describe('ClinicalDocumentService', () => {
       expect(JSON.parse(updated.formData!).reason).toBe('changed')
     })
 
-    it('rejects update on a document linked to an expired contact', async () => {
-      // Consultation without end_date: the 24h created_at rule applies, so a
-      // created_at older than 24h marks the contact expired.
+    it('rejects update on a document linked to a closed contact', async () => {
       const db = datasource.getInstance()
       const enc = await db
         .insertInto('encounters')
         .values({
           patient_id: patientId,
           contact_type: 'consultation',
-          start_date: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-          // end_date intentionally omitted (null)
+          start_date: new Date().toISOString(),
           service_id: serviceId,
           origin: 'auto_refere',
           zone_situation: 'zone_responsabilite',
           prise_en_charge: 'maladie_naturelle',
-          status: 'active',
+          status: 'closed',
         })
         .returningAll()
         .executeTakeFirstOrThrow()
-
-      const oldDate = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
-      await db
-        .updateTable('encounters')
-        .set({ created_at: oldDate })
-        .where('id', '=', enc.id!)
-        .execute()
 
       const doc = await service.createDocument({
         contactId: String(enc.id!),
@@ -541,6 +531,56 @@ describe('ClinicalDocumentService', () => {
     })
   })
 
+    it('garde le contact actif puis le ferme à la signature du dernier document avec la date courante', async () => {
+      const db = datasource.getInstance()
+      const doc1 = await createDraftDoc()
+      const doc2 = await createDraftDoc()
+      await service.updateDocumentData(doc2.id, { sortie: { dateSortie: '2020-01-01' } })
+
+      const initial = await db
+        .selectFrom('encounters')
+        .select(['status', 'end_date'])
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow()
+
+      const signed1 = await service.signDocument(doc1.id, userId)
+      expect(signed1.status).toBe('signed')
+      const afterFirst = await db
+        .selectFrom('encounters')
+        .select(['status', 'end_date'])
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow()
+      expect(afterFirst.status).toBe('active')
+      expect(afterFirst.end_date).toBe(initial.end_date)
+      expect(await service.isContactExpired(String(encounterId))).toBe(false)
+
+      const beforeLastSignature = Date.now()
+      const signed2 = await service.signDocument(doc2.id, userId)
+      expect(signed2.status).toBe('signed')
+      const afterLast = await db
+        .selectFrom('encounters')
+        .select(['status', 'end_date'])
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow()
+      expect(afterLast.status).toBe('closed')
+      expect(afterLast.end_date).toBeTruthy()
+      const endMs = new Date(afterLast.end_date!).getTime()
+      expect(endMs).toBeGreaterThanOrEqual(beforeLastSignature - 1000)
+      expect(endMs).toBeLessThanOrEqual(Date.now() + 1000)
+      expect(String(afterLast.end_date).startsWith('2020')).toBe(false)
+      expect(await service.isContactExpired(String(encounterId))).toBe(true)
+
+      // Re-signature : la date d'expiration suit la date de la dernière signature.
+      await new Promise(r => setTimeout(r, 15))
+      await service.signDocument(doc1.id, userId)
+      const afterReSign = await db
+        .selectFrom('encounters')
+        .select(['end_date'])
+        .where('id', '=', encounterId)
+        .executeTakeFirstOrThrow()
+      expect(new Date(afterReSign.end_date!).getTime()).toBeGreaterThan(endMs)
+    })
+
   // ─── deleteDocument ──────────────────────────────────────────────
 
   describe('deleteDocument', () => {
@@ -586,53 +626,20 @@ describe('ClinicalDocumentService', () => {
       expect(expired).toBe(false)
     })
 
-    it('returns true for a consultation contact without end_date created more than 24h ago', async () => {
-      const db = datasource.getInstance()
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'consultation',
-          start_date: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-          // end_date intentionally omitted (null) so the 24h created_at rule applies
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      const oldDate = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
-      await db
-        .updateTable('encounters')
-        .set({ created_at: oldDate })
-        .where('id', '=', enc.id!)
-        .execute()
-
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(true)
-    })
-
     it('returns true for a contact that does not exist', async () => {
       const expired = await service.isContactExpired('99999')
       expect(expired).toBe(true)
     })
 
-    // ── Hospitalisation-specific expiration rules ────────────────
-
-    it('returns false for hospitalisation contact without end_date', async () => {
+    it('ne fait plus expirer automatiquement une consultation ancienne (plus de règle 24h)', async () => {
       const db = datasource.getInstance()
-      // Create a hospitalisation encounter 5 days ago with NO end_date
       const oldDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
       const enc = await db
         .insertInto('encounters')
         .values({
           patient_id: patientId,
-          contact_type: 'hospitalisation',
+          contact_type: 'consultation',
           start_date: oldDate,
-          // end_date intentionally omitted (null)
           service_id: serviceId,
           origin: 'auto_refere',
           zone_situation: 'zone_responsabilite',
@@ -641,21 +648,42 @@ describe('ClinicalDocumentService', () => {
         })
         .returningAll()
         .executeTakeFirstOrThrow()
+      await db.updateTable('encounters').set({ created_at: oldDate }).where('id', '=', enc.id!).execute()
 
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(false)
+      expect(await service.isContactExpired(String(enc.id!))).toBe(false)
     })
 
-    it('returns false for hospitalisation contact with future end_date', async () => {
+    it('ne ferme plus un contact actif dont end_date est passée', async () => {
       const db = datasource.getInstance()
-      const futureDate = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString()
+      const pastDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
+      for (const contactType of ['consultation', 'hospitalisation'] as const) {
+        const enc = await db
+          .insertInto('encounters')
+          .values({
+            patient_id: patientId,
+            contact_type: contactType,
+            start_date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+            end_date: pastDate,
+            service_id: serviceId,
+            origin: 'auto_refere',
+            zone_situation: 'zone_responsabilite',
+            prise_en_charge: 'maladie_naturelle',
+            status: 'active',
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow()
+        expect(await service.isContactExpired(String(enc.id!))).toBe(false)
+      }
+    })
+
+    it('considère un contact sans aucun document comme actif', async () => {
+      const db = datasource.getInstance()
       const enc = await db
         .insertInto('encounters')
         .values({
           patient_id: patientId,
           contact_type: 'hospitalisation',
           start_date: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-          end_date: futureDate,
           service_id: serviceId,
           origin: 'auto_refere',
           zone_situation: 'zone_responsabilite',
@@ -664,134 +692,35 @@ describe('ClinicalDocumentService', () => {
         })
         .returningAll()
         .executeTakeFirstOrThrow()
-
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(false)
+      expect(await service.isContactExpired(String(enc.id!))).toBe(false)
     })
 
-    it('returns true for hospitalisation contact with past end_date', async () => {
-      const db = datasource.getInstance()
-      const pastDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'hospitalisation',
-          start_date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-          end_date: pastDate,
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(true)
-    })
-
-    // ── Non-hospitalisation types still use 24h rule ─────────────
-
-    it('returns false for consultation contact with future end_date even when created_at is older than 24h', async () => {
-      const db = datasource.getInstance()
-      // Insert a consultation whose end_date is still in the future but whose
-      // created_at is > 24h old: the end_date must win (active contact).
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'consultation',
-          start_date: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-          end_date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      // Age the created_at to > 24h ago (must NOT mark the contact expired)
-      const oldCreated = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
-      await db
-        .updateTable('encounters')
-        .set({ created_at: oldCreated })
-        .where('id', '=', enc.id!)
-        .execute()
-
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(false)
-    })
-
-    it('returns true for consultation contact with past end_date', async () => {
-      const db = datasource.getInstance()
-      const pastDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'consultation',
-          start_date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-          end_date: pastDate,
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(true)
-    })
-
-    it('returns false for consultation contact less than 24h old', async () => {
+    it('returns true for a manually closed contact', async () => {
       const db = datasource.getInstance()
       const enc = await db
         .insertInto('encounters')
         .values({
           patient_id: patientId,
           contact_type: 'consultation',
-          start_date: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
-          end_date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          start_date: new Date().toISOString(),
           service_id: serviceId,
           origin: 'auto_refere',
           zone_situation: 'zone_responsabilite',
           prise_en_charge: 'maladie_naturelle',
-          status: 'active',
+          status: 'closed',
         })
         .returningAll()
         .executeTakeFirstOrThrow()
-
-      // created_at defaults to datetime('now') — less than 24h, so not expired
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(false)
+      expect(await service.isContactExpired(String(enc.id!))).toBe(true)
     })
 
-    it('returns false for consultation contact without end_date created less than 24h ago', async () => {
-      const db = datasource.getInstance()
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'consultation',
-          start_date: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
-          // end_date intentionally omitted (null) so the 24h created_at rule applies
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      const expired = await service.isContactExpired(String(enc.id!))
-      expect(expired).toBe(false)
+    it('returns true seulement quand tous les documents du contact sont signés', async () => {
+      const doc1 = await createDraftDoc()
+      const doc2 = await createDraftDoc()
+      await service.signDocument(doc1.id, userId)
+      expect(await service.isContactExpired(String(encounterId))).toBe(false)
+      await service.signDocument(doc2.id, userId)
+      expect(await service.isContactExpired(String(encounterId))).toBe(true)
     })
   })
 
@@ -810,17 +739,15 @@ describe('ClinicalDocumentService', () => {
       expect(canModify).toBe(true)
     })
 
-    it('returns false for a draft document with an expired contact', async () => {
+    it('returns true pour un brouillon sur un contact actif ancien ou avec end_date passée', async () => {
       const db = datasource.getInstance()
-      // Consultation without end_date: the 24h created_at rule applies, so a
-      // created_at older than 24h marks the contact expired.
       const enc = await db
         .insertInto('encounters')
         .values({
           patient_id: patientId,
           contact_type: 'consultation',
-          start_date: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
-          // end_date intentionally omitted (null)
+          start_date: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+          end_date: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
           service_id: serviceId,
           origin: 'auto_refere',
           zone_situation: 'zone_responsabilite',
@@ -829,85 +756,40 @@ describe('ClinicalDocumentService', () => {
         })
         .returningAll()
         .executeTakeFirstOrThrow()
-
-      const oldDate = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString()
-      await db
-        .updateTable('encounters')
-        .set({ created_at: oldDate })
-        .where('id', '=', enc.id!)
-        .execute()
-
       const doc = await service.createDocument({
         contactId: String(enc.id!),
         documentTypeId: CONSULTATION_TYPE_ID,
         createdBy: userId,
       })
-      const canModify = await service.canModifyDocument(doc.id)
-      expect(canModify).toBe(false)
+      expect(await service.canModifyDocument(doc.id)).toBe(true)
+    })
+
+    it('returns false pour un brouillon lié à un contact clôturé', async () => {
+      const db = datasource.getInstance()
+      const enc = await db
+        .insertInto('encounters')
+        .values({
+          patient_id: patientId,
+          contact_type: 'consultation',
+          start_date: new Date().toISOString(),
+          service_id: serviceId,
+          origin: 'auto_refere',
+          zone_situation: 'zone_responsabilite',
+          prise_en_charge: 'maladie_naturelle',
+          status: 'closed',
+        })
+        .returningAll()
+        .executeTakeFirstOrThrow()
+      const doc = await service.createDocument({
+        contactId: String(enc.id!),
+        documentTypeId: CONSULTATION_TYPE_ID,
+        createdBy: userId,
+      })
+      expect(await service.canModifyDocument(doc.id)).toBe(false)
     })
 
     it('returns false for a non-existent document', async () => {
       const canModify = await service.canModifyDocument('nonexistent-id')
-      expect(canModify).toBe(false)
-    })
-
-    it('allows modification of unsigned hospitalisation document without end_date', async () => {
-      const db = datasource.getInstance()
-      // Create a hospitalisation encounter with NO end_date (5 days ago — would be expired under 24h rule)
-      const oldDate = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString()
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'hospitalisation',
-          start_date: oldDate,
-          // end_date intentionally omitted (null)
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      // Create a draft document linked to this hospitalisation encounter
-      const doc = await service.createDocument({
-        contactId: String(enc.id!),
-        documentTypeId: CONSULTATION_TYPE_ID,
-        createdBy: userId,
-      })
-
-      const canModify = await service.canModifyDocument(doc.id)
-      expect(canModify).toBe(true)
-    })
-
-    it('blocks modification of unsigned hospitalisation document with past end_date', async () => {
-      const db = datasource.getInstance()
-      const pastDate = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString()
-      const enc = await db
-        .insertInto('encounters')
-        .values({
-          patient_id: patientId,
-          contact_type: 'hospitalisation',
-          start_date: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
-          end_date: pastDate,
-          service_id: serviceId,
-          origin: 'auto_refere',
-          zone_situation: 'zone_responsabilite',
-          prise_en_charge: 'maladie_naturelle',
-          status: 'active',
-        })
-        .returningAll()
-        .executeTakeFirstOrThrow()
-
-      const doc = await service.createDocument({
-        contactId: String(enc.id!),
-        documentTypeId: CONSULTATION_TYPE_ID,
-        createdBy: userId,
-      })
-
-      const canModify = await service.canModifyDocument(doc.id)
       expect(canModify).toBe(false)
     })
   })

@@ -18,7 +18,7 @@ import { PatientEntity } from '../entities/patient.entity'
 import { AdministrativeDocumentService } from './administrative-document.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateHdjHtml, generateClinicalDocumentHtml, generateProtocoleInsulineHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateHdjHtml, generateClinicalDocumentHtml, generateProtocoleInsulineHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateLaboResultatHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -28,6 +28,7 @@ import { CommandeService } from './commande.service'
 import { LaboratoireStockService } from './laboratoire-stock.service'
 import { montantEnLettres } from '../utils/montant-lettres'
 import type { RecuServiceDto } from '../dto/recu-service.dto'
+import type { LaboResultatDto } from '../dto/laboratoire.dto'
 import type { CrhDiabeteOptions, CrhOrdonnanceData } from '../export-templates'
 import type { HospitalInfoDto } from '../dto/settings.dto'
 import type { SalairePayslipDto } from '../dto/salaire.dto'
@@ -139,6 +140,7 @@ interface AnnexeAttachment {
  * correspondent exactement au padding écran du document (`@media screen`).
  */
 const RECU_SERVICE_PDF_MARGINS = { top: 0.79, bottom: 0.59, left: 0.59, right: 0.59 }
+const LABO_RESULTAT_PDF_MARGINS = { top: 0.63, bottom: 0.79, left: 0.59, right: 0.59 }
 
 @singleton()
 export class ExportService {
@@ -2006,6 +2008,47 @@ export class ExportService {
     return this.saveFile(buffer, `${safe}.pdf`, [{ name: 'PDF', extensions: ['pdf'] }])
   }
 
+  /** Aperçu HTML du résultat d'examens d'une demande de laboratoire. */
+  async previewLaboResultatHtml(id: number): Promise<string> {
+    if (!this.laboratoireService) throw new Error('Service laboratoire indisponible')
+    const resultat = await this.laboratoireService.getResultat(id)
+    const [hospital, logo] = await Promise.all([
+      this.settingsService.getHospitalInfo(),
+      this.logoService.getLogoBase64(),
+    ])
+    const h = {
+      name: hospital?.name || 'Clinique Diabète & Endocrinologie',
+      address: hospital?.address || 'Conakry, République de Guinée',
+      phone: hospital?.phone || '+224 000 00 00 00',
+      email: hospital?.email || '',
+      city: hospital?.city || 'Conakry',
+      regNumber: hospital?.regNumber || '',
+    }
+    return generateLaboResultatHtml({ resultat, hospital: h, logoBase64: logo ?? null })
+  }
+
+  /** PDF du résultat d'examens d'une demande de laboratoire. */
+  async exportLaboResultatPdf(id: number): Promise<string> {
+    if (!this.laboratoireService) throw new Error('Service laboratoire indisponible')
+    const resultat: LaboResultatDto = await this.laboratoireService.getResultat(id)
+    const [hospital, logo] = await Promise.all([
+      this.settingsService.getHospitalInfo(),
+      this.logoService.getLogoBase64(),
+    ])
+    const h = {
+      name: hospital?.name || 'Clinique Diabète & Endocrinologie',
+      address: hospital?.address || 'Conakry, République de Guinée',
+      phone: hospital?.phone || '+224 000 00 00 00',
+      email: hospital?.email || '',
+      city: hospital?.city || 'Conakry',
+      regNumber: hospital?.regNumber || '',
+    }
+    const html = generateLaboResultatHtml({ resultat, hospital: h, logoBase64: logo ?? null })
+    const buffer = await this.generatePdf(html, LABO_RESULTAT_PDF_MARGINS)
+    const safe = `resultat-labo-${resultat.numero || resultat.id}`.replace(/[^A-Za-z0-9\-_.]/g, '_')
+    return this.saveFile(buffer, `${safe}.pdf`, [{ name: 'PDF', extensions: ['pdf'] }])
+  }
+
   /** Aperçu HTML du reçu de service d'une vente pharmacie. */
   async previewPharmacieRecuHtml(id: number): Promise<string> {
     return this.buildRecuServiceHtml(await this.loadRecuPharmacie(id))
@@ -2124,6 +2167,7 @@ export class ExportService {
       { label: 'Date', value: formatDate(recu.date) },
       ...(recu.prescripteur ? [{ label: 'Prescripteur', value: recu.prescripteur }] : []),
       ...(recu.remisePct ? [{ label: 'Remise', value: `${recu.remisePct} %` }] : []),
+      ...(recu.realisateur ? [{ label: 'Réalisateur', value: recu.realisateur }] : []),
       ...(recu.statut ? [{ label: 'Statut', value: recu.statut }] : []),
     ]
     const identite = champs.map((champ) => `

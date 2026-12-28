@@ -193,7 +193,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { Search, Download, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useLocalites, type LocaliteDto } from '@/composables/useLocalites'
@@ -239,8 +240,18 @@ const filteredTree = computed(() => {
 })
 
 const paginatedTree = computed(() => {
-  const start = (paginator.currPage - 1) * paginator.pageSize
+  const page = clampPage(paginator.currPage, filteredTree.value.length, paginator.pageSize)
+  const start = (page - 1) * paginator.pageSize
   return filteredTree.value.slice(start, start + paginator.pageSize)
+})
+
+watch(() => paginator.pageSize, () => {
+  paginator.currPage = 1
+})
+
+watch([() => filteredTree.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, filteredTree.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 function typeBadgeVariant(type: string): 'info' | 'success' | 'warning' | 'muted' {
