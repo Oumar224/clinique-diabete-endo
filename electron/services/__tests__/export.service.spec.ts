@@ -1311,3 +1311,85 @@ describe('Reçu de service — prise en charge dossier patient', () => {
     expect(html).not.toContain('Reste dû')
   })
 })
+
+
+describe('Résultats d’examens de laboratoire (preview/PDF)', () => {
+  const resultat = {
+    id: 12,
+    numero: 'LB-20260101-0001',
+    dateDemande: '2026-01-01 08:00:00',
+    dateRealisation: '2026-01-01 10:30:00',
+    statut: 'realise',
+    patientNom: 'Keita',
+    patientPrenom: 'Mamadou',
+    patientNip: 'NIP-001',
+    patientExterne: false,
+    prescripteur: 'Dr Bah',
+    examens: [{ id: 1, name: 'Glycémie à jeun' }],
+    lignes: [
+      {
+        examName: 'Glycémie à jeun',
+        parameterName: 'Glycémie',
+        value: '1.25',
+        unit: 'g/L',
+        referenceValues: { min: 0.7, max: 1.1 },
+        isNormal: false,
+        filledByName: 'Dr Aïcha',
+      },
+    ],
+  }
+
+  function buildWith(laboratoire: unknown): ExportService {
+    const settings = {
+      getHospitalInfo: vi.fn().mockResolvedValue({
+        name: 'Clinique Diabète & Endocrinologie',
+        address: 'Commune de Ratoma',
+        city: 'Conakry',
+        phone: '+224 620 00 00 00',
+      }),
+    }
+    const logo = { getLogoBase64: vi.fn().mockResolvedValue(null) }
+    return new ExportService(
+      { getUserById: vi.fn() } as unknown as AuthService,
+      settings as unknown as SettingsService,
+      logo as unknown as LogoService,
+      { enrich: vi.fn() } as unknown as PatientExportService,
+      {} as unknown as PatientService,
+      {} as unknown as ClinicalDocumentService,
+      {} as unknown as PrescriptionService,
+      {} as unknown as ExamRequestService,
+      {} as unknown as never,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      laboratoire as never,
+      undefined,
+    )
+  }
+
+  it('rend l’aperçu HTML du résultat avec les données du service', async () => {
+    const laboratoire = { getResultat: vi.fn().mockResolvedValue(resultat) }
+    const html = await buildWith(laboratoire).previewLaboResultatHtml(12)
+
+    expect(laboratoire.getResultat).toHaveBeenCalledWith(12)
+    expect(html).toContain('RÉSULTAT D’EXAMENS DE LABORATOIRE')
+    expect(html).toContain('LB-20260101-0001')
+    expect(html).toContain('Glycémie à jeun')
+    expect(html).toContain('1.25')
+    expect(html).toContain('Anormal')
+  })
+
+  it('génère et enregistre le PDF du résultat', async () => {
+    const laboratoire = { getResultat: vi.fn().mockResolvedValue(resultat) }
+    electronState.savePath = path.join(os.tmpdir(), 'resultat-labo-test.pdf')
+    try {
+      const saved = await buildWith(laboratoire).exportLaboResultatPdf(12)
+      expect(saved).toBe(electronState.savePath)
+      expect(electronState.pdfHtml).toContain('RÉSULTAT D’EXAMENS DE LABORATOIRE')
+      expect(fs.existsSync(saved)).toBe(true)
+    } finally {
+      fs.rmSync(electronState.savePath, { force: true })
+    }
+  })
+})
