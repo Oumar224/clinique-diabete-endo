@@ -428,4 +428,25 @@ describe('DocumentAttachmentService', () => {
     expect(list2).toHaveLength(1)
     expect(list2[0].display_name).toBe('B.pdf')
   })
+
+  it('met à jour et valide la taille d’affichage (size_percent)', async () => {
+    const created = await service.create({
+      document_id: documentId,
+      display_name: 'Photo pied.png',
+      file_name: 'photo-pied.png',
+      mime_type: 'image/png',
+      file_size: 1024,
+      file_data: IMG_DATA_URL,
+    })
+    expect(created.size_percent).toBe(100)
+
+    const updated = await service.update(created.id!, { size_percent: 50 })
+    expect(updated.size_percent).toBe(50)
+    const list = await service.listByDocument(documentId)
+    expect(list.find((a) => a.id === created.id)?.size_percent).toBe(50)
+
+    await expect(service.update(created.id!, { size_percent: 5 })).rejects.toThrow(/entre 10 et 100/)
+    await expect(service.update(created.id!, { size_percent: 150 })).rejects.toThrow(/entre 10 et 100/)
+    expect((await service.getById(created.id!)).size_percent).toBe(50)
+  })
 })

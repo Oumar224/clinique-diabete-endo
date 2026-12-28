@@ -18,7 +18,7 @@ export function registerDocumentAttachmentHandlers(): void {
   })
 
   createHandler('document-attachments:update', async (dto: UpdateDocumentAttachmentDto) => {
-    const updated = await svc.update(dto.id!, dto.description)
+    const updated = await svc.update(dto.id!, { description: dto.description, size_percent: dto.size_percent })
     return DocumentAttachmentEntity.toDto(updated)
   })
 

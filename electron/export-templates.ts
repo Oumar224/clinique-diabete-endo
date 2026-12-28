@@ -28,6 +28,13 @@ export const PDF_COLORS = {
  * documents génériques CR Labo/CRHDJ/protocoles). Injectée après les styles
  * historiques pour unifier l'apparence sans casser les structures existantes.
  */
+function annexeImageSizeStyle(att: { size_percent?: number }): string {
+  const raw = Number(att.size_percent)
+  if (!Number.isFinite(raw) || raw >= 100) return ''
+  const pct = Math.min(100, Math.max(10, Math.round(raw)))
+  return pct === 100 ? '' : ` style="width:${pct}%"`
+}
+
 export function buildProfessionalPdfCss(): string {
   const c = PDF_COLORS
   return `
@@ -781,7 +788,7 @@ export function generateCrhDiabeteHtml(
   signedAt?: string,
   signedBy?: string,
   options?: CrhDiabeteOptions,
-  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; description?: string; file_data?: string }>,
+  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; size_percent?: number; description?: string; file_data?: string }>,
   ordonnance?: CrhOrdonnanceData,
 ): string {
   const annexes = annexeAttachments ?? []
@@ -1223,7 +1230,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
       ? `<div class="annexe-caption crh-rich">${isPlain ? escapeHtml(description) : richHtml(description)}</div>`
       : ''
     if (isImage && att.file_data) {
-      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img" />${captionHtml}</div>`
+      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img"${annexeImageSizeStyle(att)} />${captionHtml}</div>`
     }
     const metaHtml = [escapeHtml(att.mime_type || ''), att.file_size != null ? formatSize(att.file_size) : ''].filter(Boolean).join(' · ')
     return `<div class="annexe-item annexe-file">${nameHtml ? `<span class="annexe-file-name">${nameHtml}</span>` : ''}${metaHtml ? `<span class="annexe-file-meta">${metaHtml}</span>` : ''}${captionHtml}</div>`
@@ -1904,7 +1911,7 @@ export function generateCrcObesiteHtml(
   signedAt?: string,
   signedBy?: string,
   options?: CrhDiabeteOptions,
-  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; description?: string; file_data?: string }>,
+  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; size_percent?: number; description?: string; file_data?: string }>,
   ordonnance?: CrhOrdonnanceData,
 ): string {
   const annexes = annexeAttachments ?? []
@@ -2212,7 +2219,7 @@ export function generateCrcObesiteHtml(
       ? `<div class="annexe-caption crh-rich">${isPlain ? escapeHtml(description) : richHtml(description)}</div>`
       : ''
     if (isImage && att.file_data) {
-      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img" />${captionHtml}</div>`
+      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img"${annexeImageSizeStyle(att)} />${captionHtml}</div>`
     }
     const metaHtml = [escapeHtml(att.mime_type || ''), att.file_size != null ? formatSize(att.file_size) : ''].filter(Boolean).join(' · ')
     return `<div class="annexe-item annexe-file">${nameHtml ? `<span class="annexe-file-name">${nameHtml}</span>` : ''}${metaHtml ? `<span class="annexe-file-meta">${metaHtml}</span>` : ''}${captionHtml}</div>`
@@ -2803,7 +2810,7 @@ export function generateCrcGestaHtml(
   signedAt?: string,
   signedBy?: string,
   options?: CrhDiabeteOptions,
-  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; description?: string; file_data?: string }>,
+  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; size_percent?: number; description?: string; file_data?: string }>,
   ordonnance?: CrhOrdonnanceData,
 ): string {
   const annexes = annexeAttachments ?? []
@@ -3080,7 +3087,7 @@ export function generateCrcGestaHtml(
       ? `<div class="annexe-caption crh-rich">${isPlain ? escapeHtml(description) : richHtml(description)}</div>`
       : ''
     if (isImage && att.file_data) {
-      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img" />${captionHtml}</div>`
+      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img"${annexeImageSizeStyle(att)} />${captionHtml}</div>`
     }
     const metaHtml = [escapeHtml(att.mime_type || ''), att.file_size != null ? formatSize(att.file_size) : ''].filter(Boolean).join(' · ')
     return `<div class="annexe-item annexe-file">${nameHtml ? `<span class="annexe-file-name">${nameHtml}</span>` : ''}${metaHtml ? `<span class="annexe-file-meta">${metaHtml}</span>` : ''}${captionHtml}</div>`

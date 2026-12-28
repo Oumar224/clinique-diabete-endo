@@ -47,6 +47,25 @@
           <div class="annexe-tab__item-body">
             <div class="annexe-tab__item-name">{{ att.display_name }}</div>
             <div class="annexe-tab__item-meta">{{ mimeLabel(att) }}</div>
+            <div class="annexe-tab__item-size">
+              <span class="annexe-tab__item-size-label">Taille d’affichage</span>
+              <el-select
+                v-if="canManage"
+                :model-value="sizePercent(att)"
+                size="small"
+                class="annexe-tab__size-select"
+                aria-label="Taille d’affichage de la pièce jointe"
+                @change="(value: number) => onSizeChange(att, value)"
+              >
+                <el-option
+                  v-for="opt in SIZE_OPTIONS"
+                  :key="opt.value"
+                  :label="opt.label"
+                  :value="opt.value"
+                />
+              </el-select>
+              <span v-else class="annexe-tab__item-size-value">{{ sizePercent(att) }} %</span>
+            </div>
             <div
               v-if="!isRichTextEmpty(att.description)"
               class="annexe-tab__item-desc annexe-tab__rich"
@@ -77,12 +96,32 @@
       @closed="flushPreviewDescriptionSave"
     >
       <div class="annexe-tab__preview-body">
+        <div v-if="previewAttachment" class="annexe-tab__preview-size">
+          <span class="annexe-tab__preview-size-label">Taille d’affichage</span>
+          <el-select
+            v-if="canManage"
+            :model-value="sizePercent(previewAttachment)"
+            size="small"
+            class="annexe-tab__size-select"
+            aria-label="Taille d’affichage dans l’aperçu"
+            @change="(value: number) => onSizeChange(previewAttachment, value)"
+          >
+            <el-option
+              v-for="opt in SIZE_OPTIONS"
+              :key="opt.value"
+              :label="opt.label"
+              :value="opt.value"
+            />
+          </el-select>
+          <span v-else class="annexe-tab__preview-size-value">{{ sizePercent(previewAttachment) }} %</span>
+        </div>
         <template v-if="previewIsImage">
           <img
             v-if="previewImgSrc"
             :src="previewImgSrc"
             :alt="previewTitle"
             class="annexe-tab__preview-img"
+            :style="{ width: sizePercent(previewAttachment) + '%' }"
           />
           <div v-else class="annexe-tab__preview-loading">Chargement de l'image...</div>
         </template>
@@ -184,6 +223,7 @@ const {
   loadAttachments,
   addAttachment,
   updateDescription,
+  updateSize,
   removeAttachment,
   getAttachmentFile,
   reset,
@@ -205,6 +245,30 @@ const addFile = ref<File | null>(null)
 const addFileData = ref('')
 const addName = ref('')
 const addDescription = ref('')
+
+const SIZE_OPTIONS = [
+  { value: 25, label: '25 %' },
+  { value: 50, label: '50 %' },
+  { value: 75, label: '75 %' },
+  { value: 100, label: '100 %' },
+] as const
+
+function sizePercent(att: DocumentAttachment | null | undefined): number {
+  const raw = Number(att?.size_percent)
+  if (!Number.isFinite(raw)) return 100
+  return Math.min(100, Math.max(10, Math.round(raw)))
+}
+
+async function onSizeChange(att: DocumentAttachment | null, value: number): Promise<void> {
+  if (!att?.id) return
+  const ok = await updateSize(att.id, value)
+  if (ok) {
+    ElMessage.success('Taille enregistrée')
+    emit('change')
+  } else {
+    ElMessage.error('Erreur lors de l\'enregistrement de la taille')
+  }
+}
 
 const previewAttachment = computed(() => {
   return attachments.value.find(a => a.id === previewId.value) ?? null
@@ -492,6 +556,26 @@ function formatSize(bytes: number | null): string {
   font-size: 12px;
   color: var(--cde-muted);
   margin-top: 2px;
+}
+.annexe-tab__item-size,
+.annexe-tab__preview-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+.annexe-tab__item-size-label,
+.annexe-tab__preview-size-label {
+  font-size: 11px;
+  color: var(--cde-muted);
+}
+.annexe-tab__item-size-value,
+.annexe-tab__preview-size-value {
+  font-size: 11px;
+  color: var(--cde-muted);
+}
+.annexe-tab__size-select {
+  width: 96px;
 }
 .annexe-tab__disabled-message {
   font-size: 13px;
