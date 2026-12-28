@@ -921,6 +921,25 @@ describe('ClinicalDocForm', () => {
       expect(vm.localFormData.dateRealisee).toBe('2026-12-10')
     })
 
+    it('attend le préremplissage bio avant de monter les sections', async () => {
+      let resolveResults: (value: any[]) => void = () => {}
+      const pendingResults = new Promise<any[]>(resolve => { resolveResults = resolve })
+      mockIpcInvoke.mockReturnValueOnce(pendingResults)
+      const wrapper = createWrapper({ document: lettreDoc, docType: lettreDocType })
+      expect(wrapper.findAllComponents(ClinicalDocSectionStub)).toHaveLength(0)
+
+      resolveResults([
+        { parameterName: 'HbA1c', value: '7.4', requestDate: '2026-12-10' },
+      ])
+      await flushPromises()
+      await nextTick()
+
+      const sections = wrapper.findAllComponents(ClinicalDocSectionStub)
+      expect(sections.length).toBeGreaterThan(0)
+      expect((sections[0].props('modelValue') as any).hba1c).toBe(7.4)
+      expect((sections[0].props('modelValue') as any).dateRealisee).toBe('2026-12-10')
+    })
+
     it('ne réécrit pas une saisie existante', async () => {
       mockIpcInvoke.mockResolvedValue([
         { parameterName: 'HbA1c', value: '8.2', requestDate: '2026-12-20' },
