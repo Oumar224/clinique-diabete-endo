@@ -2166,6 +2166,7 @@ export class ExportService {
       ...(recu.origine ? [{ label: 'Origine', value: recu.origine }] : []),
       { label: 'Date', value: formatDate(recu.date) },
       ...(recu.prescripteur ? [{ label: 'Prescripteur', value: recu.prescripteur }] : []),
+      ...(recu.remisePct ? [{ label: 'Remise', value: `${recu.remisePct} %` }] : []),
       ...(recu.realisateur ? [{ label: 'Réalisateur', value: recu.realisateur }] : []),
       ...(recu.statut ? [{ label: 'Statut', value: recu.statut }] : []),
     ]

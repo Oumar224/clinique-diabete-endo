@@ -21,7 +21,13 @@
       <el-descriptions-item label="Analyses">
         {{ analysesLabel }}
       </el-descriptions-item>
-      <el-descriptions-item label="Montant actuel">
+      <el-descriptions-item label="Montant total actuel">
+        {{ formatMontant(demande.montantBrut ?? demande.montant ?? 0) }} GNF
+      </el-descriptions-item>
+      <el-descriptions-item label="Remise actuelle">
+        {{ formatMontant(demande.remisePct ?? 0) }} %
+      </el-descriptions-item>
+      <el-descriptions-item label="Montant total avec remise actuel">
         {{ formatMontant(demande.montant ?? 0) }} GNF
       </el-descriptions-item>
     </el-descriptions>
@@ -31,7 +37,7 @@
       class="labo-montant__form"
     >
       <el-form-item
-        label="Nouveau montant (GNF)"
+        label="Montant total (GNF)"
         required
       >
         <el-input-number
@@ -42,6 +48,24 @@
           style="width: 100%"
         />
       </el-form-item>
+      <el-form-item label="Remise (%)">
+        <el-input-number
+          v-model="remisePct"
+          :min="0"
+          :max="100"
+          :step="1"
+          :precision="2"
+          controls-position="right"
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        :title="`Montant total avec remise : ${formatMontant(montantNet)} GNF`"
+        class="labo-montant__net"
+      />
     </el-form>
 
     <el-alert
@@ -58,7 +82,7 @@
       <el-button
         type="primary"
         :loading="saving"
-        :disabled="!montantValide"
+        :disabled="!montantValide || !remiseValide"
         @click="save"
       >
         Enregistrer
@@ -90,6 +114,7 @@ const visible = computed({
 })
 
 const nouveauMontant = ref<number | null>(0)
+const remisePct = ref<number>(0)
 const saving = ref(false)
 
 /** Un champ vidé (`null`) n'est pas un montant : on refuse d'écrire 0 par accident. */
@@ -97,6 +122,18 @@ const montantValide = computed(() => (
   typeof nouveauMontant.value === 'number'
   && Number.isFinite(nouveauMontant.value)
   && nouveauMontant.value >= 0
+))
+
+const remiseValide = computed(() => (
+  typeof remisePct.value === 'number'
+  && Number.isFinite(remisePct.value)
+  && remisePct.value >= 0
+  && remisePct.value <= 100
+))
+
+const montantNet = computed(() => Math.round(
+  (typeof nouveauMontant.value === 'number' && Number.isFinite(nouveauMontant.value) ? nouveauMontant.value : 0)
+  * (1 - (remiseValide.value ? remisePct.value : 0) / 100),
 ))
 
 const patientLabel = computed(() => {
@@ -129,7 +166,8 @@ watch(
   () => [props.modelValue, props.demande] as const,
   ([open]) => {
     if (!open) return
-    nouveauMontant.value = props.demande?.montant ?? 0
+    nouveauMontant.value = props.demande?.montantBrut ?? props.demande?.montant ?? 0
+    remisePct.value = props.demande?.remisePct ?? 0
     if (props.demande?.examIds?.length) void fetchExamens()
   },
   { immediate: true },
@@ -142,10 +180,14 @@ async function save(): Promise<void> {
     ElMessage.warning('Saisissez un montant valide')
     return
   }
+  if (!remiseValide.value) {
+    ElMessage.warning('La remise doit être comprise entre 0 et 100 %')
+    return
+  }
 
   saving.value = true
   try {
-    const updated = await updateMontant(demande.id, nouveauMontant.value as number)
+    const updated = await updateMontant(demande.id, nouveauMontant.value as number, remisePct.value)
     if (!updated) {
       ElMessage.error(error.value ?? 'Échec de la mise à jour')
       return

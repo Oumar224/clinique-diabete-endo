@@ -12,6 +12,8 @@ export interface LaboFactureComptable {
   patient: string
   patientExterne: boolean
   montant: number
+  montantBrut: number
+  remisePct: number
   montantPaye: number
   reste: number
   statutPaiement: LaboStatutPaiement

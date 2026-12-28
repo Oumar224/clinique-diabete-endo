@@ -930,4 +930,48 @@ describe('Laboratoire (demandes + stock)', () => {
     expect(recu.realisateur).toBe(expected)
   })
 
+  it('applique une remise en pourcentage au net dû et à la comptabilité', async () => {
+    const patient = await db
+      .insertInto('patient')
+      .values({
+        civilite: 'M',
+        nom: 'Diallo',
+        prenom: 'Amadou',
+        date_naissance: '1980-01-01',
+        nir: 'NIR-LABO-REMISE',
+        telephone: '+224600000055',
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const examens = await labo.listExamens()
+    const created = await labo.createDemande({
+      type: 'laboratoire',
+      patientId: patient.id,
+      examIds: [examens[0].id],
+      examenId: examens[0].id,
+    })
+    const updated = await labo.updateMontant(created.id!, 12_000, 10)
+    expect(updated.montant).toBe(10_800)
+    expect(updated.montant_brut).toBe(12_000)
+    expect(updated.remise_pct).toBe(10)
+
+    const recu = await labo.getRecu(created.id!)
+    expect(recu.montantTotal).toBe(10_800)
+    expect(recu.montantBrut).toBe(12_000)
+    expect(recu.remisePct).toBe(10)
+
+    await expect(
+      labo.enregistrerPaiement(created.id!, { montant: 10_900, modePaiement: 'espece' }),
+    ).rejects.toThrow(/Surpaiement/)
+    const paid = await labo.enregistrerPaiement(created.id!, { montant: 10_800, modePaiement: 'espece' })
+    expect(paid.statut_paiement).toBe('paye')
+
+    await expect(labo.updateMontant(created.id!, 12_000, 101)).rejects.toThrow(/remise/i)
+    const facture = (await labo.listFacturesComptables({})).find((f) => f.id === created.id!)
+    expect(facture).toMatchObject({ montant: 10_800, montantBrut: 12_000, remisePct: 10, reste: 0 })
+    const synthese = await labo.syntheseComptable()
+    expect(synthese.remises).toBeGreaterThanOrEqual(1_200)
+    expect(synthese.caFacture).toBeGreaterThanOrEqual(10_800)
+  })
+
 })

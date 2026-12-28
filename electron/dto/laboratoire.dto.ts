@@ -173,6 +173,7 @@ export interface LaboComptabiliteSyntheseDto {
   internes: number
   externes: number
   caFacture: number
+  remises: number
   encaisse: number
   creances: number
   exonerations: number
