@@ -85,6 +85,11 @@ const EL_STUBS: Record<string, any> = {
     props: ['disabled', 'type', 'size', 'loading'],
     emits: ['click'],
   },
+  'el-date-picker': {
+    template: '<input class="el-date-picker" :value="JSON.stringify(modelValue)" @change="$emit(\'update:modelValue\', JSON.parse($event.target.value))" />',
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+  },
 }
 
 // ─── Import component ──────────────────────────────────────────────
@@ -328,6 +333,31 @@ describe('ParameterHistoryDialog', () => {
       expect(wrapper.find('.chart-line').exists()).toBe(false)
       expect(wrapper.find('.el-empty').exists()).toBe(true)
       expect(wrapper.text()).toContain('Aucune donnée numérique à tracer')
+    })
+  })
+
+  describe('limite et plage de dates', () => {
+    it('affiche par défaut les 10 dernières valeurs et permet d’élargir par plage de dates', async () => {
+      const entries = Array.from({ length: 12 }, (_, i) => ({
+        date: `2025-01-${String(i + 1).padStart(2, '0')}T08:00:00`,
+        documentId: `doc-${i + 1}`,
+        documentLabel: `CRH ${i + 1}`,
+        status: 'signed' as const,
+        value: i + 1,
+      }))
+      const wrapper = createWrapper({ entries })
+      const s: any = (wrapper.vm as any).$.setupState
+      expect(s.visibleEntries).toHaveLength(10)
+      expect(s.visibleEntries[0].value).toBe(12)
+      expect(s.visibleEntries[9].value).toBe(3)
+      expect(wrapper.text()).toContain('10 dernières valeurs')
+
+      const picker = wrapper.findComponent(EL_STUBS['el-date-picker'])
+      picker.vm.$emit('update:modelValue', ['2025-01-01', '2025-01-05'])
+      await nextTick()
+      expect(s.visibleEntries).toHaveLength(5)
+      expect(s.visibleEntries.map((e: any) => e.value)).toEqual([5, 4, 3, 2, 1])
+      expect(wrapper.text()).toContain('Valeurs de la plage sélectionnée')
     })
   })
 })

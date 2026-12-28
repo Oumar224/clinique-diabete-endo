@@ -559,3 +559,29 @@ export function formatValue(path: string, value: unknown): string {
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
   return String(value)
 }
+
+
+export const DEFAULT_HISTORY_LIMIT = 10
+
+/**
+ * Filtre l'historique pour l'affichage : par défaut les 10 valeurs les plus
+ * récentes (tri du plus récent au plus ancien), ou toutes les valeurs d'une
+ * plage de dates inclusive [début, fin] au format YYYY-MM-DD.
+ */
+export function filterHistoryEntries<T extends { date?: string | null }>(
+  entries: T[],
+  dateRange?: [string, string] | null,
+): T[] {
+  const sorted = [...entries].sort((a, b) =>
+    String(b.date ?? '').localeCompare(String(a.date ?? '')),
+  )
+  if (Array.isArray(dateRange) && dateRange.length === 2 && dateRange[0] && dateRange[1]) {
+    const from = String(dateRange[0]).slice(0, 10)
+    const to = String(dateRange[1]).slice(0, 10)
+    return sorted.filter((entry) => {
+      const day = String(entry.date ?? '').slice(0, 10)
+      return Boolean(day) && day >= from && day <= to
+    })
+  }
+  return sorted.slice(0, DEFAULT_HISTORY_LIMIT)
+}
