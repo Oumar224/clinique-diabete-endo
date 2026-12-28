@@ -189,7 +189,7 @@ describe('ExportService CRH/CRC formData override', () => {
         },
       },
     }, 7)
-    expect(html).toContain('Fiche pratique HDJ')
+    expect(html).toContain('Hôpital Du Jour')
     expect(html).not.toContain('class="cde-cover"')
     expect(html).toContain('Oui') // AOMI suspect IPS 120/150 = 0.8 -> non, HO +25 -> Oui
     expect(html).toContain('Dernier examen de type sang')

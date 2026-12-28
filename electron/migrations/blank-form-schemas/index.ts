@@ -30,7 +30,7 @@ export const BLANK_FORM_TEMPLATE_SEEDS: BlankFormTemplateSeed[] = [
   {
     id: 'b1000000-0000-4000-8000-000000000001',
     code: 'fiche-pratique-hdj',
-    label: 'Fiche pratique HDJ',
+    label: 'Hôpital Du Jour',
     description: 'Fiche pratique d’hospitalisation de jour (holters, IPS, ECG, bilan).',
     category: 'fiche',
     formSchema: FICHE_PRATIQUE_HDJ_SCHEMA,
