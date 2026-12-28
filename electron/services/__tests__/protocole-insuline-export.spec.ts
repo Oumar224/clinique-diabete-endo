@@ -29,5 +29,28 @@ describe('PDF Protocole insulinothérapie', () => {
     expect(html).toContain('Boire beaucoup d’eau et consulter')
     expect(html).toContain('Respecter les horaires de repas')
     expect(html).toContain('Ne jamais doubler une dose sans avis médical')
+    expect(html).toContain('class="protocole-info-grid"')
+    expect(html).toContain('class="crh-section-content protocole-section-content"')
+    expect(html).toContain('protocole-info-label">Date :</span><span class="protocole-info-value">28/12/2026 à 15:45</span>')
+    expect(html).toContain('protocole-info-label">Type d’insuline :</span><span class="protocole-info-value">LENTE</span>')
+    expect(html).toContain('protocole-info-label">Type :</span><span class="protocole-info-value">Lantus</span>')
+    expect(html).toContain('protocole-info-label">Période :</span><span class="protocole-info-value">Matin</span>')
+    expect(html).toContain('protocole-info-label">Dose :</span><span class="protocole-info-value">12 UI</span>')
+  })
+
+  it('affiche les champs semi-lente dans la grille Informations', () => {
+    const html = generateProtocoleInsulineHtml({
+      formData: {
+        typeInsuline: 'SEMI-LENTE',
+        insulatardMatin: 8,
+        insulatardSoir: 6,
+      },
+      patient: { prenom: 'Jane', nom: 'Doe' },
+      generatedAt: new Date(2026, 11, 28, 15, 45),
+    })
+    expect(html).toContain('protocole-info-label">Nom et Prénoms :</span><span class="protocole-info-value">Jane DOE</span>')
+    expect(html).toContain('protocole-info-label">Insulatard du matin :</span><span class="protocole-info-value">8 UI</span>')
+    expect(html).toContain('protocole-info-label">Insulatard du soir :</span><span class="protocole-info-value">6 UI</span>')
+    expect(html).toContain('Concernant votre Insuline semi-lente INSULATARD : 8 UI le matin / 6 UI le soir')
   })
 })

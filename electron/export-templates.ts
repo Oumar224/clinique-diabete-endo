@@ -5718,7 +5718,10 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
   const odd = (v: unknown) => v !== null && v !== undefined && v !== ''
   const patientName = [patient.prenom, (patient.nom || '').toUpperCase()].filter(Boolean).join(' ')
   const periodeLabel = fd.periode === 'soir' ? 'Soir' : fd.periode === 'matin' ? 'Matin' : '—'
-  const doseLente = odd(fd.doseLente) ? escapeHtml(String(fd.doseLente)) + ' UI' : '—'
+  const doseLente = odd(fd.doseLente) ? String(fd.doseLente) + ' UI' : '—'
+  const matin = odd(fd.insulatardMatin) ? String(fd.insulatardMatin) + ' UI' : '—'
+  const soir = odd(fd.insulatardSoir) ? String(fd.insulatardSoir) + ' UI' : '—'
+  const typeInsulineLente = String(fd.typeInsulineLente || '—')
 
   const rowsHtml = rangeLabels.map((range, i) => {
     const cells = repas.map((_repas, j) => {
@@ -5729,19 +5732,30 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
     return '<tr><td class="protocole-range">' + escapeHtml(range) + '</td>' + cells + '</tr>'
   }).join('')
 
-  let traitementHtml = ''
-  if (isLente) {
-    traitementHtml = '<p class="crh-para"><strong>Type d’insuline :</strong> ' + escapeHtml(type) + '</p>' +
-      '<p class="crh-para"><strong>Type :</strong> ' + escapeHtml(String(fd.typeInsulineLente || '—')) + '</p>' +
-      '<p class="crh-para"><strong>Période :</strong> ' + escapeHtml(periodeLabel) + '</p>' +
-      '<p class="crh-para"><strong>Dose :</strong> ' + doseLente + '</p>'
-  } else {
-    const matin = odd(fd.insulatardMatin) ? escapeHtml(String(fd.insulatardMatin)) + ' UI' : '—'
-    const soir = odd(fd.insulatardSoir) ? escapeHtml(String(fd.insulatardSoir)) + ' UI' : '—'
-    traitementHtml = '<p class="crh-para"><strong>Type d’insuline :</strong> ' + escapeHtml(type) + '</p>' +
-      '<p class="crh-para"><strong>Insulatard du matin :</strong> ' + matin + '</p>' +
-      '<p class="crh-para"><strong>Insulatard du soir :</strong> ' + soir + '</p>'
-  }
+  const infoFields: Array<{ label: string; value: string }> = [
+    { label: 'Date', value: dateStr + ' à ' + timeStr },
+    ...(patientName ? [{ label: 'Nom et Prénoms', value: patientName }] : []),
+    { label: 'Type d’insuline', value: type },
+    ...(isLente
+      ? [
+          { label: 'Type', value: typeInsulineLente },
+          { label: 'Période', value: periodeLabel },
+          { label: 'Dose', value: doseLente },
+        ]
+      : [
+          { label: 'Insulatard du matin', value: matin },
+          { label: 'Insulatard du soir', value: soir },
+        ]),
+  ]
+  const infoFieldsHtml = infoFields
+    .map((field) =>
+      '<div class="protocole-info-field"><span class="protocole-info-label">' +
+      escapeHtml(field.label) +
+      ' :</span><span class="protocole-info-value">' +
+      escapeHtml(field.value) +
+      '</span></div>'
+    )
+    .join('')
 
   const objectifRapide = isPregnant
     ? 'Pour un objectif glycémique avant repas entre 0,60 g/l et 1,20 g/l'
@@ -5771,6 +5785,12 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
     '.protocole-table th, .protocole-table td { border: 1px solid #B9C6C5; padding: 4px 6px; text-align: center; }' +
     '.protocole-table th { background: #EDF6F5; color: #0A4B4A; font-weight: 700; }' +
     '.protocole-table td.protocole-range { font-weight: 600; text-align: left; white-space: nowrap; }' +
+    '.crh-section-content.protocole-section-content { padding: 12px 16px 14px; }' +
+    '.protocole-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: stretch; }' +
+    '.protocole-info-field { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 7px 10px; border: 1px solid #D6E5E4; border-radius: 6px; background: #F8FCFC; font-size: 9.4pt; line-height: 1.35; }' +
+    '.protocole-info-label { flex: 0 0 auto; color: #5A6D6C; font-weight: 600; }' +
+    '.protocole-info-value { color: #1F2A2A; font-weight: 600; overflow-wrap: anywhere; }' +
+    '.protocole-info-note { grid-column: 1 / -1; margin: 0; padding: 7px 10px; border-left: 3px solid #0E6B6A; border-radius: 4px; background: #EDF6F5; color: #0A4B4A; font-size: 9.4pt; font-weight: 600; }' +
     '.crh-static { font-size: 8.8pt; color: #333; }' +
     '.crh-footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #ccc; font-size: 8pt; color: #666; text-align: center; }' +
     buildProfessionalPdfCss() +
@@ -5778,24 +5798,25 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
     clinicalDocumentHeaderHtml(hospital, params.logo ?? null, patient as any) +
     clinicalTitleBlockHtml(title, dateStr, timeStr) +
     '<div class="crh-section"><div class="crh-section-title">Informations</div>' +
-    '<p class="crh-para"><strong>Date :</strong> ' + escapeHtml(dateStr) + ' à ' + escapeHtml(timeStr) + '</p>' +
-    (patientName ? '<p class="crh-para"><strong>Nom et Prénoms :</strong> ' + escapeHtml(patientName) + '</p>' : '') +
-    '<p class="crh-para"><strong>Lisez ci-dessous attentivement</strong></p>' +
-    traitementHtml +
-    '</div>' +
+    '<div class="crh-section-content protocole-section-content">' +
+    '<div class="protocole-info-grid">' + infoFieldsHtml +
+    '<p class="protocole-info-note">Lisez ci-dessous attentivement</p>' +
+    '</div></div></div>' +
     '<div class="crh-section"><div class="crh-section-title">Insuline rapide</div>' +
+    '<div class="crh-section-content protocole-section-content">' +
     '<p class="crh-para">Concernant votre insuline rapide Actrapid (= Novorapid) :</p>' +
     '<p class="crh-para">' + objectifRapide + '</p>' +
     '<table class="protocole-table"><thead><tr><th>Glycémie mesurée</th><th>Petit-déjeuner</th><th>Déjeuner</th><th>Dîner</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
-    '</div>' +
+    '</div></div>' +
     '<div class="crh-section"><div class="crh-section-title">Insuline lente / semi-lente</div>' +
+    '<div class="crh-section-content protocole-section-content">' +
     (isLente
-      ? '<p class="crh-para">Concernant votre Insuline lente ' + escapeHtml(String(fd.typeInsulineLente || '')) + ' : ' + doseLente + ' le ' + escapeHtml(periodeLabel.toLowerCase()) + '</p>'
-      : '<p class="crh-para">Concernant votre Insuline semi-lente INSULATARD : ' + (odd(fd.insulatardMatin) ? escapeHtml(String(fd.insulatardMatin)) : '—') + ' UI le matin / ' + (odd(fd.insulatardSoir) ? escapeHtml(String(fd.insulatardSoir)) : '—') + ' UI le soir</p>') +
+      ? '<p class="crh-para">Concernant votre Insuline lente ' + escapeHtml(typeInsulineLente) + ' : ' + escapeHtml(doseLente) + ' le ' + escapeHtml(periodeLabel.toLowerCase()) + '</p>'
+      : '<p class="crh-para">Concernant votre Insuline semi-lente INSULATARD : ' + escapeHtml(matin) + ' le matin / ' + escapeHtml(soir) + ' le soir</p>') +
     '<p class="crh-para">' + objectifJeun + '</p>' +
     '<p class="crh-para crh-static"><strong>Consignes :</strong> Respecter les horaires de repas. Adapter les doses selon la glycémie mesurée. En cas de doute, contacter le médecin traitant.</p>' +
     '<p class="crh-para crh-static"><strong>Règles d’ajustement :</strong> Ne jamais doubler une dose sans avis médical. Surveillance glycémique renforcée en cas d’hypoglycémie.</p>' +
-    '</div>' +
+    '</div></div>' +
     '<div class="crh-footer">Document généré par CDE — Clinique Diabète &amp; Endocrinologie' + (params.signedByName ? ' — ' + escapeHtml(params.signedByName) : '') + '</div>' +
     '</div></body></html>'
 }
