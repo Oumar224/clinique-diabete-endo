@@ -21,7 +21,7 @@ const BLANK_FORM_TEMPLATES = [
   {
     id: 'b1000000-0000-4000-8000-000000000001',
     code: 'fiche-pratique-hdj',
-    label: 'Fiche pratique HDJ',
+    label: 'Hôpital Du Jour',
     description: 'Fiche pratique d\u2019hospitalisation de jour (holters, IPS, ECG, bilan).',
     category: 'fiche',
   },
