@@ -13,13 +13,21 @@
     <DossierPatientHeader :contact-display="contactDisplay" :admission="{}" :prominent="hideHeader" />
 
     <el-form label-position="top" size="small" class="hdj-form__body" @submit.prevent>
-      <DocumentSectionNav
-        v-model="activeSection"
-        :tabs="HDJ_SECTION_TABS"
-        class="hdj-form__nav"
-      />
+      <el-tabs v-model="activeSection" type="border-card" class="hdj-form__tabs">
 
-      <section v-show="activeSection === 'general'" class="hdj-section" data-section="general">
+        <el-tab-pane name="informationsGenerales">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="1.5" y="1.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M4.5 4.5H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M4.5 7H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M4.5 9.5H7.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Informations générales</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="informationsGenerales">
         <h4>Informations générales</h4>
         <el-row :gutter="16">
           <el-col :span="8">
@@ -57,9 +65,20 @@
             </el-form-item>
           </el-col>
         </el-row>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'anamnese'" class="hdj-section" data-section="anamnese">
+        <el-tab-pane name="avantSectionA">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="4" r="2.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M2 12C2 9.79086 4.23858 8 7 8C9.76142 8 12 9.79086 12 12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Avant la Section A</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="avantSectionA">
         <h4>Avant la Section A</h4>
         <div class="hdj-rich-field">
           <label>Plaintes du jour</label>
@@ -73,9 +92,20 @@
           <label>Examen physique</label>
           <RichTextEditor v-model="formData.examenPhysique" :readonly="readonly" :rows="2" placeholder="Examen physique…" />
         </div>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'holter'" class="hdj-section" data-section="holter">
+        <el-tab-pane name="holterGlycemique">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M7 4V7L9 9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Section A — Holter glycémique</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="holterGlycemique">
         <h4>Section A — Holter glycémique</h4>
         <el-row :gutter="16">
           <el-col v-for="g in GLYCEMIE_FIELDS" :key="g.key" :span="6">
@@ -84,9 +114,20 @@
             </el-form-item>
           </el-col>
         </el-row>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'holter'" class="hdj-section" data-section="holter">
+        <el-tab-pane name="holterTensionnel">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M7 4V7L9 9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Section B — Holter tensionnel</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="holterTensionnel">
         <h4>Section B — Holter tensionnel</h4>
         <table class="hdj-table">
           <thead>
@@ -119,9 +160,20 @@
           </tbody>
         </table>
         <el-button v-if="!readonly" size="small" @click="addTaMesure">Ajouter une mesure</el-button>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'cardio'" class="hdj-section" data-section="cardio">
+        <el-tab-pane name="ips">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M7 4V7L9 9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Section C — Indice de pression systolique (IPS)</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="ips">
         <h4>Section C — Indice de pression systolique (IPS)</h4>
         <table class="hdj-table">
           <thead><tr><th>Paramètre</th><th>Droit</th><th>Gauche</th></tr></thead>
@@ -147,9 +199,20 @@
             </tr>
           </tbody>
         </table>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'cardio'" class="hdj-section" data-section="cardio">
+        <el-tab-pane name="ecg">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M1 7L4 4L7 7L10 4L13 7" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M1 10L4 7L7 10L10 7L13 10" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2"/>
+              </svg>
+              <span>Section D — Électrocardiogramme (ECG)</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="ecg">
         <h4>Section D — Électrocardiogramme (ECG)</h4>
         <el-row :gutter="16">
           <el-col :span="6">
@@ -183,9 +246,20 @@
           <label>Commentaire — Envoyer ECG</label>
           <RichTextEditor v-model="formData.commentaireEnvoyerEcg" :readonly="readonly" :rows="2" placeholder="Commentaire / envoi ECG…" />
         </div>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'cardio'" class="hdj-section" data-section="cardio">
+        <el-tab-pane name="ho">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <circle cx="7" cy="7" r="5.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M7 4V7L9 9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Section E — Test d’hypotension orthostatique (HO)</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="ho">
         <h4>Section E — Test d’hypotension orthostatique (HO)</h4>
         <table class="hdj-table">
           <thead><tr><th>Position du patient</th><th>TA systolique</th><th>TA diastolique</th><th>FC (bpm)</th></tr></thead>
@@ -206,9 +280,22 @@
             </tr>
           </tbody>
         </table>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'bilan'" class="hdj-section" data-section="bilan">
+        <el-tab-pane name="bilanSanguin">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2 3H12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M2 7H12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M2 11H12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <rect x="0.5" y="0.5" width="13" height="13" rx="1.5" stroke="currentColor" stroke-width="0.8"/>
+              </svg>
+              <span>Section F — Bilan sanguin / urinaire</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="bilanSanguin">
         <h4>Section F — Bilan sanguin / urinaire</h4>
         <p class="hdj-static">{{ formData.bilanStatique }}</p>
         <div class="hdj-blood">
@@ -233,22 +320,58 @@
           <label>Commentaire — Bilan sanguin</label>
           <RichTextEditor v-model="formData.commentaireBilanSanguin" :readonly="readonly" :rows="2" placeholder="Commentaire formaté du bilan sanguin…" />
         </div>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'bilan'" class="hdj-section" data-section="bilan">
+        <el-tab-pane name="courbes">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M1 7L4 4L7 7L10 4L13 7" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M1 10L4 7L7 10L10 7L13 10" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="2 2"/>
+              </svg>
+              <span>Courbes et graphiques</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="courbes">
         <h4>Courbes et graphiques</h4>
         <div v-if="chartList.length" class="hdj-charts">
           <HdjLineChart v-for="(chart, idx) in chartList" :key="idx" :chart="chart" />
         </div>
         <p v-else class="hdj-static">Aucune donnée numérique à tracer pour le moment.</p>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'suivi'" class="hdj-section" data-section="suivi">
+        <el-tab-pane name="commentaires">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="2" y="1" width="10" height="12" rx="1.5" stroke="currentColor" stroke-width="0.8" fill="currentColor" fill-opacity="0.06"/>
+                <path d="M5 4.5H9" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M5 6.5H8" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M5 8.5H7" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Commentaires</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="commentaires">
         <h4>Commentaires</h4>
         <RichTextEditor v-model="formData.commentaires" :readonly="readonly" :rows="3" placeholder="Commentaires…" />
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'suivi'" class="hdj-section" data-section="suivi">
+        <el-tab-pane name="prochainsRdv">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M10 2L13 5L10 8" stroke="currentColor" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M1 5H10" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M13 9V12C13 12.5523 12.5523 13 12 13H2C1.44772 13 1 12.5523 1 12V3" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Prochains rendez-vous</span>
+            </span>
+          </template>
+          <section class="hdj-section" data-section="prochainsRdv">
         <h4>Prochains rendez-vous</h4>
         <el-row :gutter="16">
           <el-col :span="12">
@@ -262,7 +385,9 @@
             </el-form-item>
           </el-col>
         </el-row>
-      </section>
+          </section>
+        </el-tab-pane>
+      </el-tabs>
     </el-form>
 
     <div class="hdj-form__footer">
@@ -293,7 +418,6 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import RichTextEditor from './RichTextEditor.vue'
-import DocumentSectionNav, { type DocumentSectionTab } from './DocumentSectionNav.vue'
 import DossierPatientHeader from './DossierPatientHeader.vue'
 import HdjLineChart from './hdj/HdjLineChart.vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
@@ -312,15 +436,7 @@ import {
   type HdjHistoryEntry,
 } from '@/utils/hdj'
 
-const HDJ_SECTION_TABS: DocumentSectionTab[] = [
-  { key: 'general', label: 'Général' },
-  { key: 'anamnese', label: 'Anamnèse' },
-  { key: 'holter', label: 'Holter' },
-  { key: 'cardio', label: 'Cardio-vasculaire' },
-  { key: 'bilan', label: 'Bilan & courbes' },
-  { key: 'suivi', label: 'Suivi' },
-]
-const activeSection = ref('general')
+const activeSection = ref('informationsGenerales')
 
 const props = defineProps<{
   modelValue: Record<string, any>
@@ -578,8 +694,69 @@ async function handleSign() {
 .hdj-form__header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #e2e8f0; }
 .hdj-form__header-left { display: flex; align-items: center; gap: 10px; }
 .hdj-form__title { margin: 0; font-size: 16px; font-weight: 600; }
-.hdj-form__body { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; }
-.hdj-form__nav { margin-bottom: 12px; }
+.hdj-form__body { flex: 1; min-height: 0; overflow: hidden; padding: 0; display: flex; flex-direction: column; }
+.hdj-form__tabs {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  margin: 8px 16px;
+  display: flex;
+  flex-direction: column;
+}
+.hdj-form__tabs :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+}
+.hdj-form__tabs :deep(.el-tabs__header) {
+  margin: 0;
+  flex-shrink: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+.hdj-form__tabs :deep(.el-tabs__nav-wrap) {
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-color) transparent;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.hdj-form__tabs :deep(.el-tabs__nav-wrap.is-scrollable) { padding: 0; }
+.hdj-form__tabs :deep(.el-tabs__nav-wrap::-webkit-scrollbar) { height: 5px; }
+.hdj-form__tabs :deep(.el-tabs__nav-scroll) { overflow: visible; }
+.hdj-form__tabs :deep(.el-tabs__nav-prev),
+.hdj-form__tabs :deep(.el-tabs__nav-next) { display: none; }
+.hdj-form__tabs :deep(.el-tabs__nav) { white-space: nowrap; flex-wrap: nowrap; transform: none !important; }
+.hdj-form__tabs :deep(.el-tabs__item) {
+  font-size: 12px;
+  padding: 0 14px;
+  height: 38px;
+  line-height: 38px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tab-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tab-label svg { flex-shrink: 0; opacity: 0.6; }
+@media (max-width: 1366px) {
+  .hdj-form__tabs { margin: 8px 10px; }
+  .hdj-form__tabs :deep(.el-tabs__item) { padding: 0 9px; font-size: 11px; height: 36px; line-height: 36px; }
+  .hdj-form__tabs :deep(.el-tabs__content) { padding: 16px; }
+}
+@media (max-width: 1200px) {
+  .tab-label svg { display: none; }
+  .hdj-form__tabs { margin: 6px 8px; }
+  .hdj-form__tabs :deep(.el-tabs__content) { padding: 12px; }
+}
 .hdj-section { border: 1px solid #dbe4ee; border-radius: 8px; padding: 12px 14px; background: #fff; }
 .hdj-section h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #0e6b6a; }
 .hdj-rich-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
