@@ -11,7 +11,13 @@
     </div>
 
     <div class="protocole-form__body">
-      <section class="protocole-section">
+      <DocumentSectionNav
+        v-model="activeSection"
+        :tabs="PROTOCOLE_SECTION_TABS"
+        class="protocole-form__nav"
+      />
+
+      <section v-show="activeSection === 'parametres'" class="protocole-section" data-section="parametres">
         <h4>Choix du protocole</h4>
         <el-form label-position="top">
           <el-row :gutter="16">
@@ -115,7 +121,7 @@
         </el-form>
       </section>
 
-      <section class="protocole-section">
+      <section v-show="activeSection === 'grille'" class="protocole-section" data-section="grille">
         <h4>Grille d’ajustement</h4>
         <el-form label-position="top">
           <el-row :gutter="16">
@@ -227,6 +233,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Edit } from '@element-plus/icons-vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
+import DocumentSectionNav, { type DocumentSectionTab } from '@/components/patients/DocumentSectionNav.vue'
 import { ipcInvoke } from '@/utils/ipc'
 import {
   INSULINE_LENTE_TYPE_OPTIONS,
@@ -255,6 +262,12 @@ const props = defineProps<{
   resigning?: boolean
   hideHeader?: boolean
 }>()
+
+const PROTOCOLE_SECTION_TABS: DocumentSectionTab[] = [
+  { key: 'parametres', label: 'Paramètres' },
+  { key: 'grille', label: 'Grille d’ajustement' },
+]
+const activeSection = ref('parametres')
 
 const emit = defineEmits<{
   'update:modelValue': [value: Record<string, any>]
@@ -404,6 +417,7 @@ async function handleSign() {
 .protocole-form__header-left { display: flex; align-items: center; gap: 10px; }
 .protocole-form__title { margin: 0; font-size: 16px; font-weight: 600; }
 .protocole-form__body { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; }
+.protocole-form__nav { margin-bottom: 12px; }
 .protocole-section { border: 1px solid #dbe4ee; border-radius: 8px; padding: 12px 14px; background: #fff; }
 .protocole-section h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #0e6b6a; }
 .protocole-dose-field { display: flex; align-items: center; gap: 8px; }
