@@ -17,18 +17,32 @@
           size="small"
           aria-label="Mode d'affichage"
         />
+        <el-date-picker
+          v-model="dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="→"
+          start-placeholder="Date début"
+          end-placeholder="Date fin"
+          size="small"
+          clearable
+          aria-label="Plage de dates de l’historique"
+        />
+        <span class="multi-history-dialog__hint">
+          {{ dateRange ? 'Valeurs de la plage sélectionnée' : '10 dernières valeurs par paramètre' }}
+        </span>
       </div>
 
       <!-- ── Mode Tableau : un onglet par paramètre ─────────────────── -->
       <template v-if="!loading && viewMode === 'table'">
         <el-tabs
-          v-if="series.length"
+          v-if="visibleSeries.length"
           v-model="activeTab"
           type="border-card"
           class="multi-history-dialog__tabs"
         >
           <el-tab-pane
-            v-for="s in series"
+            v-for="s in visibleSeries"
             :key="s.path"
             :name="s.path"
             :label="`${s.label} (${s.entries.length})`"
@@ -77,11 +91,11 @@
       <!-- ── Mode Courbes séparées (défaut) ──────────────────────────── -->
       <template v-else-if="!loading && viewMode === 'separate'">
         <div
-          v-if="series.length"
+          v-if="visibleSeries.length"
           class="multi-history-dialog__grid"
         >
           <div
-            v-for="s in series"
+            v-for="s in visibleSeries"
             :key="s.path"
             class="multi-history-dialog__card"
           >
@@ -170,7 +184,7 @@ import {
 } from 'chart.js'
 import { InfoFilled } from '@element-plus/icons-vue'
 import type { ParameterHistoryEntry } from '@/composables/useParameterHistory'
-import { formatValue } from '@/utils/parameter-history'
+import { filterHistoryEntries, formatValue } from '@/utils/parameter-history'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler)
 
@@ -203,9 +217,16 @@ const viewOptions = [
 /** Défaut : courbes séparées (lecture clinique la plus directe). */
 const viewMode = ref<ViewMode>('separate')
 const activeTab = ref<string>('')
+const dateRange = ref<[string, string] | null>(null)
+
+const visibleSeries = computed<MultiHistorySeries[]>(() =>
+  props.series
+    .map((s) => ({ ...s, entries: filterHistoryEntries(s.entries, dateRange.value) }))
+    .filter((s) => s.entries.length > 0),
+)
 
 watch(
-  () => props.series,
+  visibleSeries,
   (next) => {
     if (next.length && !next.some((s) => s.path === activeTab.value)) {
       activeTab.value = next[0].path
@@ -220,7 +241,8 @@ watch(
   (open) => {
     if (open) {
       viewMode.value = 'separate'
-      if (props.series.length) activeTab.value = props.series[0].path
+      dateRange.value = null
+      if (visibleSeries.value.length) activeTab.value = visibleSeries.value[0].path
     }
   },
 )
@@ -262,12 +284,12 @@ function numericPoints(s: MultiHistorySeries): ChartPoint[] {
 
 /** Séries traçables : numériques et non catégorielles. */
 const plottableSeries = computed(() =>
-  props.series.filter((s) => !isCategoricalPath(s.path) && numericPoints(s).length > 0),
+  visibleSeries.value.filter((s) => !isCategoricalPath(s.path) && numericPoints(s).length > 0),
 )
 
 function separateChartData(s: MultiHistorySeries) {
   const points = numericPoints(s)
-  const color = CHART_COLORS[props.series.indexOf(s) % CHART_COLORS.length]
+  const color = CHART_COLORS[visibleSeries.value.indexOf(s) % CHART_COLORS.length]
   return {
     labels: points.map((p) => p.label),
     datasets: [
@@ -434,6 +456,16 @@ function displayValue(path: string, value: unknown): string {
   }
 }
 
+.multi-history-dialog__toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.multi-history-dialog__hint {
+  font-size: 11px;
+  color: var(--cde-muted);
+}
 .multi-history-dialog__date {
   font-weight: 600;
   color: var(--cd-primary);

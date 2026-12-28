@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { PARAMETER_META, PARAMETER_GROUPS, formatValue, getFieldValue } from '../parameter-history'
+import { PARAMETER_META, PARAMETER_GROUPS, formatValue, getFieldValue, filterHistoryEntries, DEFAULT_HISTORY_LIMIT } from '../parameter-history'
 
 const formData = {
   admission: { dateEntree: '2025-06-01' },
@@ -73,5 +73,23 @@ describe('parameter-history — extracteurs du noyau', () => {
   it('ne mute jamais les groupes existants', () => {
     expect(PARAMETER_GROUPS.vitals).toHaveLength(13)
     expect(PARAMETER_GROUPS.vitals).toContain('bilanInitial.examenPhysique.imc')
+  })
+
+  it('limite par défaut aux 10 valeurs les plus récentes et filtre par plage de dates', () => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({
+      date: `2025-01-${String(i + 1).padStart(2, '0')}T08:00:00.000Z`,
+      value: i + 1,
+    }))
+    const latest = filterHistoryEntries(entries)
+    expect(DEFAULT_HISTORY_LIMIT).toBe(10)
+    expect(latest).toHaveLength(10)
+    expect(latest[0].value).toBe(12)
+    expect(latest[9].value).toBe(3)
+
+    const ranged = filterHistoryEntries(entries, ['2025-01-01', '2025-01-05'])
+    expect(ranged).toHaveLength(5)
+    expect(ranged.map(e => e.value)).toEqual([5, 4, 3, 2, 1])
+
+    expect(filterHistoryEntries(entries, ['2025-02-01', '2025-02-28'])).toEqual([])
   })
 })

@@ -103,6 +103,11 @@ const EL_STUBS: Record<string, any> = {
   'el-icon': {
     template: '<span class="el-icon"><slot /></span>',
   },
+  'el-date-picker': {
+    template: '<input class="el-date-picker" :value="JSON.stringify(modelValue)" />',
+    props: ['modelValue'],
+    emits: ['update:modelValue'],
+  },
 }
 
 import ParameterMultiHistoryDialog from '../ParameterMultiHistoryDialog.vue'
@@ -243,5 +248,37 @@ describe('ParameterMultiHistoryDialog', () => {
   it('renders the empty state when the group has no series', () => {
     const wrapper = createWrapper({ series: [] })
     expect(wrapper.text()).toContain('Aucun paramètre dans ce groupe')
+  })
+
+  it('limite chaque série à 10 valeurs par défaut et filtre avec une plage de dates', async () => {
+    const entries = Array.from({ length: 12 }, (_, i) => ({
+      date: `2025-01-${String(i + 1).padStart(2, '0')}T08:00:00.000Z`,
+      documentId: `doc-${i + 1}`,
+      documentLabel: `CRH ${i + 1}`,
+      status: 'signed' as const,
+      value: i + 1,
+    }))
+    const w = mount(ParameterMultiHistoryDialog, {
+      props: {
+        modelValue: true,
+        title: 'Historique multi',
+        loading: false,
+        series: [{ path: 'bilanInitial.examenPhysique.poids', label: 'Poids', entries }],
+      },
+      global: { stubs: EL_STUBS, directives: { loading: () => {} } },
+      attachTo: document.body,
+    })
+    await nextTick()
+    const s: any = w.vm.$.setupState
+    expect(s.visibleSeries[0].entries).toHaveLength(10)
+    expect(s.visibleSeries[0].entries[0].value).toBe(12)
+    expect(w.text()).toContain('10 dernières valeurs par paramètre')
+
+    s.dateRange = ['2025-01-01', '2025-01-03']
+    await nextTick()
+    expect(s.visibleSeries[0].entries).toHaveLength(3)
+    expect(s.visibleSeries[0].entries.map((e: any) => e.value)).toEqual([3, 2, 1])
+    expect(w.text()).toContain('Valeurs de la plage sélectionnée')
+    w.unmount()
   })
 })
