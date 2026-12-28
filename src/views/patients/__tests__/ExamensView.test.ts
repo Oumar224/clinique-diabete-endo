@@ -9,8 +9,9 @@ import { formatDateTime } from '@/utils/date'
 // ---------------------------------------------------------------------------
 // Hoisted mocks — available before any vi.mock() call
 // ---------------------------------------------------------------------------
-const { mockIpcInvoke } = vi.hoisted(() => ({
+const { mockIpcInvoke, mockResultatOpen } = vi.hoisted(() => ({
   mockIpcInvoke: vi.fn(),
+  mockResultatOpen: vi.fn(),
 }))
 
 // ---------------------------------------------------------------------------
@@ -178,6 +179,14 @@ vi.mock('@/components/patients/ExamValidationDialog.vue', () => ({
     template: '<div v-if="visible" class="exam-validation-dialog-mock" />',
     props: ['visible', 'examRequestId', 'examIds'],
     emits: ['update:visible', 'validated'],
+  },
+}))
+
+vi.mock('@/components/common/ResultatLaboDialog.vue', () => ({
+  default: {
+    name: 'ResultatLaboDialog',
+    template: '<div class="resultat-labo-dialog-mock" />',
+    methods: { open: mockResultatOpen },
   },
 }))
 
@@ -557,6 +566,20 @@ describe('ExamensView', () => {
       expect(rows[2].text()).toContain('Endocrinologie')
     })
 
+    it('affiche le réalisateur dans le tableau', async () => {
+      const requests = [makeRequest({
+        id: 9,
+        type: 'laboratoire' as const,
+        statut: 'realise' as const,
+        realisateurNom: 'Dr. Aïcha',
+      })]
+      const wrapper = mountView(requests)
+      await nextTick()
+      await waitForData()
+      const row = wrapper.findAll('.el-table__row').find(r => r.text().includes('Dr. Aïcha'))
+      expect(row).toBeTruthy()
+    })
+
     it('affiche le prescripteur', async () => {
       const wrapper = mountView(defaultMockRequests())
       await nextTick()
@@ -833,6 +856,24 @@ describe('ExamensView', () => {
       expect(wrapper.text()).toContain('Avis spécialisé')
     })
 
+    it('ne demande plus de prescripteur dans le formulaire et utilise l’utilisateur connecté', async () => {
+      mockIpcInvoke.mockImplementation(async (channel: string) => {
+        if (channel === 'exam-request:list') return []
+        if (channel === 'specialties:list') return []
+        if (channel === 'users:list') return []
+        if (channel === 'exam-types:list-all-by-category') return []
+        return []
+      })
+      const wrapper = mount(ExamensView, { global: { stubs } })
+      await nextTick()
+      await waitForData()
+      wrapper.vm.createDialogVisible = true
+      await nextTick()
+      const dialog = wrapper.find('.el-dialog')
+      expect(dialog.exists()).toBe(true)
+      expect(dialog.text()).not.toContain('Prescripteur')
+    })
+
     it('appelle createRequest via IPC avec les champs obligatoires (imagerie)', async () => {
       mockIpcInvoke.mockImplementation(async (channel: string, args?: any) => {
         if (channel === 'exam-request:list') return []
@@ -851,7 +892,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'imagerie'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examen = 10
       wrapper.vm.form.motif = 'Douleur thoracique'
       await nextTick()
@@ -865,7 +905,7 @@ describe('ExamensView', () => {
       const createArgs = createCalls[0][1]
       expect(createArgs).toHaveProperty('patientId', 42)
       expect(createArgs).toHaveProperty('type', 'imagerie')
-      expect(createArgs).toHaveProperty('prescripteurId', 2)
+      expect(createArgs).toHaveProperty('prescripteurId', 1)
       expect(createArgs).toHaveProperty('examenId', 10)
       expect(createArgs).toHaveProperty('motif', 'Douleur thoracique')
     })
@@ -888,7 +928,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'imagerie'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examen = 10
       wrapper.vm.form.motif = 'Test'
       wrapper.vm.form.plannedDate = '2026-07-15'
@@ -923,7 +962,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'avis'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.specialtyId = 1
       wrapper.vm.form.motif = 'Avis cardiologique'
       await nextTick()
@@ -957,7 +995,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'laboratoire'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examens = [101, 102]
       await nextTick()
 
@@ -990,7 +1027,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'imagerie'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examen = 10
       wrapper.vm.form.motif = 'Test'
       await nextTick()
@@ -1468,6 +1504,39 @@ describe('ExamensView', () => {
       const { ElMessageBox } = await import('element-plus')
       expect(ElMessageBox.confirm).toHaveBeenCalled()
       expect(createCalls()).toHaveLength(1)
+    })
+  })
+
+  describe('résultat de laboratoire', () => {
+    it('affiche Visualiser/Télécharger pour une demande labo réalisée et délègue', async () => {
+      const rows = [
+        makeRequest({ id: 12, type: 'laboratoire' as const, statut: 'realise' as const, examIds: [101], examenLabel: 'Glycémie' }),
+        makeRequest({ id: 13, type: 'laboratoire' as const, statut: 'en_cours' as const, examIds: [102], examenLabel: 'NFS' }),
+      ]
+      const wrapper = mountView(rows)
+      await nextTick()
+      await waitForData()
+
+      const tableRows = wrapper.findAll('.el-table__row')
+      expect(tableRows).toHaveLength(2)
+      expect(tableRows[0].text()).toContain('Visualiser')
+      expect(tableRows[0].text()).toContain('Télécharger')
+      expect(tableRows[1].text()).not.toContain('Visualiser')
+
+      const visualiser = tableRows[0].findAll('.el-button').find(b => b.text().trim() === 'Visualiser')!
+      await visualiser.trigger('click')
+      expect(mockResultatOpen).toHaveBeenCalledWith(12)
+
+      mockIpcInvoke.mockImplementation(async (channel: string) => {
+        if (channel === 'export:labo-resultat-pdf') return '/tmp/resultat-labo.pdf'
+        if (channel === 'exam-request:list') return rows
+        return []
+      })
+      const telecharger = tableRows[0].findAll('.el-button').find(b => b.text().trim() === 'Télécharger')!
+      await telecharger.trigger('click')
+      await Promise.resolve()
+      await nextTick()
+      expect(mockIpcInvoke).toHaveBeenCalledWith('export:labo-resultat-pdf', { id: 12 })
     })
   })
 })

@@ -24,9 +24,9 @@ export function registerLaboratoireHandlers(): void {
     return ExamRequestEntity.toDto(created)
   }, { roles: LABO_REQUEST_ROLES })
 
-  createHandler('labo:statut', async (params: { id: number; statut: ExamRequestStatut }) => {
+  createHandler('labo:statut', async (params: { id: number; statut: ExamRequestStatut; realizedBy?: number }, actor) => {
     if (!params?.id) throw new Error('id requis')
-    const updated = await container.resolve(LaboratoireService).updateStatut(params.id, params.statut)
+    const updated = await container.resolve(LaboratoireService).updateStatut(params.id, params.statut, actor?.userId ?? params.realizedBy)
     return ExamRequestEntity.toDto(updated)
   }, { roles: LABO_VALIDATE_ROLES })
 

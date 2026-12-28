@@ -1,6 +1,5 @@
 <template>
   <div class="dossier-clinic-view cde">
-    <template v-if="activeTab === 'documents'">
     <!-- Patient identity is rendered once by PatientLayout (PatientBanner). -->
 
     <!-- Contact bar or no-contact warning (toujours visible) -->
@@ -325,9 +324,6 @@
         </div>
       </div>
     </template>
-    </template>
-
-    <DossierOrdonnanceTab v-else-if="activeTab === 'ordonnances'" />
 
     <SendDocumentDialog
       v-model="sendVisible"
@@ -339,7 +335,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch, inject } from 'vue'
+import { ref, computed, onMounted, nextTick, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Delete, User, Upload, View, ArrowLeft, Close, DocumentChecked, Lock } from '@element-plus/icons-vue'
 import { usePatientContext } from '@/composables/usePatientContext'
@@ -356,17 +352,7 @@ import { useUsers, getUserDisplayName } from '@/composables/useUsers'
 import ClinicalDocForm from '@/components/patients/ClinicalDocForm.vue'
 import ImportDocumentDialog from '@/components/patients/ImportDocumentDialog.vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
-import { PATIENT_ACTIVE_SECTION_TAB } from './patientSections'
-import DossierOrdonnanceTab from './dossier/DossierOrdonnanceTab.vue'
 
-/**
- * Active tab is owned by the patient page band (`PatientLayout`). Standalone
- * mounts (tests, storybook-like previews) fall back to a local ref so the
- * Documents pane stays the default.
- */
-const injectedActiveTab = inject(PATIENT_ACTIVE_SECTION_TAB, null)
-const localActiveTab = ref('documents')
-const activeTab = injectedActiveTab ?? localActiveTab
 
 const { activePatient } = usePatientContext()
 const { listEncountersByPatient } = useEncounters()

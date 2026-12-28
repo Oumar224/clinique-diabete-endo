@@ -1,3 +1,5 @@
+import type { ExamParameterReferenceValues } from './settings.dto'
+
 export type LaboArticleCategorie = 'reactif' | 'consommable' | 'milieu' | 'kit' | 'autre'
 
 export interface LaboArticleDto {
@@ -179,4 +181,37 @@ export interface LaboComptabiliteSyntheseDto {
   topExamens: LaboComptabiliteTopExamenDto[]
   paiements: LaboComptabilitePaiementDto[]
   impayes: LaboComptabiliteImpayeDto[]
+}
+
+
+export interface LaboResultatLineDto {
+  examName?: string | null
+  parameterName?: string | null
+  value?: string | null
+  unit?: string | null
+  referenceValues?: ExamParameterReferenceValues | null
+  isNormal?: boolean | null
+  filledByName?: string | null
+  filledAt?: string | null
+}
+
+export interface LaboResultatDto {
+  id: number
+  numero?: string | null
+  dateDemande?: string | null
+  dateRealisation?: string | null
+  valideLe?: string | null
+  statut?: string | null
+  patientNom?: string | null
+  patientPrenom?: string | null
+  patientExterne?: boolean
+  patientDateNaissance?: string | null
+  patientNip?: string | null
+  patientTelephone?: string | null
+  prescripteur?: string | null
+  prescripteurStructure?: string | null
+  motif?: string | null
+  conclusion?: string | null
+  examens: Array<{ id: number; name?: string | null }>
+  lignes: LaboResultatLineDto[]
 }

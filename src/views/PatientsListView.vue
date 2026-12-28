@@ -106,7 +106,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onErrorCaptured } from 'vue'
+import { ref, reactive, computed, onMounted, onErrorCaptured, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { useRouter } from 'vue-router'
 import { Search, Plus, Edit, Delete, Download } from '@element-plus/icons-vue'
 import { showCapturedErrorOnce } from '@/utils/ui-error'
@@ -130,8 +131,14 @@ const formDialogRef = ref<InstanceType<typeof PatientFormDialog> | null>(null)
 const paginator = reactive({ currPage: 1, pageSize: 10 })
 
 const filteredList = computed(() => {
-  const start = (paginator.currPage - 1) * paginator.pageSize
+  const page = clampPage(paginator.currPage, patients.value.length, paginator.pageSize)
+  const start = (page - 1) * paginator.pageSize
   return patients.value.slice(start, start + paginator.pageSize)
+})
+
+watch([() => patients.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, patients.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null
