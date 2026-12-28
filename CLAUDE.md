@@ -41,7 +41,7 @@ Ce fichier explique comment le dépôt **CDE — Clinique Diabète & Endocrinolo
 5. **Ouvrir une PR par sujet**, liée à l'issue (`Closes #…`), avec le template `.github/pull_request_template.md` : *Ce qui change* (pour l'utilisateur) et *Comment je l'ai vérifié* (commandes réellement exécutées).
 6. **Vérifier avant de pousser** : `npm run typecheck`, `npm run test:unit -- --run` (ou tests ciblés + raison), `npm run lint`. Pour toute UI : capture avant/après ou courte vidéo de démo jointe à la PR/carte.
 7. **Confidentialité** : aucune donnée patient réelle, aucun secret/token/chemin privé dans le code, les commits, branches, issues, PR, captures ou vidéos. Utiliser des données fictives de démo.
-8. **Une PR = un sujet**, sans attribution IA dans les commits ou la PR. La fusion passe par la merge queue (`scripts/merge-queue/README.md`) : jamais de merge manuel. Quand les checks sont verts et la revue faite, ajouter le label `queue` (`gh pr edit <n> --add-label queue`), ou `queue:hotfix` pour un correctif prioritaire, et attendre avec `node scripts/merge-queue/merge-queue.mjs wait <n>`. Ne jamais annuler un workflow sauf urgence (`queue:hotfix` + `TASKDESK_EMERGENCY=1 gh run cancel <id>  # <raison>`).
+8. **Une PR = un sujet**, sans attribution IA dans les commits ou la PR ; fusionner en squash lorsque c'est possible, après checks verts et revue.
 
 ### Sécurité et données patients
 
@@ -68,4 +68,3 @@ Lire la note correspondante avant de modifier les fichiers concernés :
 - `.claude/rules/tests-verification.md` : tests, typecheck, lint et vérification visuelle.
 - `.claude/rules/release-windows.md` : version, packaging Windows NSIS et publication.
 - `.claude/rules/donnees-patients-secrets.md` : confidentialité, secrets et données de démonstration.
-- `.claude/rules/merge-queue.md` : fusion des PR via la merge queue (`queue`, `queue:hotfix`, `wait`).
