@@ -340,4 +340,25 @@ describe('AppointmentService', () => {
     expect(created.id).toBeGreaterThan(0)
     expect(created.patient_id).toBe(patientId)
   })
+
+  it('accepts the new planning statuses and rejects unknown statuses', async () => {
+    const created = await service.create(AppointmentEntity.fromDto({
+      patient_id: patientId,
+      date: '2025-06-20',
+      time: '09:00',
+    }))
+
+    for (const status of ['blocked', 'waitlisted', 'postponed', 'rescheduled'] as const) {
+      await service.updateStatus(created.id!, status)
+      const row = await datasource.getInstance()
+        .selectFrom('appointment')
+        .selectAll()
+        .where('id', '=', created.id!)
+        .executeTakeFirst()
+      expect(row!.status).toBe(status)
+    }
+
+    await expect(service.updateStatus(created.id!, 'inconnu' as any))
+      .rejects.toThrow(/Statut de rendez-vous invalide/)
+  })
 })

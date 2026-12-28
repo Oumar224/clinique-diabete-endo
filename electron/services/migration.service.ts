@@ -144,6 +144,7 @@ import * as HopitalDuJour from '../migrations/152-hopital-du-jour'
 import * as RemoveCrLabo from '../migrations/153-remove-cr-labo'
 import * as AddExamRequestRealizedBy from '../migrations/154-add-exam-request-realized-by'
 import * as ExamRequestRemiseMontants from '../migrations/155-exam-request-remise-montants'
+import * as AppointmentStatuses from '../migrations/156-appointment-statuses'
 import * as AddDocumentDeliveryCc from '../migrations/141-add-document-delivery-cc'
 
 export const MIGRATIONS: Record<string, Migration> = {
@@ -293,6 +294,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '153-remove-cr-labo': RemoveCrLabo,
   '154-add-exam-request-realized-by': AddExamRequestRealizedBy,
   '155-exam-request-remise-montants': ExamRequestRemiseMontants,
+  '156-appointment-statuses': AppointmentStatuses,
 }
 
 class StaticMigrationProvider implements MigrationProvider {
