@@ -10,7 +10,7 @@ export class AppointmentEntity {
   @SchemaField() date?: string
   @SchemaField() time?: string
   @SchemaField() motif?: string
-  @SchemaField() status?: 'confirmed' | 'pending' | 'cancelled' | 'done'
+  @SchemaField() status?: 'confirmed' | 'pending' | 'cancelled' | 'done' | 'blocked' | 'waitlisted' | 'postponed' | 'rescheduled'
   @SchemaField() medecin_id?: number
   @SchemaField() medecin_name?: string
   @SchemaField() service_id?: number

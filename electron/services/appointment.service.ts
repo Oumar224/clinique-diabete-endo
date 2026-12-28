@@ -9,6 +9,11 @@ import { validateForeignKeys } from './utils/fk-validator'
 import { entityEventBus } from '../automerge/event-bus'
 import { notifyInternalAlert } from '../utils/notify-internal'
 
+const APPOINTMENT_STATUSES = new Set([
+  'confirmed', 'pending', 'cancelled', 'done',
+  'blocked', 'waitlisted', 'postponed', 'rescheduled',
+])
+
 @singleton()
 export class AppointmentService {
   public db: Kysely<DB>
@@ -253,6 +258,9 @@ export class AppointmentService {
   }
 
   async create(entity: AppointmentEntity): Promise<AppointmentDto> {
+    if (entity.status !== undefined && !APPOINTMENT_STATUSES.has(entity.status)) {
+      throw new Error(`Statut de rendez-vous invalide: ${String(entity.status)}`)
+    }
     // Validate foreign keys before insert
     const fkChecks = [
       { table: 'patient', column: 'patient_id', value: entity.patient_id },
@@ -295,6 +303,9 @@ export class AppointmentService {
   }
 
   async update(id: number, entity: Partial<AppointmentEntity>): Promise<AppointmentDto> {
+    if (entity.status !== undefined && !APPOINTMENT_STATUSES.has(entity.status)) {
+      throw new Error(`Statut de rendez-vous invalide: ${String(entity.status)}`)
+    }
     // Validate foreign keys before update
     const fkChecks = [
       { table: 'user', column: 'medecin_id', value: entity.medecin_id },
@@ -343,6 +354,9 @@ export class AppointmentService {
   }
 
   async updateStatus(id: number, status: AppointmentEntity['status']): Promise<void> {
+    if (!status || !APPOINTMENT_STATUSES.has(status)) {
+      throw new Error(`Statut de rendez-vous invalide: ${String(status)}`)
+    }
     await this.db
       .updateTable('appointment')
       .set({ status })
