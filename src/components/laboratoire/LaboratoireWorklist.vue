@@ -232,7 +232,7 @@
         </el-table-column>
         <el-table-column
           label="Actions"
-          width="300"
+          width="380"
           fixed="right"
         >
           <template #default="{ row }">
@@ -271,6 +271,24 @@
               @click="emit('annuler', row)"
             >
               Annuler
+            </el-button>
+            <el-button
+              v-if="row.statut === 'realise'"
+              link
+              type="primary"
+              size="small"
+              @click="emit('visualiser', row)"
+            >
+              Visualiser
+            </el-button>
+            <el-button
+              v-if="row.statut === 'realise'"
+              link
+              type="success"
+              size="small"
+              @click="emit('telecharger', row)"
+            >
+              Télécharger
             </el-button>
             <el-button
               link
@@ -327,6 +345,8 @@ const emit = defineEmits<{
   detail: [row: LaboDemande]
   prelever: [row: LaboDemande]
   resultats: [row: LaboDemande]
+  visualiser: [row: LaboDemande]
+  telecharger: [row: LaboDemande]
   payer: [row: LaboDemande]
   annuler: [row: LaboDemande]
   recu: [row: LaboDemande]

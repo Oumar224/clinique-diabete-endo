@@ -151,6 +151,7 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { Plus, Search, Edit, Delete, CircleCheck, CircleClose } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useMedicalServices, type ServiceDto } from '@/composables/useMedicalServices'
@@ -198,8 +199,18 @@ const filteredServices = computed(() => {
 })
 
 const paginatedServices = computed(() => {
-  const start = (paginator.currPage - 1) * paginator.pageSize
+  const page = clampPage(paginator.currPage, filteredServices.value.length, paginator.pageSize)
+  const start = (page - 1) * paginator.pageSize
   return filteredServices.value.slice(start, start + paginator.pageSize)
+})
+
+watch(() => paginator.pageSize, () => {
+  paginator.currPage = 1
+})
+
+watch([() => filteredServices.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, filteredServices.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 watch(filteredServices, () => {

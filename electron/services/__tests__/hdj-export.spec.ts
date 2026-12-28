@@ -58,7 +58,7 @@ describe('generateHdjHtml — fiche pratique HDJ', () => {
     const html = generateHdjHtml({ formData, patient, hospital, logo: null, signedByName: 'Dr Test', signedAt: '2026-12-26T10:00:00.000Z' })
 
     expect(html).not.toContain('class="cde-cover"')
-    expect(html).toContain('Fiche pratique HDJ')
+    expect(html).toContain('Hôpital Du Jour')
     expect(html).toContain('DOE John')
     expect(html).toContain('Autres — Suivi spécial')
     expect(html).toContain('Plaintes du jour')

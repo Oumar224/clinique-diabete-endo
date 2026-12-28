@@ -445,7 +445,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { Plus, Printer, Search, Money, Download, Ticket, Edit } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { invoices, fetchInvoices, fetchInvoiceStats, getInvoice } from '@/composables/useInvoices'
@@ -506,8 +507,18 @@ const filteredList = computed<FactureRow[]>(() =>
 )
 
 const paginatedList = computed(() => {
-  const start = (paginator.currPage - 1) * paginator.pageSize
+  const page = clampPage(paginator.currPage, filteredList.value.length, paginator.pageSize)
+  const start = (page - 1) * paginator.pageSize
   return filteredList.value.slice(start, start + paginator.pageSize)
+})
+
+watch(() => paginator.pageSize, () => {
+  paginator.currPage = 1
+})
+
+watch([() => filteredList.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, filteredList.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 async function refresh() {

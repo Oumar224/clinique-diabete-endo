@@ -98,7 +98,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { Plus, Search, Edit, Delete } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useSpecialties, type SpecialtyDto } from '@/composables/useSpecialties'
@@ -130,8 +131,18 @@ const filteredList = computed(() => {
 })
 
 const paginatedList = computed(() => {
-  const start = (paginator.currPage - 1) * paginator.pageSize
+  const page = clampPage(paginator.currPage, filteredList.value.length, paginator.pageSize)
+  const start = (page - 1) * paginator.pageSize
   return filteredList.value.slice(start, start + paginator.pageSize)
+})
+
+watch(() => paginator.pageSize, () => {
+  paginator.currPage = 1
+})
+
+watch([() => filteredList.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, filteredList.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 function onSearch() {

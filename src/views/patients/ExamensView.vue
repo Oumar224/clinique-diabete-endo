@@ -90,7 +90,7 @@
             <span class="cde-badge" :class="statutBadgeClass(row.statut)">{{ statutLabel(row.statut) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="Actions" width="320" fixed="right">
+        <el-table-column label="Actions" width="480" fixed="right">
           <template #default="{ row }">
             <el-button
               type="primary"
@@ -112,6 +112,22 @@
               @click.stop="onRealize(row)"
             >
               Réaliser
+            </el-button>
+            <el-button
+              v-if="canViewLaboResult(row)"
+              type="primary"
+              size="small"
+              plain
+              @click.stop="onVisualiserResultat(row)"
+            >
+              Visualiser
+            </el-button>
+            <el-button
+              v-if="canViewLaboResult(row)"
+              size="small"
+              @click.stop="onTelechargerResultat(row)"
+            >
+              Télécharger
             </el-button>
             <el-button size="small" @click.stop="onEditRequest(row)">Modifier</el-button>
             <el-popconfirm
@@ -336,6 +352,8 @@
       :title="avisTitle"
       @realized="onValidationComplete"
     />
+
+    <ResultatLaboDialog ref="resultatLaboRef" />
   </div>
 </template>
 
@@ -357,7 +375,9 @@ import ExamRequestDetailDialog from '@/components/patients/ExamRequestDetailDial
 import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
 import AvisResultDialog from '@/components/patients/AvisResultDialog.vue'
+import ResultatLaboDialog from '@/components/common/ResultatLaboDialog.vue'
 import RichTextEditor from '@/components/patients/RichTextEditor.vue'
+import { ipcInvoke } from '@/utils/ipc'
 import { isRichTextEmpty } from '@/utils/rich-text'
 import { formatDate, formatDateTime } from '@/utils/date'
 
@@ -746,6 +766,26 @@ function onRealize(row: ExamRequestDto) {
 async function onValidationComplete() {
   if (activePatient.value) {
     await fetchRequests(activePatient.value.id)
+  }
+}
+
+const resultatLaboRef = ref<InstanceType<typeof ResultatLaboDialog> | null>(null)
+
+function canViewLaboResult(row: ExamRequestDto): boolean {
+  return row.type === 'laboratoire' && row.statut === 'realise' && row.id != null
+}
+
+function onVisualiserResultat(row: ExamRequestDto): void {
+  if (row.id != null) resultatLaboRef.value?.open(row.id)
+}
+
+async function onTelechargerResultat(row: ExamRequestDto): Promise<void> {
+  if (row.id == null) return
+  try {
+    const saved = await ipcInvoke<string>('export:labo-resultat-pdf', { id: row.id })
+    ElMessage.success(`Fichier enregistré : ${saved}`)
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Téléchargement impossible')
   }
 }
 
