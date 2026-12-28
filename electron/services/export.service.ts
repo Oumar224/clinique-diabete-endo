@@ -19,6 +19,8 @@ import { AdministrativeDocumentService } from './administrative-document.service
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
 import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateHdjHtml, generateClinicalDocumentHtml, generateProtocoleInsulineHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateLaboResultatHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
+import { generateFicheReferenceHtml, generateLettreBilanHtml, generateLettreDemandeAvisHtml, generateOrdoGroupesHtml, generateOrdoSortieHtml } from '../blank-form-templates'
+import { ExamResultService } from './exam-result.service'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -163,6 +165,7 @@ export class ExportService {
     @inject(DispensationService, { isOptional: true }) private dispensationService?: DispensationService,
     @inject(LaboratoireStockService, { isOptional: true }) private laboratoireStockService?: LaboratoireStockService,
     @inject(AdministrativeDocumentService, { isOptional: true }) private administrativeDocumentService?: AdministrativeDocumentService,
+    @inject(ExamResultService, { isOptional: true }) private examResultService?: ExamResultService,
   ) {}
 
   async exportUsersListPdf(_filters?: any): Promise<string> {
@@ -843,6 +846,28 @@ export class ExportService {
       return { html, isCrh: false }
     }
 
+    const blankFormCode = doc.documentTypeCode
+    if (blankFormCode && ['fiche-reference-patient', 'lettre-bilan-oph-cardio', 'lettre-demande-avis', 'ordo-groupes', 'ordo-sortie'].includes(blankFormCode)) {
+      const formData = doc.formData ? JSON.parse(doc.formData) : {}
+      const pid = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
+      const { patient } = await this.patientExportService.enrich(pid)
+      const base = { formData, patient, createdAt: doc.createdAt, signedAt: doc.signedAt }
+      let html: string
+      if (blankFormCode === 'fiche-reference-patient') {
+        html = generateFicheReferenceHtml(base)
+      } else if (blankFormCode === 'lettre-bilan-oph-cardio') {
+        const bio = await this.getLatestHbA1cForPatient(pid)
+        html = generateLettreBilanHtml({ ...base, ...bio })
+      } else if (blankFormCode === 'lettre-demande-avis') {
+        html = generateLettreDemandeAvisHtml(base)
+      } else if (blankFormCode === 'ordo-groupes') {
+        html = generateOrdoGroupesHtml(base)
+      } else {
+        html = generateOrdoSortieHtml(base)
+      }
+      return { html, isCrh: false }
+    }
+
     const route = doc.documentTypeCode ? CLINICAL_EXPORT_ROUTES[doc.documentTypeCode] : undefined
     if (route) {
       // Dériver les options d'affichage depuis le schéma formSchema (hiddenTabs)
@@ -939,6 +964,40 @@ export class ExportService {
     const contact = { id: contactId ?? null }
     const html = generateCrhDiabeteHtml(formDataOverride, patient, contact, hospital as any, logo, undefined, undefined, options, undefined, this.buildOrdonnanceFromFormData(formDataOverride) ?? await this.buildOrdonnanceData(patientId, formDataOverride.admission?.dateEntree))
     return { html, patient }
+  }
+
+  /** Dernier résultat HbA1c du patient (lettre bilan, donnée récupérée hors formulaire). */
+  private async getLatestHbA1cForPatient(patientId: number): Promise<{ hba1c: string | number | null; dateRealisee: string | null }> {
+    if (!this.examResultService) return { hba1c: null, dateRealisee: null }
+    try {
+      const rows = await this.examResultService.listByPatient(patientId)
+      const normName = (name: string): string => String(name ?? '')
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[\s_]+/g, '')
+      const isHbA1c = (name: string): boolean => {
+        const n = normName(name)
+        return /^hba1c$/.test(n) || n.includes('hba1c') || n.includes('hemoglobineglyquee')
+      }
+      const dateKey = (row: any): number => {
+        const raw = row.validated_at || row.filled_at || row.request_date || row.created_at || ''
+        const d = new Date(String(raw).replace(' ', 'T'))
+        return Number.isNaN(d.getTime()) ? 0 : d.getTime()
+      }
+      const latest = rows
+        .filter(row => isHbA1c(row.parameter_name ?? '') && row.value != null && String(row.value).trim() !== '')
+        .sort((a, b) => dateKey(b) - dateKey(a))[0]
+      if (!latest) return { hba1c: null, dateRealisee: null }
+      const rawDate = latest.request_date || latest.validated_at || latest.filled_at || latest.created_at
+      return {
+        hba1c: latest.value ?? null,
+        dateRealisee: rawDate ? String(rawDate).slice(0, 10) : null,
+      }
+    } catch {
+      return { hba1c: null, dateRealisee: null }
+    }
   }
 
   private async buildHdjHtml(documentId?: string | null, formDataOverride?: Record<string, any>, patientId?: number | null): Promise<{ html: string; patient: PatientDto }> {

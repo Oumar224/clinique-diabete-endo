@@ -146,6 +146,7 @@ import * as AddExamRequestRealizedBy from '../migrations/154-add-exam-request-re
 import * as ExamRequestRemiseMontants from '../migrations/155-exam-request-remise-montants'
 import * as AppointmentStatuses from '../migrations/156-appointment-statuses'
 import * as DocumentAttachmentSize from '../migrations/157-document-attachment-size'
+import * as CleanStaticRecoverableFormFields from '../migrations/158-clean-static-recoverable-form-fields'
 import * as AddDocumentDeliveryCc from '../migrations/141-add-document-delivery-cc'
 
 export const MIGRATIONS: Record<string, Migration> = {
@@ -297,6 +298,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '155-exam-request-remise-montants': ExamRequestRemiseMontants,
   '156-appointment-statuses': AppointmentStatuses,
   '157-document-attachment-size': DocumentAttachmentSize,
+  '158-clean-static-recoverable-form-fields': CleanStaticRecoverableFormFields,
 }
 
 class StaticMigrationProvider implements MigrationProvider {
