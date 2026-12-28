@@ -491,7 +491,7 @@
 import { ref, computed, watch, inject, nextTick, type Ref } from 'vue'
 import { Plus, ArrowDown, Delete, Edit, Clock, TrendCharts } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import type { BilanInitialData } from '@/types/crh-diabete'
+import { createDefaultFormData, type BilanInitialData } from '@/types/crh-diabete'
 import { useCrhDiabeteCalculations } from '@/composables/useCrhDiabeteCalculations'
 import { getVitalSignsItemsList, saveVitalSignsItem, deleteVitalSignsItem, type VitalSignsItemRecord } from '@/composables/useVitalSigns'
 import { isRichTextEmpty } from '@/utils/rich-text'
@@ -512,8 +512,21 @@ const props = defineProps<{
   readonly?: boolean
 }>()
 
-if (!props.data.examenPhysique) (props.data as any).examenPhysique = {}
-if (!Array.isArray((props.data as any).vitalSignsHistory)) (props.data as any).vitalSignsHistory = []
+const defaultBilan = createDefaultFormData().bilanInitial
+const rawBilan = props.data as unknown as Record<string, any>
+if (!rawBilan.examenPhysique || typeof rawBilan.examenPhysique !== 'object' || Array.isArray(rawBilan.examenPhysique)) {
+  rawBilan.examenPhysique = { ...defaultBilan.examenPhysique }
+} else {
+  rawBilan.examenPhysique = { ...defaultBilan.examenPhysique, ...rawBilan.examenPhysique }
+}
+if (!rawBilan.glasgow || typeof rawBilan.glasgow !== 'object' || Array.isArray(rawBilan.glasgow)) {
+  rawBilan.glasgow = { ...defaultBilan.glasgow }
+} else {
+  rawBilan.glasgow = { ...defaultBilan.glasgow, ...rawBilan.glasgow }
+}
+for (const key of ['vitalSignsHistory', 'glasgowHistory', 'douleurHistory'] as const) {
+  if (!Array.isArray(rawBilan[key])) rawBilan[key] = []
+}
 
 const emit = defineEmits<{
   change: []
