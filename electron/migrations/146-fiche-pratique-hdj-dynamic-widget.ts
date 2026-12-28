@@ -1,7 +1,7 @@
 import { type Kysely, sql } from 'kysely'
 
 /**
- * Migration 146 — Fiche pratique HDJ : formulaire dynamique dédié (widget standalone).
+ * Migration 146 — Hôpital Du Jour : formulaire dynamique dédié (widget standalone).
  *
  * Le schéma legacy plat de `fiche-pratique-hdj` est remplacé par un schéma v2
  * qui délègue tout le rendu/logiciel au composant FichePratiqueHdjForm
@@ -14,10 +14,10 @@ const HDJ_FORM_SCHEMA = {
   tabs: [
     {
       key: 'fichePratiqueHdj',
-      title: 'Fiche pratique HDJ',
+      title: 'Hôpital Du Jour',
       sections: [{
         key: 'fichePratiqueHdjSection',
-        title: 'Fiche pratique HDJ',
+        title: 'Hôpital Du Jour',
         widget: 'FichePratiqueHdjForm',
         fields: [],
       }],

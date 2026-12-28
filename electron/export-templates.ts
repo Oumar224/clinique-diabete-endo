@@ -4629,7 +4629,7 @@ export function generateHdjHtml(params: {
   s.push(buildProfessionalPdfCss())
   s.push('</style></head><body><div class="hdj-page">')
   s.push(clinicalDocumentHeaderHtml(hospital, params.logo ?? null, patient))
-  s.push('<div class="hdj-title-block"><div class="hdj-title">Fiche pratique HDJ</div><div class="hdj-subtitle">Édité le ' + esc(printDate) + ' à ' + esc(printTime) + '</div></div>')
+  s.push('<div class="hdj-title-block"><div class="hdj-title">Hôpital Du Jour</div><div class="hdj-subtitle">Édité le ' + esc(printDate) + ' à ' + esc(printTime) + '</div></div>')
   s.push(block('Informations générales', generalRows))
   s.push(zonesHtml)
   s.push(block('Section A — Holter glycémique', glycemieHtml))
