@@ -138,6 +138,7 @@ import * as ProtocoleInsulineUpdates from '../migrations/144-protocole-insuline-
 import * as OrdonnanceLibreConsignesField from '../migrations/145-ordonnance-libre-consignes-field'
 import * as FichePratiqueHdjDynamicWidget from '../migrations/146-fiche-pratique-hdj-dynamic-widget'
 import * as UnifyProtocoleInsuline from '../migrations/149-unify-protocole-insuline'
+import * as BlankDocumentsConsultationHospitalisation from '../migrations/150-blank-documents-consultation-hospitalisation'
 import * as AddDocumentDeliveryCc from '../migrations/141-add-document-delivery-cc'
 
 export const MIGRATIONS: Record<string, Migration> = {
@@ -281,6 +282,7 @@ export const MIGRATIONS: Record<string, Migration> = {
   '145-ordonnance-libre-consignes-field': OrdonnanceLibreConsignesField,
   '146-fiche-pratique-hdj-dynamic-widget': FichePratiqueHdjDynamicWidget,
   '149-unify-protocole-insuline': UnifyProtocoleInsuline,
+  '150-blank-documents-consultation-hospitalisation': BlankDocumentsConsultationHospitalisation,
 }
 
 class StaticMigrationProvider implements MigrationProvider {
