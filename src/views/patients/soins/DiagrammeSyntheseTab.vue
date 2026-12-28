@@ -106,7 +106,7 @@
           <div class="cde-table-card">
             <div class="cde-table-wrap">
               <el-table
-                :data="meds"
+                :data="paginatedMeds"
                 size="small"
                 style="width:100%"
                 empty-text="Aucune administration validée sur cette période"
@@ -119,6 +119,16 @@
                 <el-table-column prop="validePar" label="Validé par" width="140" sortable />
                 <el-table-column prop="valideA" label="Validé à" width="80" />
               </el-table>
+            </div>
+            <div class="cde-footer">
+              <span class="cde-muted">{{ meds.length }} administration(s)</span>
+              <el-pagination
+                v-model:current-page="page"
+                v-model:page-size="pageSize"
+                layout="sizes, prev, pager, next"
+                :page-sizes="pageSizes"
+                :total="total"
+              />
             </div>
           </div>
         </div>
@@ -143,6 +153,7 @@ import {
 } from 'chart.js'
 import { getVitalSignsList, getVitalSignsItemsList } from '@/composables/useVitalSigns'
 import { getValidesPlanSoins, type ValideRecord } from '@/composables/usePlanSoins'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler)
 
@@ -538,6 +549,17 @@ const meds = computed(() => {
     valideA: v.valideA || '—',
   }))
 })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedMeds,
+  resetPage,
+} = useTablePagination(meds)
+
+watch([selectedIndicator, dateRange], resetPage)
 </script>
 
 <style scoped>

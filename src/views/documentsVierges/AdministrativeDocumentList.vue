@@ -2,7 +2,7 @@
   <div class="cde-admin-doc-list">
     <div class="cde-table-card cde-admin-doc-list__table-card">
       <el-table
-        :data="documents"
+        :data="paginatedDocuments"
         class="cde-admin-doc-list__table"
         style="width:100%"
         size="small"
@@ -69,19 +69,39 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ documents.length }} document(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { watch } from 'vue'
 import type { AdministrativeDocumentDTO } from '@/composables/useAdministrativeDocuments'
+import { useTablePagination } from '@/composables/useTablePagination'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   documents: AdministrativeDocumentDTO[]
   loading?: boolean
 }>(), {
   loading: false,
 })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedDocuments,
+  resetPage,
+} = useTablePagination(() => props.documents)
+
+watch(() => props.documents, resetPage)
 
 const emit = defineEmits<{
   open: [doc: AdministrativeDocumentDTO]

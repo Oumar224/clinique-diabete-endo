@@ -84,7 +84,7 @@
     <!-- Documents table (toujours visible, même vide) -->
     <div class="cde-table-card dossier-clinic-view__table-card">
       <el-table
-        :data="filteredDocuments"
+        :data="paginatedDocuments"
         class="dossier-clinic-view__table"
         style="width:100%"
         size="small"
@@ -203,6 +203,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ filteredDocuments.length }} document(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <!-- Popup de sélection du type de document -->
@@ -351,6 +358,7 @@ import {
 import { useUsers, getUserDisplayName } from '@/composables/useUsers'
 import ClinicalDocForm from '@/components/patients/ClinicalDocForm.vue'
 import ImportDocumentDialog from '@/components/patients/ImportDocumentDialog.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
 
 
@@ -492,6 +500,17 @@ const filteredDocuments = computed(() => {
 
   return result
 })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedDocuments,
+  resetPage,
+} = useTablePagination(filteredDocuments)
+
+watch([filterSource, filterTypeId, filterDateRange], resetPage)
 
 const filteredByContactTypes = computed(() => {
   const ct = activeContact.value?.contact_type

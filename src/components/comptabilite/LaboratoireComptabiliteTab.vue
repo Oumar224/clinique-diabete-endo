@@ -157,7 +157,7 @@
       </div>
       <div class="cde-table-wrap">
         <el-table
-          :data="synthese?.topExamens ?? []"
+          :data="paginatedTopExamens"
           size="small"
           style="width: 100%"
           aria-label="Examens de laboratoire les plus facturés"
@@ -195,6 +195,16 @@
           </template>
         </el-table>
       </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ (synthese?.topExamens ?? []).length }} examen(s)</span>
+        <el-pagination
+          v-model:current-page="topExamensPage"
+          v-model:page-size="topExamensPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="topExamensPageSizes"
+          :total="topExamensTotal"
+        />
+      </div>
     </section>
 
     <section class="cde-section">
@@ -206,7 +216,7 @@
       </div>
       <div class="cde-table-wrap">
         <el-table
-          :data="synthese?.paiements ?? []"
+          :data="paginatedPaiements"
           size="small"
           style="width: 100%"
           aria-label="Paiements laboratoire de la période"
@@ -271,6 +281,16 @@
           </template>
         </el-table>
       </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ (synthese?.paiements ?? []).length }} paiement(s)</span>
+        <el-pagination
+          v-model:current-page="paiementsPage"
+          v-model:page-size="paiementsPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="paiementsPageSizes"
+          :total="paiementsTotal"
+        />
+      </div>
     </section>
 
     <section class="cde-section">
@@ -282,7 +302,7 @@
       </div>
       <div class="cde-table-wrap">
         <el-table
-          :data="synthese?.impayes ?? []"
+          :data="paginatedImpayes"
           size="small"
           style="width: 100%"
           aria-label="Demandes de laboratoire restant à encaisser"
@@ -376,6 +396,16 @@
           </template>
         </el-table>
       </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ (synthese?.impayes ?? []).length }} créance(s)</span>
+        <el-pagination
+          v-model:current-page="impayesPage"
+          v-model:page-size="impayesPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="impayesPageSizes"
+          :total="impayesTotal"
+        />
+      </div>
     </section>
 
     <el-dialog
@@ -454,10 +484,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { useCurrency } from '@/currency/useCurrency'
+import { useTablePagination } from '@/composables/useTablePagination'
 import { formatMontant } from '@/components/comptabilite/format'
 import {
   LABO_MODE_PAIEMENT_LABEL,
@@ -486,6 +517,39 @@ const paiementForm = reactive({
 })
 
 const modes = computed(() => synthese.value?.parMode ?? [])
+
+const {
+  page: topExamensPage,
+  pageSize: topExamensPageSize,
+  pageSizes: topExamensPageSizes,
+  total: topExamensTotal,
+  paginated: paginatedTopExamens,
+  resetPage: resetTopExamensPage,
+} = useTablePagination(() => synthese.value?.topExamens ?? [])
+
+const {
+  page: paiementsPage,
+  pageSize: paiementsPageSize,
+  pageSizes: paiementsPageSizes,
+  total: paiementsTotal,
+  paginated: paginatedPaiements,
+  resetPage: resetPaiementsPage,
+} = useTablePagination(() => synthese.value?.paiements ?? [])
+
+const {
+  page: impayesPage,
+  pageSize: impayesPageSize,
+  pageSizes: impayesPageSizes,
+  total: impayesTotal,
+  paginated: paginatedImpayes,
+  resetPage: resetImpayesPage,
+} = useTablePagination(() => synthese.value?.impayes ?? [])
+
+watch([dateDebut, dateFin], () => {
+  resetTopExamensPage()
+  resetPaiementsPage()
+  resetImpayesPage()
+})
 
 function pad2(value: number): string {
   return String(value).padStart(2, '0')

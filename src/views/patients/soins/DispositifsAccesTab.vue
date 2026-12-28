@@ -8,7 +8,7 @@
 
     <div class="cde-table-card">
       <div class="cde-table-wrap">
-        <el-table :data="dispositifs" size="small" style="width:100%" v-loading="dispositifsLoading">
+        <el-table :data="paginatedDispositifs" size="small" style="width:100%" v-loading="dispositifsLoading">
           <el-table-column prop="datePose" label="Date de pose" width="130" />
           <el-table-column prop="type" label="Type d'accès" />
           <el-table-column prop="aspect" label="Aspect" width="130">
@@ -31,6 +31,17 @@
       </div>
     </div>
 
+    <div class="cde-footer">
+      <span class="cde-muted">{{ dispositifs.length }} dispositif(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
+    </div>
+
   </div>
 </template>
 
@@ -40,6 +51,7 @@ import { useRoute } from 'vue-router'
 import { Plus, Edit, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useDispositifs } from '@/composables/useDispositifs'
+import { useTablePagination } from '@/composables/useTablePagination'
 import type { Dispositif } from '@/types/soins'
 
 const route = useRoute()
@@ -50,6 +62,13 @@ const patientId = computed<number | null>(() => {
 })
 
 const { dispositifs, loading: dispositifsLoading, fetchDispositifs, addDispositif, removeDispositif } = useDispositifs()
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedDispositifs,
+} = useTablePagination(dispositifs)
 
 async function loadDispositifs() {
   const pid = patientId.value

@@ -85,7 +85,7 @@
       </div>
 
       <el-table
-        :data="categories"
+        :data="paginatedCategories"
         size="small"
         border
         style="width: 100%"
@@ -157,6 +157,16 @@
           </template>
         </el-table-column>
       </el-table>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ categories.length }} catégorie(s)</span>
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="pageSizes"
+          :total="total"
+        />
+      </div>
     </div>
 
     <template #footer>
@@ -168,12 +178,13 @@
 </template>
 
 <script setup lang="ts">
-import { reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useDepenses } from '@/composables/useDepenses'
 import type { DepenseCategorie } from '@/composables/useDepenses'
+import { useTablePagination } from '@/composables/useTablePagination'
 
-defineProps<{ categories: DepenseCategorie[] }>()
+const props = defineProps<{ categories: DepenseCategorie[] }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const { createCategorie, updateCategorie, deleteCategorie } = useDepenses()
@@ -182,6 +193,17 @@ const visible = ref(false)
 const saving = ref(false)
 const formError = ref('')
 const editingId = ref<number | null>(null)
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedCategories,
+  resetPage,
+} = useTablePagination(() => props.categories)
+
+watch(() => props.categories, resetPage)
 
 const form = reactive({
   nom: '',
@@ -192,6 +214,7 @@ const form = reactive({
 
 function open() {
   resetForm()
+  resetPage()
   visible.value = true
 }
 

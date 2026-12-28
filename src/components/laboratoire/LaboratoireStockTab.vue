@@ -55,7 +55,7 @@
     </div>
 
     <div class="cde-table-wrap">
-      <el-table :data="articles" v-loading="loading" size="small" style="width: 100%" aria-label="Articles de laboratoire">
+      <el-table :data="paginatedArticles" v-loading="loading" size="small" style="width: 100%" aria-label="Articles de laboratoire">
         <el-table-column label="Code" width="110">
           <template #default="{ row }">{{ row.code || '—' }}</template>
         </el-table-column>
@@ -96,6 +96,17 @@
           <el-empty description="Aucun article de laboratoire" :image-size="70" />
         </template>
       </el-table>
+    </div>
+
+    <div class="cde-footer">
+      <span class="cde-muted">{{ articles.length }} article(s)</span>
+      <el-pagination
+        v-model:current-page="articlesPage"
+        v-model:page-size="articlesPageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="articlesPageSizes"
+        :total="articlesTotal"
+      />
     </div>
 
     <!-- Article form -->
@@ -217,7 +228,7 @@
 
     <!-- Mouvements -->
     <el-dialog v-model="mouvementsDialog" title="Mouvements de stock" width="820px">
-      <el-table :data="mouvements" size="small" style="width: 100%">
+      <el-table :data="paginatedMouvements" size="small" style="width: 100%">
         <el-table-column label="Date" width="160">
           <template #default="{ row }">{{ row.createdAt || '—' }}</template>
         </el-table-column>
@@ -235,12 +246,22 @@
         <el-table-column prop="motif" label="Motif / référence" min-width="180" />
         <template #empty><el-empty description="Aucun mouvement" :image-size="60" /></template>
       </el-table>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ mouvements.length }} mouvement(s)</span>
+        <el-pagination
+          v-model:current-page="mouvementsPage"
+          v-model:page-size="mouvementsPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="mouvementsPageSizes"
+          :total="mouvementsTotal"
+        />
+      </div>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Download, List, Plus, Search, Upload } from '@element-plus/icons-vue'
 import {
@@ -251,6 +272,7 @@ import {
 } from '@/composables/useLaboratoireStock'
 import { useFournisseurs } from '@/composables/useFournisseurs'
 import { useAuth } from '@/composables/useAuth'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const {
   articles, mouvements, alertes, stats, loading,
@@ -264,6 +286,26 @@ const { user } = useAuth()
 const search = ref('')
 const categorie = ref<string>('')
 const saving = ref(false)
+
+const {
+  page: articlesPage,
+  pageSize: articlesPageSize,
+  pageSizes: articlesPageSizes,
+  total: articlesTotal,
+  paginated: paginatedArticles,
+  resetPage: resetArticlesPage,
+} = useTablePagination(articles)
+
+const {
+  page: mouvementsPage,
+  pageSize: mouvementsPageSize,
+  pageSizes: mouvementsPageSizes,
+  total: mouvementsTotal,
+  paginated: paginatedMouvements,
+  resetPage: resetMouvementsPage,
+} = useTablePagination(mouvements)
+
+watch([search, categorie], resetArticlesPage)
 
 function reloadArticles(): void {
   fetchArticles({
@@ -417,6 +459,7 @@ async function submitSortie(): Promise<void> {
 // ─── Mouvements ────────────────────────────────────────────────
 const mouvementsDialog = ref(false)
 async function openMouvements(): Promise<void> {
+  resetMouvementsPage()
   mouvementsDialog.value = true
   await fetchMouvements({ limit: 300 })
 }

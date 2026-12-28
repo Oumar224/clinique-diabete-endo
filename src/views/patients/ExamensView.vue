@@ -57,7 +57,7 @@
 
     <div class="cde-table-card">
       <el-table
-        :data="filteredRequests"
+        :data="paginatedRequests"
         size="small"
         class="examens-view__table"
         @row-click="openDetailDialog"
@@ -152,6 +152,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ filteredRequests.length }} demande(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <el-dialog v-model="createDialogVisible" title="Nouvelle demande" width="620px" :close-on-click-modal="false" @closed="onCreateDialogClosed">
@@ -375,6 +382,7 @@ import ExamRequestDetailDialog from '@/components/patients/ExamRequestDetailDial
 import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
 import AvisResultDialog from '@/components/patients/AvisResultDialog.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 import ResultatLaboDialog from '@/components/common/ResultatLaboDialog.vue'
 import RichTextEditor from '@/components/patients/RichTextEditor.vue'
 import { ipcInvoke } from '@/utils/ipc'
@@ -620,6 +628,17 @@ const filteredRequests = computed(() => {
     return true
   })
 })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedRequests,
+  resetPage,
+} = useTablePagination(filteredRequests)
+
+watch([dateRange, typeFilter, statutFilter], resetPage)
 
 function canRealize(row: ExamRequestDto): boolean {
   return row.statut !== 'realise' && row.statut !== 'annule'

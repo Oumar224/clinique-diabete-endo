@@ -99,7 +99,7 @@
     <div class="cde-table-wrap">
       <el-table
         v-loading="loading"
-        :data="rows"
+        :data="paginatedRows"
         size="small"
         style="width: 100%"
         aria-label="Demandes du laboratoire"
@@ -314,10 +314,22 @@
         </template>
       </el-table>
     </div>
+
+    <div class="cde-footer">
+      <span class="cde-muted">{{ rows.length }} demande(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
+import { watch } from 'vue'
 import { Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
   LABO_PAIEMENT_LABEL,
@@ -327,8 +339,9 @@ import {
   type LaboStatut,
   type LaboStatutPaiement,
 } from '@/composables/useLaboratoire'
+import { useTablePagination } from '@/composables/useTablePagination'
 
-defineProps<{
+const props = defineProps<{
   rows: LaboDemande[]
   loading: boolean
   canCashier: boolean
@@ -338,6 +351,17 @@ const search = defineModel<string>('search', { required: true })
 const statut = defineModel<LaboStatut | 'tous'>('statut', { required: true })
 const priorite = defineModel<'' | 'normale' | 'urgente'>('priorite', { required: true })
 const origine = defineModel<'toutes' | 'interne' | 'externe'>('origine', { required: true })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedRows,
+  resetPage,
+} = useTablePagination(() => props.rows)
+
+watch([search, statut, priorite, origine], resetPage)
 
 const emit = defineEmits<{
   refresh: []
