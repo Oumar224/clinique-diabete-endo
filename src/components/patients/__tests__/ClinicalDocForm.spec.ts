@@ -688,7 +688,7 @@ describe('ClinicalDocForm', () => {
       ...sectionedDocType,
       id: 'dt-hdj',
       code: 'fiche-pratique-hdj',
-      label: 'Fiche pratique HDJ',
+      label: 'Hôpital Du Jour',
       formSchema: [
         { key: 'section_identite', label: 'Informations générales', type: 'static', text: 'Informations générales' },
         { key: 'motif', label: 'Motif', type: 'select' },
@@ -817,7 +817,7 @@ describe('ClinicalDocForm', () => {
     const hdjIdentityType: ClinicalDocumentTypeDTO = {
       id: 'dt-hdj',
       code: 'fiche-pratique-hdj',
-      label: 'Fiche pratique HDJ',
+      label: 'Hôpital Du Jour',
       description: '',
       formSchema: [
         { key: 'section_identite', label: 'Informations générales', type: 'static', text: 'Informations générales' },

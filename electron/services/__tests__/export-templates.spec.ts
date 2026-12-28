@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { generateCrhDiabeteHtml, generateOrdonnanceHtml, generatePatientProfileHtml } from '../../export-templates'
+import { generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateOrdonnanceHtml, generatePatientProfileHtml } from '../../export-templates'
 
 // ─── Test data factories ───────────────────────────────────────────
 
@@ -1522,6 +1522,7 @@ describe('generateCrhDiabeteHtml', () => {
       file_name?: string
       mime_type?: string
       file_size?: number
+      size_percent?: number
       description?: string
       file_data?: string
     }>): string {
@@ -1558,6 +1559,31 @@ describe('generateCrhDiabeteHtml', () => {
       // Section is inserted between the SORTIE section and the SIGNATURES block
       expect(html.indexOf('15. SORTIE')).toBeLessThan(html.indexOf('16. ANNEXE'))
       expect(html.indexOf('16. ANNEXE')).toBeLessThan(html.indexOf('SIGNATURES'))
+    })
+
+    it('applique la taille relative (size_percent) sur les images des gabarits CRH, CRC Obésité et CRC Gesta', () => {
+      const attachments = [{
+        display_name: 'Photo pied.png',
+        file_name: 'photo-pied.png',
+        mime_type: 'image/png',
+        file_size: 1024,
+        size_percent: 50,
+        file_data: IMG_DATA_URI,
+      }]
+      const crh = renderWithAnnexes(attachments)
+      expect(crh).toContain(`<img src="${IMG_DATA_URI}" class="annexe-img" style="width:50%" />`)
+
+      const crcObesite = generateCrcObesiteHtml(
+        createDefaultData(), createDefaultPatient(), createDefaultContact(), createDefaultHospital(),
+        null, undefined, undefined, undefined, attachments,
+      )
+      expect(crcObesite).toContain(`<img src="${IMG_DATA_URI}" class="annexe-img" style="width:50%" />`)
+
+      const crcGesta = generateCrcGestaHtml(
+        createDefaultData(), createDefaultPatient(), createDefaultContact(), createDefaultHospital(),
+        null, undefined, undefined, undefined, attachments,
+      )
+      expect(crcGesta).toContain(`<img src="${IMG_DATA_URI}" class="annexe-img" style="width:50%" />`)
     })
 
     it('renders no name above the image when display_name is empty', () => {

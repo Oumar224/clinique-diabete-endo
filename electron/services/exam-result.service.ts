@@ -158,6 +158,7 @@ export class ExamResultService {
         statut: 'realise',
         validated_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
         realized_at: new Date().toISOString(),
+        realized_by: filledBy,
         updated_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
       })
       .where('id', '=', examRequestId)

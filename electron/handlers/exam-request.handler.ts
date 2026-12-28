@@ -20,14 +20,20 @@ export function registerExamRequestHandlers() {
     return entity ? ExamRequestEntity.toDto(entity) : null
   }, { roles: EXAM_REQUEST_ROLES })
 
-  createHandler('exam-request:create', async (dto: ExamRequestDto) => {
+  createHandler('exam-request:create', async (dto: ExamRequestDto, actor) => {
+    if (!dto.prescripteurId && actor?.userId) dto.prescripteurId = actor.userId
+    if (!dto.createdBy && actor?.userId) dto.createdBy = actor.userId
     const entity = ExamRequestEntity.fromDto(dto)
     const created = await container.resolve(ExamRequestService).create(entity)
     return ExamRequestEntity.toDto(created)
   }, { roles: EXAM_REQUEST_ROLES })
 
-  createHandler('exam-request:update', async (dto: ExamRequestDto) => {
+  createHandler('exam-request:update', async (dto: ExamRequestDto, actor) => {
     const entity = ExamRequestEntity.fromDto(dto)
+    if (dto.statut === 'realise' && entity.realized_by == null && actor?.userId) {
+      const previous = dto.id != null ? await container.resolve(ExamRequestService).getById(dto.id) : null
+      if (!previous?.realized_by) entity.realized_by = actor.userId
+    }
     const updated = await container.resolve(ExamRequestService).update(entity)
     return ExamRequestEntity.toDto(updated)
   }, { roles: EXAM_REQUEST_ROLES })
@@ -50,11 +56,12 @@ export function registerExamRequestHandlers() {
     id: number
     resultat?: string | null
     realizedBy?: number
-  }) => {
+  }, actor) => {
     if (!params.id) throw new Error('id requis')
     const entity = new ExamRequestEntity()
     entity.id = params.id
     entity.resultat = params.resultat ?? undefined
+    entity.realized_by = actor?.userId ?? params.realizedBy
     const updated = await container.resolve(ExamRequestService).realize(entity)
     return ExamRequestEntity.toDto(updated)
   }, { roles: EXAM_REQUEST_ROLES })

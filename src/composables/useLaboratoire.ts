@@ -36,10 +36,18 @@ export interface LaboDemande {
   prelevementPar?: number
   validatedAt?: string | null
   realizedAt?: string | null
+  realizedBy?: number | null
+  realizedByName?: string
+  realisateurId?: number | null
+  realisateurNom?: string
   resultat?: string
   prescripteurId?: number | null
   factureId?: number | null
   montant?: number | null
+  montantBrut?: number | null
+  montantTotal?: number | null
+  montantNet?: number | null
+  remisePct?: number | null
   statutPaiement?: LaboStatutPaiement
   montantPaye?: number
   createdBy?: number | null
@@ -182,10 +190,10 @@ export function useLaboratoire() {
     }
   }
 
-  async function updateMontant(id: number, montant: number): Promise<LaboDemande | null> {
+  async function updateMontant(id: number, montant: number, remisePct?: number): Promise<LaboDemande | null> {
     error.value = null
     try {
-      return await ipcInvoke<LaboDemande>('labo:montant', { id, montant }, { silent: true })
+      return await ipcInvoke<LaboDemande>('labo:montant', { id, montant, remisePct }, { silent: true })
     } catch (e) {
       error.value = (e as Error).message
       return null

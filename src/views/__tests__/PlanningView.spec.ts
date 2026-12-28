@@ -17,6 +17,7 @@ vi.mock('element-plus', () => ({
   ElMessageBox: { confirm: vi.fn(() => Promise.resolve()) },
 }))
 
+import { ElMessageBox } from 'element-plus'
 import PlanningView from '../PlanningView.vue'
 
 const EL_STUBS: Record<string, any> = {
@@ -39,6 +40,8 @@ const EL_STUBS: Record<string, any> = {
 
 describe('PlanningView — vraies données + DnD', () => {
   beforeEach(() => {
+    vi.mocked(ElMessageBox.confirm).mockReset()
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as any)
     mockInvoke.mockReset()
     mockInvoke.mockImplementation(async (channel: string) => {
       if (channel === 'appointments:list') {
@@ -107,6 +110,38 @@ describe('PlanningView — vraies données + DnD', () => {
     expect(upd.length).toBeGreaterThan(0)
     expect(upd[0][1]).toMatchObject({ id: 11, date: day.isoDate, time: '11:00' })
     expect(mockSuccess).toHaveBeenCalled()
+    w.unmount()
+  })
+
+  it('drop annulé ne déplace pas le RDV', async () => {
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce(new Error('cancel'))
+    const w = mount(PlanningView, {
+      global: { stubs: { ...EL_STUBS, AppointmentFormDialog: { template: '<div />' } } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const s: any = w.vm.$.setupState ?? (w.vm as any)
+    const day = s.weekDays[3]
+    s.draggedId = 11
+    await s.onCellDrop(day, 11)
+    expect(mockInvoke.mock.calls.filter(([c]) => c === 'appointments:update')).toHaveLength(0)
+    w.unmount()
+  })
+
+  it('Réaliser passe le RDV en done et recharge la semaine', async () => {
+    const w = mount(PlanningView, {
+      global: { stubs: { ...EL_STUBS, AppointmentFormDialog: { template: '<div />' } } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const s: any = w.vm.$.setupState ?? (w.vm as any)
+    const rdv = s.appointments.find((a: any) => a.id === 11)
+    await s.realiserRdv(rdv)
+    const statusCalls = mockInvoke.mock.calls.filter(([c]) => c === 'appointments:update-status')
+    expect(statusCalls).toHaveLength(1)
+    expect(statusCalls[0][1]).toMatchObject({ id: 11, status: 'done' })
+    expect(s.appointments.some((a: any) => a.id === 11)).toBe(true)
+    expect(mockInvoke.mock.calls.filter(([c]) => c === 'appointments:list').length).toBeGreaterThanOrEqual(2)
     w.unmount()
   })
 })

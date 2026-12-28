@@ -294,8 +294,8 @@ async function handleCreate(docType?: ClinicalDocumentTypeDTO) {
   // Check contact expiration
   if (isContactExpired.value) {
     ElMessageBox.alert(
-      'Ce contact est expiré (plus de 24h). Impossible de créer un nouveau document.',
-      'Contact expiré',
+      'Ce contact est clôturé (tous les documents signés ou clôture manuelle). Impossible de créer un nouveau document.',
+      'Contact clôturé',
       {
         confirmButtonText: 'OK',
         type: 'warning',

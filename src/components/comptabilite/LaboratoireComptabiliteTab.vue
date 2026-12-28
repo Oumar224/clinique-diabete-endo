@@ -56,6 +56,10 @@
         <span class="cde-summary__value summary-card__value">{{ formatCurrency(synthese?.caFacture ?? 0) }}</span>
       </div>
       <div class="cde-summary__item">
+        <span class="cde-summary__label">Remises</span>
+        <span class="cde-summary__value summary-card__value">{{ formatCurrency(synthese?.remises ?? 0) }}</span>
+      </div>
+      <div class="cde-summary__item">
         <span class="cde-summary__label">Encaissé</span>
         <span class="cde-summary__value summary-card__value">{{ formatCurrency(synthese?.encaisse ?? 0) }}</span>
       </div>

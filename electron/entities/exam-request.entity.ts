@@ -36,10 +36,13 @@ export class ExamRequestEntity {
   @SchemaField() prelevement_par?: number
   @SchemaField() validated_at?: string
   @SchemaField() realized_at?: string
+  @SchemaField() realized_by?: number
   @SchemaField() resultat?: string
   @SchemaField() prescripteur_id?: number
   @SchemaField() facture_id?: number
   @SchemaField() montant?: number
+  @SchemaField() montant_brut?: number
+  @SchemaField() remise_pct?: number
   @SchemaField() statut_paiement?: string
   montant_paye?: number
   @SchemaField() created_by?: number
@@ -49,8 +52,14 @@ export class ExamRequestEntity {
   examen_label?: string
   patient_nom?: string
   patient_prenom?: string
+  realized_by_nom?: string
 
   static toDto(entity: ExamRequestEntity): ExamRequestDto {
+    const montantNet = entity.montant != null ? Number(entity.montant) : undefined
+    const montantBrut = entity.montant_brut != null
+      ? Number(entity.montant_brut)
+      : montantNet
+    const remisePct = entity.remise_pct != null ? Number(entity.remise_pct) : 0
     return {
       id: entity.id,
       numero: entity.numero ?? undefined,
@@ -81,10 +90,18 @@ export class ExamRequestEntity {
       prelevementPar: entity.prelevement_par ?? undefined,
       validatedAt: entity.validated_at ?? undefined,
       realizedAt: entity.realized_at ?? undefined,
+      realizedBy: entity.realized_by ?? undefined,
+      realizedByName: entity.realized_by_nom,
+      realisateurId: entity.realized_by ?? undefined,
+      realisateurNom: entity.realized_by_nom,
       resultat: entity.resultat ?? undefined,
       prescripteurId: entity.prescripteur_id ?? undefined,
       factureId: entity.facture_id ?? undefined,
       montant: entity.montant ?? undefined,
+      montantBrut,
+      montantTotal: montantBrut,
+      montantNet,
+      remisePct,
       statutPaiement: (entity.statut_paiement ?? 'non_paye') as ExamRequestDto['statutPaiement'],
       montantPaye: entity.montant_paye != null ? Number(entity.montant_paye) : undefined,
       createdBy: entity.created_by ?? undefined,
@@ -133,10 +150,15 @@ export class ExamRequestEntity {
     if (dto.prelevementPar !== undefined) e.prelevement_par = dto.prelevementPar
     if (dto.validatedAt !== undefined) e.validated_at = dto.validatedAt
     if (dto.realizedAt !== undefined) e.realized_at = dto.realizedAt
+    if (dto.realizedBy !== undefined || dto.realisateurId !== undefined) e.realized_by = dto.realizedBy ?? dto.realisateurId
     if (dto.resultat !== undefined) e.resultat = dto.resultat
     if (dto.prescripteurId !== undefined) e.prescripteur_id = dto.prescripteurId
     if (dto.factureId !== undefined) e.facture_id = dto.factureId
     if (dto.montant !== undefined) e.montant = dto.montant
+    else if (dto.montantNet !== undefined) e.montant = dto.montantNet
+    if (dto.montantBrut !== undefined) e.montant_brut = dto.montantBrut
+    else if (dto.montantTotal !== undefined) e.montant_brut = dto.montantTotal
+    if (dto.remisePct !== undefined) e.remise_pct = dto.remisePct
     if (dto.statutPaiement !== undefined) e.statut_paiement = dto.statutPaiement
     if (dto.createdBy !== undefined) e.created_by = dto.createdBy
     return e

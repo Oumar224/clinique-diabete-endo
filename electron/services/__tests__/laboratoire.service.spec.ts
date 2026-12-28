@@ -789,4 +789,189 @@ describe('Laboratoire (demandes + stock)', () => {
       expect(ids.indexOf(recente.id)).toBeLessThan(ids.indexOf(ancienne.id))
     })
   })
+
+
+  it('assemble le résultat structuré d’une demande réalisée (interne et externe)', async () => {
+    const patient = await db
+      .insertInto('patient')
+      .values({
+        civilite: 'M',
+        nom: 'Diallo',
+        prenom: 'Amadou',
+        date_naissance: '1980-01-01',
+        nir: 'NIR-LABO-RES',
+        nip: 'NIP-LABO-RES',
+        telephone: '+224600000099',
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+
+    const examens = await labo.listExamens()
+    const examen = examens[0]
+    const param = await db
+      .insertInto('exam_parameters')
+      .values({
+        exam_id: examen.id,
+        name: 'Glycémie à jeun',
+        unit: 'g/L',
+        input_type: 'numeric',
+        reference_values: JSON.stringify({ min: 0.7, max: 1.1 }),
+        sort_order: 1,
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+
+    const created = await labo.createDemande({
+      type: 'laboratoire',
+      patientId: patient.id,
+      examIds: [examen.id],
+      examenId: examen.id,
+    })
+    await db
+      .updateTable('exam_requests')
+      .set({
+        statut: 'realise',
+        realized_at: '2026-01-02 09:30:00',
+        validated_at: '2026-01-02 10:00:00',
+        resultat: 'Glycémie contrôlée',
+      } as never)
+      .where('id', '=', created.id!)
+      .execute()
+    await db
+      .insertInto('exam_results')
+      .values({
+        exam_request_id: created.id!,
+        parameter_id: param.id,
+        value: '0.95',
+        is_normal: 1,
+        filled_at: '2026-01-02 09:45:00',
+      } as never)
+      .execute()
+
+    const resultat = await labo.getResultat(created.id!)
+    expect(resultat.numero).toBe(created.numero)
+    expect(resultat.patientNom).toBe('Diallo')
+    expect(resultat.patientPrenom).toBe('Amadou')
+    expect(resultat.patientNip).toBe('NIP-LABO-RES')
+    expect(resultat.patientExterne).toBe(false)
+    expect(resultat.conclusion).toBe('Glycémie contrôlée')
+    expect(resultat.examens).toEqual([{ id: examen.id, name: examen.name ?? null }])
+    expect(resultat.lignes).toHaveLength(1)
+    expect(resultat.lignes[0]).toMatchObject({
+      examName: examen.name,
+      parameterName: 'Glycémie à jeun',
+      value: '0.95',
+      unit: 'g/L',
+      isNormal: true,
+    })
+    expect(resultat.lignes[0].referenceValues).toEqual({ min: 0.7, max: 1.1 })
+
+    const externe = await labo.createDemande({
+      type: 'laboratoire',
+      patientExterne: true,
+      externeNom: 'Camara',
+      externePrenom: 'Fatou',
+      externeDateNaissance: '1990-03-04',
+      externeTelephone: '+224600000003',
+      prescripteurExterneNom: 'Dr Bah',
+      prescripteurExterneStructure: 'Cabinet Espoir',
+      examIds: [examen.id],
+    })
+    const resultatExterne = await labo.getResultat(externe.id!)
+    expect(resultatExterne.patientExterne).toBe(true)
+    expect(resultatExterne.patientNom).toBe('Camara')
+    expect(resultatExterne.patientPrenom).toBe('Fatou')
+    expect(resultatExterne.patientNip).toBeNull()
+    expect(resultatExterne.prescripteur).toBe('Dr Bah')
+    expect(resultatExterne.prescripteurStructure).toBe('Cabinet Espoir')
+    expect(resultatExterne.lignes).toEqual([])
+
+    await expect(labo.getResultat(999999)).rejects.toThrow('Demande introuvable')
+  })
+  it('enregistre le réalisateur au passage réalisé et l’affiche dans le reçu', async () => {
+    const user = await db
+      .insertInto('user')
+      .values({
+        nom: 'Bah',
+        prenom: 'Aïcha',
+        email: 'aicha.bah@cde.test',
+        password_hash: 'hash',
+        role: 'MEDECIN',
+      } as never)
+      .returning(['id', 'nom', 'prenom'])
+      .executeTakeFirstOrThrow()
+    const patient = await db
+      .insertInto('patient')
+      .values({
+        civilite: 'M',
+        nom: 'Diallo',
+        prenom: 'Amadou',
+        date_naissance: '1980-01-01',
+        nir: 'NIR-LABO-REAL',
+        telephone: '+224600000044',
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const examens = await labo.listExamens()
+    const created = await labo.createDemande({
+      type: 'laboratoire',
+      patientId: patient.id,
+      examIds: [examens[0].id],
+      examenId: examens[0].id,
+    })
+    await labo.updateStatut(created.id!, 'en_cours')
+    const realise = await labo.updateStatut(created.id!, 'realise', user.id)
+    expect(realise.realized_by).toBe(user.id)
+    const detail = await labo.getDetail(created.id!)
+    expect(detail?.realized_by).toBe(user.id)
+    const expected = ((user.prenom ?? '') + ' ' + (user.nom ?? '').toUpperCase()).trim()
+    expect(detail?.realized_by_nom).toBe(expected)
+    const recu = await labo.getRecu(created.id!)
+    expect(recu.realisateur).toBe(expected)
+  })
+
+  it('applique une remise en pourcentage au net dû et à la comptabilité', async () => {
+    const patient = await db
+      .insertInto('patient')
+      .values({
+        civilite: 'M',
+        nom: 'Diallo',
+        prenom: 'Amadou',
+        date_naissance: '1980-01-01',
+        nir: 'NIR-LABO-REMISE',
+        telephone: '+224600000055',
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const examens = await labo.listExamens()
+    const created = await labo.createDemande({
+      type: 'laboratoire',
+      patientId: patient.id,
+      examIds: [examens[0].id],
+      examenId: examens[0].id,
+    })
+    const updated = await labo.updateMontant(created.id!, 12_000, 10)
+    expect(updated.montant).toBe(10_800)
+    expect(updated.montant_brut).toBe(12_000)
+    expect(updated.remise_pct).toBe(10)
+
+    const recu = await labo.getRecu(created.id!)
+    expect(recu.montantTotal).toBe(10_800)
+    expect(recu.montantBrut).toBe(12_000)
+    expect(recu.remisePct).toBe(10)
+
+    await expect(
+      labo.enregistrerPaiement(created.id!, { montant: 10_900, modePaiement: 'espece' }),
+    ).rejects.toThrow(/Surpaiement/)
+    const paid = await labo.enregistrerPaiement(created.id!, { montant: 10_800, modePaiement: 'espece' })
+    expect(paid.statut_paiement).toBe('paye')
+
+    await expect(labo.updateMontant(created.id!, 12_000, 101)).rejects.toThrow(/remise/i)
+    const facture = (await labo.listFacturesComptables({})).find((f) => f.id === created.id!)
+    expect(facture).toMatchObject({ montant: 10_800, montantBrut: 12_000, remisePct: 10, reste: 0 })
+    const synthese = await labo.syntheseComptable()
+    expect(synthese.remises).toBeGreaterThanOrEqual(1_200)
+    expect(synthese.caFacture).toBeGreaterThanOrEqual(10_800)
+  })
+
 })

@@ -23,6 +23,10 @@ export interface ExamRequestDto {
   examenLabel?: string
   validatedAt?: string | null
   realizedAt?: string | null
+  realizedBy?: number
+  realizedByName?: string
+  realisateurId?: number
+  realisateurNom?: string
   resultat?: string
 }
 
