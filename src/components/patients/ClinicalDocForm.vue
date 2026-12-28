@@ -323,7 +323,6 @@ import { usePatientContext } from '@/composables/usePatientContext'
 import { ipcInvoke } from '@/utils/ipc'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
 import ClinicalDocSection from './ClinicalDocSection.vue'
-import { SECTION_GROUPS } from '@/utils/document-sections'
 import CrhDiabeteForm from './CrhDiabeteForm.vue'
 import CrcDiabeteForm from './CrcDiabeteForm.vue'
 import CrcObesiteForm from './CrcObesiteForm.vue'
@@ -564,41 +563,16 @@ const formSections = computed(() => {
 })
 
 /**
- * Onglets de navigation : les sections sans rapport sémantique sont placées
- * dans des onglets distincts, les sections liées restent ensemble en
- * sous-sections collapsibles (comme les onglets des formulaires CRH/CRC).
- * Une section absente de la configuration est isolée dans son propre onglet.
+ * Onglets de navigation : une entrée par section existante du schéma, libellée
+ * avec le titre de cette section (même principe que les onglets CRH/CRC).
  */
-const formTabs = computed(() => {
-  const sections = formSections.value
-  const groups = SECTION_GROUPS[props.documentType?.code ?? '']
-  if (!groups) {
-    return [{ key: '__all', label: props.documentType?.label || 'Document', sections }]
-  }
-
-  const sectionKeyOf = (s: { key: string }) =>
-    s.key.startsWith('section_') ? s.key.slice('section_'.length) : ''
-  const bySectionKey = new Map(sections.map(s => [sectionKeyOf(s), s]))
-  const used = new Set<string>()
-  const tabs: { key: string; label: string; sections: typeof sections }[] = []
-
-  for (const group of groups) {
-    const groupSections = group.sections
-      .map(key => bySectionKey.get(key))
-      .filter((s): s is NonNullable<typeof s> => Boolean(s))
-    group.sections.forEach(key => used.add(key))
-    if (groupSections.length > 0) {
-      tabs.push({ key: `tab-${group.label}`, label: group.label, sections: groupSections })
-    }
-  }
-
-  // Sections non configurées : isolées plutôt que mélangées.
-  for (const section of sections) {
-    if (used.has(sectionKeyOf(section))) continue
-    tabs.push({ key: section.key, label: section.label, sections: [section] })
-  }
-  return tabs
-})
+const formTabs = computed(() =>
+  formSections.value.map(section => ({
+    key: section.key,
+    label: section.label,
+    sections: [section],
+  })),
+)
 
 // L'onglet actif doit toujours exister.
 watch(formTabs, (tabs) => {
@@ -852,6 +826,59 @@ function formatDateTime(dateStr: string): string {
 
   :deep(.el-tabs__header) {
     margin-bottom: 0;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  :deep(.el-tabs__nav-wrap) {
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--el-border-color) transparent;
+    flex: 1 1 auto;
+    min-width: 0;
+
+    &.is-scrollable {
+      padding: 0;
+    }
+
+    &::-webkit-scrollbar {
+      height: 5px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--el-border-color);
+      border-radius: 999px;
+    }
+  }
+
+  :deep(.el-tabs__nav-scroll) {
+    overflow: visible;
+  }
+
+  :deep(.el-tabs__nav-prev),
+  :deep(.el-tabs__nav-next) {
+    display: none;
+  }
+
+  :deep(.el-tabs__nav) {
+    white-space: nowrap;
+    flex-wrap: nowrap;
+    transform: none !important;
+  }
+
+  :deep(.el-tabs__item) {
+    font-size: 12px;
+    padding: 0 14px;
+    height: 38px;
+    line-height: 38px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 
   .tab-label {

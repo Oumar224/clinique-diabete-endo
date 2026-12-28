@@ -714,23 +714,32 @@ describe('ClinicalDocForm', () => {
     const sectionLabels = (wrapper: any) =>
       wrapper.findAllComponents(ClinicalDocSectionStub).map((s: any) => s.props('label'))
 
-    it('splits semantically unrelated sections into navigation tabs', () => {
+    it('creates one navigation tab per existing section', () => {
       const wrapper = createWrapper({ document: protoDocument, docType: sectionedDocType })
       const tabs = wrapper.findAll('.el-tab-pane')
       expect(tabs).toHaveLength(2)
-      expect(wrapper.vm.activeTab).toBe('tab-Informations générales')
+      expect(wrapper.vm.activeTab).toBe('section_identite')
       expect(sectionLabels(wrapper)).toEqual(['Informations générales', "Grille d'ajustement"])
     })
 
-    it('groups the HDJ fiche sections by theme', () => {
+    it('splits each existing HDJ section into its own tab', () => {
       const wrapper = createWrapper({
         document: { ...protoDocument, documentTypeId: 'dt-hdj' },
         docType: hdjDocType,
       })
       const vm = wrapper.vm as any
-      expect(vm.formTabs.map((t: any) => t.label)).toEqual(['Informations générales', 'Examens', 'Suivi'])
-      expect(vm.formTabs[1].sections).toHaveLength(6)
-      expect(vm.formTabs[2].sections).toHaveLength(2)
+      expect(vm.formTabs.map((t: any) => t.label)).toEqual([
+        'Informations générales',
+        'Section A — Holter glycémique',
+        'Section B — Holter tensionnel',
+        'Section C — IPS',
+        'Section D — ECG',
+        "Section E — Test d'hypotension orthostatique",
+        'Section F — Bilan sanguin / urinaire',
+        'Commentaires',
+        'Prochains RDV',
+      ])
+      expect(vm.formTabs.every((t: any) => t.sections.length === 1)).toBe(true)
     })
 
     it('keeps a single stack when the document type has no grouping', () => {
@@ -739,7 +748,7 @@ describe('ClinicalDocForm', () => {
       expect(sectionLabels(wrapper)).toEqual(['Compte rendu de consultation'])
     })
 
-    it('isolates unconfigured sections in their own tab', () => {
+    it('keeps each additional existing section in its own tab', () => {
       const wrapper = createWrapper({
         document: protoDocument,
         docType: {
@@ -754,7 +763,7 @@ describe('ClinicalDocForm', () => {
       const vm = wrapper.vm as any
       expect(vm.formTabs.map((t: any) => t.label)).toEqual([
         'Informations générales',
-        'Protocole',
+        "Grille d'ajustement",
         'Section personnalisée',
       ])
     })

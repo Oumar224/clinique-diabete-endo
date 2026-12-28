@@ -16,6 +16,14 @@ vi.mock('@element-plus/icons-vue', () => ({
 import ProtocoleInsulineForm from '../ProtocoleInsulineForm.vue'
 
 const STUBS: Record<string, any> = {
+  'el-tabs': {
+    template: '<div class="el-tabs" :data-type="type"><slot /></div>',
+    props: ['modelValue', 'type'],
+  },
+  'el-tab-pane': {
+    template: '<div class="el-tab-pane" :data-name="name"><div class="tab-head"><slot name="label" /></div><slot /></div>',
+    props: ['name'],
+  },
   'el-form': { template: '<form class="el-form"><slot /></form>', props: ['labelPosition'] },
   'el-form-item': { template: '<div class="el-form-item"><label v-if="label">{{ label }}</label><slot /></div>', props: ['label'] },
   'el-row': { template: '<div class="el-row"><slot /></div>', props: ['gutter'] },
@@ -70,6 +78,19 @@ function mountForm(modelValue: Record<string, any> = {}, readonly = false) {
 describe('ProtocoleInsulineForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+  })
+
+  it('utilise une barre el-tabs CRH avec les sections existantes comme onglets', () => {
+    const wrapper = mountForm({})
+    const tabs = wrapper.find('.el-tabs')
+    expect(tabs.exists()).toBe(true)
+    expect(tabs.attributes('data-type')).toBe('border-card')
+    const panes = wrapper.findAll('.el-tab-pane')
+    expect(panes.map(p => p.find('.tab-head').text())).toEqual([
+      'Choix du protocole',
+      'Grille d’ajustement',
+    ])
+    expect(wrapper.findComponent({ name: 'DocumentSectionNav' }).exists()).toBe(false)
   })
 
   it('affiche les 4 types et les champs Insulatard pour un protocole semi-lent, sans date ni consignes statiques', () => {
