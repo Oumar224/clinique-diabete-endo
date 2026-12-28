@@ -9,7 +9,7 @@ vi.mock('element-plus', () => ({
 }))
 
 vi.mock('@element-plus/icons-vue', () => ({
-  Brush: { name: 'Brush', template: '<span class="brush-icon" />' },
+  Edit: { name: 'Edit', template: '<span class="edit-icon" />' },
   Check: { name: 'Check', template: '<span class="check-icon" />' },
 }))
 

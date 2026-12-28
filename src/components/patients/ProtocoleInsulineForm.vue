@@ -167,7 +167,7 @@
                     title="Modifier l’intervalle"
                     @click="startEditRange(row)"
                   >
-                    <el-icon><Brush /></el-icon>
+                    <el-icon><Edit /></el-icon>
                   </el-button>
                 </div>
               </td>
@@ -225,7 +225,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Brush, Check } from '@element-plus/icons-vue'
+import { Check, Edit } from '@element-plus/icons-vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
 import { ipcInvoke } from '@/utils/ipc'
 import {
