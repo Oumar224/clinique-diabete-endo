@@ -20,7 +20,6 @@ export const PATIENT_SECTION_TABS: Record<string, readonly PatientSectionTab[]> 
   ],
   'patient-dossier-clinic': [
     { name: 'documents', label: 'Documents' },
-    { name: 'ordonnances', label: 'Ordonnances' },
   ],
 }
 
