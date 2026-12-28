@@ -45,7 +45,7 @@
 
     <el-tabs v-model="activeTab" type="border-card" class="clinical-form__tabs">
       <el-tab-pane
-        v-for="tab in visibleTabs"
+        v-for="tab in displayTabs"
         :key="tab.key"
         :name="tab.key"
       >
@@ -56,31 +56,29 @@
           </span>
         </template>
 
-        <template v-for="section in tab.sections" :key="section.key">
-          <!-- Registered composite widget: render the existing CRH/CRC tab via an adapter. -->
-          <component
-            v-if="getClinicalWidget(section.widget)"
-            :is="getClinicalWidget(section.widget)!.component"
-            v-bind="section.props ?? {}"
-            :data="widgetData(getClinicalWidget(section.widget)!, section)"
-            @update:model-value="mergeFormData"
-            @save="$emit('save', $event)"
-            @sign="$emit('sign')"
-            @close="$emit('close')"
-          />
+        <!-- Registered composite widget: render the existing CRH/CRC tab via an adapter. -->
+        <component
+          v-if="getClinicalWidget(tab.section.widget)"
+          :is="getClinicalWidget(tab.section.widget)!.component"
+          v-bind="tab.section.props ?? {}"
+          :data="widgetData(getClinicalWidget(tab.section.widget)!, tab.section)"
+          @update:model-value="mergeFormData"
+          @save="$emit('save', $event)"
+          @sign="$emit('sign')"
+          @close="$emit('close')"
+        />
 
-          <!-- Standard / custom fields rendered by the single dynamic renderer. -->
-          <section v-else class="clinical-form__section">
-            <h4 v-if="section.title" class="clinical-form__section-title">{{ section.title }}</h4>
-            <DynamicFormRenderer
-              :ref="el => registerRenderer(section.key, el)"
-              :schema="section.fields ?? []"
-              :model-value="formData"
-              :disabled="readonly"
-              @update:model-value="mergeFormData"
-            />
-          </section>
-        </template>
+        <!-- Standard / custom fields rendered by the single dynamic renderer. -->
+        <section v-else class="clinical-form__section">
+          <h4 v-if="tab.section.title" class="clinical-form__section-title">{{ tab.section.title }}</h4>
+          <DynamicFormRenderer
+            :ref="el => registerRenderer(tab.section.key, el)"
+            :schema="tab.section.fields ?? []"
+            :model-value="formData"
+            :disabled="readonly"
+            @update:model-value="mergeFormData"
+          />
+        </section>
       </el-tab-pane>
     </el-tabs>
 
@@ -206,6 +204,28 @@ const resolved = computed<ResolvedClinicalFormSchema>(() =>
 )
 
 const visibleTabs = computed(() => resolved.value.tabs)
+/** Navigation = une entrée par section existante, libellée avec son titre. */
+const displayTabs = computed(() =>
+  visibleTabs.value.flatMap((tab) => {
+    const sections = tab.sections ?? []
+    if (sections.length <= 1) {
+      const section = sections[0]
+      if (!section) return []
+      return [{
+        key: tab.key,
+        title: section.title || tab.title || tab.key,
+        icon: tab.icon,
+        section,
+      }]
+    }
+    return sections.map((section, index) => ({
+      key: section.key || `${tab.key}-${index}`,
+      title: section.title || tab.title || section.key || '',
+      icon: tab.icon,
+      section,
+    }))
+  }),
+)
 const formTitle = computed(() => props.documentType?.label || 'Document clinique')
 
 /** Schéma « formulaire complet » : une seule section avec un widget standalone. */
@@ -223,7 +243,7 @@ const standaloneWidget = computed<ClinicalWidgetDefinition | null>(() => {
 })
 const activeTab = ref('')
 
-watch(visibleTabs, (tabs) => {
+watch(displayTabs, (tabs) => {
   if (!tabs.some(t => t.key === activeTab.value)) {
     activeTab.value = tabs[0]?.key ?? ''
   }
@@ -623,6 +643,58 @@ onMounted(async () => {
     margin: 0;
     flex-shrink: 0;
     max-width: 100%;
+    min-width: 0;
+  }
+
+  :deep(.el-tabs__nav-wrap) {
+    padding: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: var(--el-border-color) transparent;
+    flex: 1 1 auto;
+    min-width: 0;
+
+    &.is-scrollable {
+      padding: 0;
+    }
+
+    &::-webkit-scrollbar {
+      height: 5px;
+    }
+
+    &::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--el-border-color);
+      border-radius: 999px;
+    }
+  }
+
+  :deep(.el-tabs__nav-scroll) {
+    overflow: visible;
+  }
+
+  :deep(.el-tabs__nav-prev),
+  :deep(.el-tabs__nav-next) {
+    display: none;
+  }
+
+  :deep(.el-tabs__nav) {
+    white-space: nowrap;
+    flex-wrap: nowrap;
+    transform: none !important;
+  }
+
+  :deep(.el-tabs__item) {
+    font-size: 12px;
+    padding: 0 14px;
+    height: 38px;
+    line-height: 38px;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 }
 

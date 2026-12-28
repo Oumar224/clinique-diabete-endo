@@ -11,13 +11,20 @@
     </div>
 
     <div class="protocole-form__body">
-      <DocumentSectionNav
-        v-model="activeSection"
-        :tabs="PROTOCOLE_SECTION_TABS"
-        class="protocole-form__nav"
-      />
-
-      <section v-show="activeSection === 'parametres'" class="protocole-section" data-section="parametres">
+      <el-tabs v-model="activeSection" type="border-card" class="protocole-form__tabs">
+        <el-tab-pane name="choixProtocole">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <rect x="1.5" y="1.5" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="0.8"/>
+                <path d="M4.5 4.5H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M4.5 7H9.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M4.5 9.5H7.5" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+              </svg>
+              <span>Choix du protocole</span>
+            </span>
+          </template>
+          <section class="protocole-section" data-section="choixProtocole">
         <h4>Choix du protocole</h4>
         <el-form label-position="top">
           <el-row :gutter="16">
@@ -119,9 +126,22 @@
             </template>
           </el-row>
         </el-form>
-      </section>
+          </section>
+        </el-tab-pane>
 
-      <section v-show="activeSection === 'grille'" class="protocole-section" data-section="grille">
+        <el-tab-pane name="grilleAjustement">
+          <template #label>
+            <span class="tab-label">
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
+                <path d="M2 3H12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M2 7H12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <path d="M2 11H12" stroke="currentColor" stroke-width="0.8" stroke-linecap="round"/>
+                <rect x="0.5" y="0.5" width="13" height="13" rx="1.5" stroke="currentColor" stroke-width="0.8"/>
+              </svg>
+              <span>Grille d’ajustement</span>
+            </span>
+          </template>
+          <section class="protocole-section" data-section="grilleAjustement">
         <h4>Grille d’ajustement</h4>
         <el-form label-position="top">
           <el-row :gutter="16">
@@ -194,7 +214,9 @@
             </tr>
           </tbody>
         </table>
-      </section>
+          </section>
+        </el-tab-pane>
+      </el-tabs>
     </div>
 
     <div class="protocole-form__footer">
@@ -233,7 +255,6 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Check, Edit } from '@element-plus/icons-vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
-import DocumentSectionNav, { type DocumentSectionTab } from '@/components/patients/DocumentSectionNav.vue'
 import { ipcInvoke } from '@/utils/ipc'
 import {
   INSULINE_LENTE_TYPE_OPTIONS,
@@ -263,11 +284,7 @@ const props = defineProps<{
   hideHeader?: boolean
 }>()
 
-const PROTOCOLE_SECTION_TABS: DocumentSectionTab[] = [
-  { key: 'parametres', label: 'Paramètres' },
-  { key: 'grille', label: 'Grille d’ajustement' },
-]
-const activeSection = ref('parametres')
+const activeSection = ref('choixProtocole')
 
 const emit = defineEmits<{
   'update:modelValue': [value: Record<string, any>]
@@ -416,8 +433,69 @@ async function handleSign() {
 .protocole-form__header { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid #e2e8f0; }
 .protocole-form__header-left { display: flex; align-items: center; gap: 10px; }
 .protocole-form__title { margin: 0; font-size: 16px; font-weight: 600; }
-.protocole-form__body { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; }
-.protocole-form__nav { margin-bottom: 12px; }
+.protocole-form__body { flex: 1; min-height: 0; overflow: hidden; padding: 0; display: flex; flex-direction: column; }
+.protocole-form__tabs {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  margin: 8px 16px;
+  display: flex;
+  flex-direction: column;
+}
+.protocole-form__tabs :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 20px;
+}
+.protocole-form__tabs :deep(.el-tabs__header) {
+  margin: 0;
+  flex-shrink: 0;
+  max-width: 100%;
+  min-width: 0;
+}
+.protocole-form__tabs :deep(.el-tabs__nav-wrap) {
+  padding: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: var(--el-border-color) transparent;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.protocole-form__tabs :deep(.el-tabs__nav-wrap.is-scrollable) { padding: 0; }
+.protocole-form__tabs :deep(.el-tabs__nav-wrap::-webkit-scrollbar) { height: 5px; }
+.protocole-form__tabs :deep(.el-tabs__nav-scroll) { overflow: visible; }
+.protocole-form__tabs :deep(.el-tabs__nav-prev),
+.protocole-form__tabs :deep(.el-tabs__nav-next) { display: none; }
+.protocole-form__tabs :deep(.el-tabs__nav) { white-space: nowrap; flex-wrap: nowrap; transform: none !important; }
+.protocole-form__tabs :deep(.el-tabs__item) {
+  font-size: 12px;
+  padding: 0 14px;
+  height: 38px;
+  line-height: 38px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.tab-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.tab-label svg { flex-shrink: 0; opacity: 0.6; }
+@media (max-width: 1366px) {
+  .protocole-form__tabs { margin: 8px 10px; }
+  .protocole-form__tabs :deep(.el-tabs__item) { padding: 0 9px; font-size: 11px; height: 36px; line-height: 36px; }
+  .protocole-form__tabs :deep(.el-tabs__content) { padding: 16px; }
+}
+@media (max-width: 1200px) {
+  .tab-label svg { display: none; }
+  .protocole-form__tabs { margin: 6px 8px; }
+  .protocole-form__tabs :deep(.el-tabs__content) { padding: 12px; }
+}
 .protocole-section { border: 1px solid #dbe4ee; border-radius: 8px; padding: 12px 14px; background: #fff; }
 .protocole-section h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #0e6b6a; }
 .protocole-dose-field { display: flex; align-items: center; gap: 8px; }

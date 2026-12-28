@@ -194,10 +194,36 @@ describe('DynamicClinicalForm', () => {
     const tabs = wrapper.findAll('.el-tab-pane')
     expect(tabs).toHaveLength(1)
     expect(tabs[0].attributes('data-name')).toBe('t1')
-    expect(wrapper.text()).toContain('Onglet Un')
+    expect(tabs[0].find('.tab-head').text()).toBe('Section A')
     expect(wrapper.text()).toContain('Section A')
     const renderer = wrapper.findComponent({ name: 'DynamicFormRenderer' })
     expect(renderer.props('schema')).toEqual([{ key: 'f1', label: 'F1', type: 'text' }])
+  })
+
+  it('découpe un onglet de schéma en un onglet par section existante', () => {
+    const schema = {
+      version: 2,
+      tabs: [
+        {
+          key: 'ordonnance',
+          title: 'Ordonnance',
+          sections: [
+            { key: 'medicaments', title: 'Groupes de médicaments', fields: [] },
+            { key: 'quantites', title: 'Groupes de quantités', fields: [] },
+            { key: 'insulatard', title: 'INSULATARD', fields: [] },
+          ],
+        },
+      ],
+    }
+    const wrapper = mountForm({ formSchema: schema })
+    const tabs = wrapper.findAll('.el-tab-pane')
+    expect(tabs).toHaveLength(3)
+    expect(tabs.map(t => t.attributes('data-name'))).toEqual(['medicaments', 'quantites', 'insulatard'])
+    expect(tabs.map(t => t.find('.tab-head').text())).toEqual([
+      'Groupes de médicaments',
+      'Groupes de quantités',
+      'INSULATARD',
+    ])
   })
 
   it('résout l’héritage extends et masque les onglets hiddenTabs', () => {
