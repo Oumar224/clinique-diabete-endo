@@ -27,7 +27,13 @@ Ce fichier explique comment le dépôt **CDE — Clinique Diabète & Endocrinolo
 - `electron/` : processus principal. `handlers/` (canaux IPC), `services/` (métier), `dto/`, `entities/`, `migrations/` (Schéma SQLite et seeds), `utils/`, `automerge/` (sync).
 - `src/` : renderer Vue. `views/`, `components/` (dont `patients/`, `laboratoire/`, `comptabilite/`, `settings/`), `composables/`, `utils/`, `types/`, `styles/`.
 - `.claude/rules/` : règles par domaine (Electron/IPC, migrations et formulaires, UI, PDF, tests, release, données patients/secrets).
-- `docs/` : notes et documents de travail.
+- `docs/` : documentation de référence et notes de travail.
+  - [docs/README.md](docs/README.md) : index (commandes, concepts, modules, contributeurs).
+  - [docs/design-system.md](docs/design-system.md) : tokens, feuilles de style, composants, conventions UI.
+  - [docs/ui.md](docs/ui.md) : règles d'interface (shell, en-têtes, onglets, tableaux, badges, formulaires, accessibilité, impression).
+  - [docs/architecture.md](docs/architecture.md) : processus Electron, IPC, SQLite/Kysely, migrations, synchronisation, auth, exports, packaging.
+  - [docs/features.md](docs/features.md) : cartographie fonctionnelle par module (routes, rôles, vues, services).
+  - `docs/superpowers/` : specs et plans de travail ; [docs/windows-build-on-linux.md](docs/windows-build-on-linux.md) : build Windows sur Linux.
 - `scripts/` : scripts locaux (build/outillage).
 
 ## Règles du dépôt
