@@ -1,0 +1,36 @@
+name: Bug report
+description: Signaler un dysfonctionnement dans CDE
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: Que s'est-il passé ?
+      description: Ce que tu as fait, ce que tu attendais et ce qui s'est produit à la place. Ajoute une capture si utile, sans donnée patient réelle.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Étapes de reproduction
+      placeholder: |
+        1. Ouvrir ...
+        2. Aller dans ...
+        3. Cliquer sur ...
+  - type: textarea
+    id: expected
+    attributes:
+      label: Comportement attendu
+  - type: textarea
+    id: log
+    attributes:
+      label: Log / message d'erreur
+      description: Extrait utile des logs ou de la console. Retire toute donnée patient, tout secret et tout chemin personnel avant publication.
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Version CDE (package.json), Windows, commit si utile
+    validations:
+      required: true
