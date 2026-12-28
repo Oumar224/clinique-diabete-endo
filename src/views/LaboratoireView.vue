@@ -49,6 +49,8 @@
           @detail="openDetail"
           @prelever="prelever"
           @resultats="ouvrirSaisie"
+          @visualiser="visualiserResultat"
+          @telecharger="telechargerResultat"
           @payer="openPaiement"
           @annuler="annuler"
           @recu="openRecu"
@@ -361,6 +363,9 @@
       service="laboratoire"
     />
 
+    <!-- Résultat d'examens (aperçu + téléchargement PDF) -->
+    <ResultatLaboDialog ref="resultatRef" />
+
     <!-- Modification du montant facturé -->
     <LaboMontantDialog
       v-model="montantDialogVisible"
@@ -394,6 +399,8 @@ import LaboratoireWorklist from '@/components/laboratoire/LaboratoireWorklist.vu
 import LaboratoireFacturationTab from '@/components/laboratoire/LaboratoireFacturationTab.vue'
 import LaboMontantDialog from '@/components/laboratoire/LaboMontantDialog.vue'
 import RecuServiceDialog from '@/components/common/RecuServiceDialog.vue'
+import ResultatLaboDialog from '@/components/common/ResultatLaboDialog.vue'
+import { ipcInvoke } from '@/utils/ipc'
 
 const {
   demandes, stats, loading,
@@ -413,6 +420,7 @@ const canCashier = computed(() =>
 )
 const facturationRef = ref<InstanceType<typeof LaboratoireFacturationTab> | null>(null)
 const recuRef = ref<InstanceType<typeof RecuServiceDialog> | null>(null)
+const resultatRef = ref<InstanceType<typeof ResultatLaboDialog> | null>(null)
 
 /** Filtre d'origine de la worklist unique : toutes, internes ou externes. */
 const origineFilter = ref<'toutes' | 'interne' | 'externe'>('toutes')
@@ -658,6 +666,21 @@ async function openDetail(row: LaboDemande): Promise<void> {
 function openRecu(row: LaboDemande): void {
   if (!row.id) return
   recuRef.value?.open(row.id)
+}
+
+function visualiserResultat(row: LaboDemande): void {
+  if (!row.id) return
+  resultatRef.value?.open(row.id)
+}
+
+async function telechargerResultat(row: LaboDemande): Promise<void> {
+  if (!row.id) return
+  try {
+    const saved = await ipcInvoke<string>('export:labo-resultat-pdf', { id: row.id })
+    ElMessage.success(`Fichier enregistré : ${saved}`)
+  } catch (e) {
+    ElMessage.error(e instanceof Error ? e.message : 'Téléchargement impossible')
+  }
 }
 
 // ─── Modification du montant ──────────────────────────────────

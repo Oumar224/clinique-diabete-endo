@@ -176,6 +176,16 @@ export function registerExportHandlers(): void {
     return await exportService.exportLaboRecuPdf(params.id)
   }, { roles: LABO_RECU_ROLES })
 
+  createHandler('export:labo-resultat-preview', async (params: { id: number }) => {
+    if (!params?.id) throw new Error('id requis')
+    return await exportService.previewLaboResultatHtml(params.id)
+  }, { roles: LABO_RECU_ROLES })
+
+  createHandler('export:labo-resultat-pdf', async (params: { id: number }) => {
+    if (!params?.id) throw new Error('id requis')
+    return await exportService.exportLaboResultatPdf(params.id)
+  }, { roles: LABO_RECU_ROLES })
+
   createHandler('export:pharmacie-recu-preview', async (params: { id: number }) => {
     if (!params?.id) throw new Error('id requis')
     return await exportService.previewPharmacieRecuHtml(params.id)

@@ -9,8 +9,9 @@ import { formatDateTime } from '@/utils/date'
 // ---------------------------------------------------------------------------
 // Hoisted mocks — available before any vi.mock() call
 // ---------------------------------------------------------------------------
-const { mockIpcInvoke } = vi.hoisted(() => ({
+const { mockIpcInvoke, mockResultatOpen } = vi.hoisted(() => ({
   mockIpcInvoke: vi.fn(),
+  mockResultatOpen: vi.fn(),
 }))
 
 // ---------------------------------------------------------------------------
@@ -178,6 +179,14 @@ vi.mock('@/components/patients/ExamValidationDialog.vue', () => ({
     template: '<div v-if="visible" class="exam-validation-dialog-mock" />',
     props: ['visible', 'examRequestId', 'examIds'],
     emits: ['update:visible', 'validated'],
+  },
+}))
+
+vi.mock('@/components/common/ResultatLaboDialog.vue', () => ({
+  default: {
+    name: 'ResultatLaboDialog',
+    template: '<div class="resultat-labo-dialog-mock" />',
+    methods: { open: mockResultatOpen },
   },
 }))
 
@@ -1468,6 +1477,39 @@ describe('ExamensView', () => {
       const { ElMessageBox } = await import('element-plus')
       expect(ElMessageBox.confirm).toHaveBeenCalled()
       expect(createCalls()).toHaveLength(1)
+    })
+  })
+
+  describe('résultat de laboratoire', () => {
+    it('affiche Visualiser/Télécharger pour une demande labo réalisée et délègue', async () => {
+      const rows = [
+        makeRequest({ id: 12, type: 'laboratoire' as const, statut: 'realise' as const, examIds: [101], examenLabel: 'Glycémie' }),
+        makeRequest({ id: 13, type: 'laboratoire' as const, statut: 'en_cours' as const, examIds: [102], examenLabel: 'NFS' }),
+      ]
+      const wrapper = mountView(rows)
+      await nextTick()
+      await waitForData()
+
+      const tableRows = wrapper.findAll('.el-table__row')
+      expect(tableRows).toHaveLength(2)
+      expect(tableRows[0].text()).toContain('Visualiser')
+      expect(tableRows[0].text()).toContain('Télécharger')
+      expect(tableRows[1].text()).not.toContain('Visualiser')
+
+      const visualiser = tableRows[0].findAll('.el-button').find(b => b.text().trim() === 'Visualiser')!
+      await visualiser.trigger('click')
+      expect(mockResultatOpen).toHaveBeenCalledWith(12)
+
+      mockIpcInvoke.mockImplementation(async (channel: string) => {
+        if (channel === 'export:labo-resultat-pdf') return '/tmp/resultat-labo.pdf'
+        if (channel === 'exam-request:list') return rows
+        return []
+      })
+      const telecharger = tableRows[0].findAll('.el-button').find(b => b.text().trim() === 'Télécharger')!
+      await telecharger.trigger('click')
+      await Promise.resolve()
+      await nextTick()
+      expect(mockIpcInvoke).toHaveBeenCalledWith('export:labo-resultat-pdf', { id: 12 })
     })
   })
 })
