@@ -678,6 +678,7 @@ const {
 async function openDetail(row: LaboDemande): Promise<void> {
   detail.value = row
   paiements.value = []
+  resetPaiementsPage()
   detailVisible.value = true
   if (row.id) paiements.value = await fetchPaiements(row.id)
 }
@@ -766,6 +767,7 @@ async function submitPaiement(): Promise<void> {
     paiementVisible.value = false
     detail.value = updated
     paiements.value = await fetchPaiements(updated.id!)
+    resetPaiementsPage()
     reloadAll()
   } finally {
     savingPaiement.value = false
