@@ -123,7 +123,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { Plus, Search, Edit, Delete, Check } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { ipcInvoke } from '@/utils/ipc'
@@ -161,8 +162,18 @@ const filteredTypes = computed(() => {
 })
 
 const paginatedTypes = computed(() => {
-  const start = (paginator.currPage - 1) * paginator.pageSize
+  const page = clampPage(paginator.currPage, filteredTypes.value.length, paginator.pageSize)
+  const start = (page - 1) * paginator.pageSize
   return filteredTypes.value.slice(start, start + paginator.pageSize)
+})
+
+watch(() => paginator.pageSize, () => {
+  paginator.currPage = 1
+})
+
+watch([() => filteredTypes.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, filteredTypes.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 onMounted(async () => {
