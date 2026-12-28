@@ -195,7 +195,7 @@
 
         <!-- Dynamic Form : onglets de navigation (sections sans rapport entre elles)
              + sous-sections collapsibles + aperçu inline (comme CRH/CRC) -->
-        <div class="doc-form__body">
+        <div v-if="!bioAutofillPending" class="doc-form__body">
           <el-empty
             v-if="formSections.length === 0"
             description="Aucun champ à saisir pour ce document"
@@ -248,7 +248,7 @@
         </div>
 
         <!-- Footer actions (même footer que les formulaires CRC) -->
-        <div class="doc-form__footer">
+        <div v-if="!bioAutofillPending" class="doc-form__footer">
           <el-button
             size="default"
             @click="handlePreview"
@@ -441,20 +441,40 @@ function applyAutofill() {
 }
 
 const lettreBilanBioFetched = new Set<string>()
+const bioAutofillPending = ref(false)
+let bioAutofillRequest = 0
+let bioAutofillInFlightKey: string | null = null
 
 /**
  * Lettre bilan ophtalmo/cardio : récupère le dernier résultat bio (HbA1c + date
  * réalisée) pour préremplir les champs, sans écraser une saisie existante.
+ * Les sections du formulaire attendent la fin du préremplissage avant d'être
+ * montées pour que leur brouillon interne démarre avec les valeurs à jour.
  */
 async function applyLettreBilanBioAutofill() {
-  if (props.readonly || props.documentType?.code !== 'lettre-bilan-oph-cardio') return
+  if (props.readonly || props.documentType?.code !== 'lettre-bilan-oph-cardio') {
+    bioAutofillRequest++
+    bioAutofillInFlightKey = null
+    bioAutofillPending.value = false
+    return
+  }
   const pid = activePatient.value?.id
-  if (!pid) return
+  if (!pid) {
+    bioAutofillPending.value = false
+    return
+  }
   const key = String(props.document?.id ?? 'new')
-  if (lettreBilanBioFetched.has(key)) return
+  if (lettreBilanBioFetched.has(key)) {
+    if (bioAutofillInFlightKey !== key) bioAutofillPending.value = false
+    return
+  }
   lettreBilanBioFetched.add(key)
+  bioAutofillInFlightKey = key
+  const req = ++bioAutofillRequest
+  bioAutofillPending.value = true
   try {
     const results = await ipcInvoke<any[]>('exam-results:list-by-patient', { patientId: pid })
+    if (req !== bioAutofillRequest) return
     const latest = latestBioValue((results ?? []) as any[], (name) => isHbA1c(String(name ?? '')))
     if (!latest) return
     const numeric = Number(String(latest.value ?? '').replace(',', '.').trim())
@@ -467,6 +487,11 @@ async function applyLettreBilanBioAutofill() {
     }
   } catch {
     // silencieux : la saisie manuelle reste possible
+  } finally {
+    if (req === bioAutofillRequest) {
+      bioAutofillPending.value = false
+      bioAutofillInFlightKey = null
+    }
   }
 }
 
