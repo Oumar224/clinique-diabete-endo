@@ -566,6 +566,20 @@ describe('ExamensView', () => {
       expect(rows[2].text()).toContain('Endocrinologie')
     })
 
+    it('affiche le réalisateur dans le tableau', async () => {
+      const requests = [makeRequest({
+        id: 9,
+        type: 'laboratoire' as const,
+        statut: 'realise' as const,
+        realisateurNom: 'Dr. Aïcha',
+      })]
+      const wrapper = mountView(requests)
+      await nextTick()
+      await waitForData()
+      const row = wrapper.findAll('.el-table__row').find(r => r.text().includes('Dr. Aïcha'))
+      expect(row).toBeTruthy()
+    })
+
     it('affiche le prescripteur', async () => {
       const wrapper = mountView(defaultMockRequests())
       await nextTick()
@@ -842,6 +856,24 @@ describe('ExamensView', () => {
       expect(wrapper.text()).toContain('Avis spécialisé')
     })
 
+    it('ne demande plus de prescripteur dans le formulaire et utilise l’utilisateur connecté', async () => {
+      mockIpcInvoke.mockImplementation(async (channel: string) => {
+        if (channel === 'exam-request:list') return []
+        if (channel === 'specialties:list') return []
+        if (channel === 'users:list') return []
+        if (channel === 'exam-types:list-all-by-category') return []
+        return []
+      })
+      const wrapper = mount(ExamensView, { global: { stubs } })
+      await nextTick()
+      await waitForData()
+      wrapper.vm.createDialogVisible = true
+      await nextTick()
+      const dialog = wrapper.find('.el-dialog')
+      expect(dialog.exists()).toBe(true)
+      expect(dialog.text()).not.toContain('Prescripteur')
+    })
+
     it('appelle createRequest via IPC avec les champs obligatoires (imagerie)', async () => {
       mockIpcInvoke.mockImplementation(async (channel: string, args?: any) => {
         if (channel === 'exam-request:list') return []
@@ -860,7 +892,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'imagerie'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examen = 10
       wrapper.vm.form.motif = 'Douleur thoracique'
       await nextTick()
@@ -874,7 +905,7 @@ describe('ExamensView', () => {
       const createArgs = createCalls[0][1]
       expect(createArgs).toHaveProperty('patientId', 42)
       expect(createArgs).toHaveProperty('type', 'imagerie')
-      expect(createArgs).toHaveProperty('prescripteurId', 2)
+      expect(createArgs).toHaveProperty('prescripteurId', 1)
       expect(createArgs).toHaveProperty('examenId', 10)
       expect(createArgs).toHaveProperty('motif', 'Douleur thoracique')
     })
@@ -897,7 +928,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'imagerie'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examen = 10
       wrapper.vm.form.motif = 'Test'
       wrapper.vm.form.plannedDate = '2026-07-15'
@@ -932,7 +962,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'avis'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.specialtyId = 1
       wrapper.vm.form.motif = 'Avis cardiologique'
       await nextTick()
@@ -966,7 +995,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'laboratoire'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examens = [101, 102]
       await nextTick()
 
@@ -999,7 +1027,6 @@ describe('ExamensView', () => {
       await nextTick()
       wrapper.vm.form.type = 'imagerie'
       await nextTick()
-      wrapper.vm.form.prescripteur = 2
       wrapper.vm.form.examen = 10
       wrapper.vm.form.motif = 'Test'
       await nextTick()

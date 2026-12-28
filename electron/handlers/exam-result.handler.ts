@@ -32,8 +32,9 @@ export function registerExamResultHandlers() {
     examRequestId: number
     results: Array<{ parameterId: number; value: string | undefined; isNormal: boolean | undefined }>
     filledBy: number
-  }) => {
-    await container.resolve(ExamResultService).validateExamRequest(examRequestId, results, filledBy)
+  }, actor) => {
+    const validatorId = actor?.userId ?? filledBy
+    await container.resolve(ExamResultService).validateExamRequest(examRequestId, results, validatorId)
     return { success: true }
   })
 }

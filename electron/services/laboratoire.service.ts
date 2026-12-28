@@ -103,6 +103,7 @@ export class LaboratoireService {
         'exam_requests.prelevement_par',
         'exam_requests.validated_at',
         'exam_requests.realized_at',
+        'exam_requests.realized_by',
         'exam_requests.resultat',
         'exam_requests.prescripteur_id',
         'exam_requests.facture_id',
@@ -163,7 +164,22 @@ export class LaboratoireService {
       .orderBy('exam_requests.id', 'desc')
       .limit(filters.limit ?? 500)
       .execute()
-    return rows as unknown as ExamRequestEntity[]
+    return this.attachRealizedNames(rows as unknown as ExamRequestEntity[])
+  }
+
+  private async attachRealizedNames(rows: ExamRequestEntity[]): Promise<ExamRequestEntity[]> {
+    const ids = [...new Set(rows.map(r => r.realized_by).filter((id): id is number => typeof id === 'number' && id > 0))]
+    if (ids.length === 0) return rows
+    const users = await this.db
+      .selectFrom('user')
+      .select(['id', 'nom', 'prenom'])
+      .where('id', 'in', ids)
+      .execute()
+    const names = new Map(users.map(u => [u.id, `${u.prenom ?? ''} ${(u.nom ?? '').toUpperCase()}`.trim()]))
+    return rows.map(r => ({
+      ...r,
+      realized_by_nom: r.realized_by != null ? names.get(r.realized_by as number) ?? undefined : undefined,
+    }))
   }
 
   async getDetail(id: number): Promise<ExamRequestEntity | null> {
@@ -186,7 +202,9 @@ export class LaboratoireService {
       ])
       .where('exam_requests.id', '=', id)
       .executeTakeFirst()
-    return row ? (row as unknown as ExamRequestEntity) : null
+    if (!row) return null
+    const [entity] = await this.attachRealizedNames([row as unknown as ExamRequestEntity])
+    return entity
   }
 
   /**
@@ -270,6 +288,16 @@ export class LaboratoireService {
       if (user) caissier = `${user.prenom ?? ''} ${(user.nom ?? '').toUpperCase()}`.trim() || null
     }
 
+    let realisateur: string | null = null
+    if (demande.realized_by != null) {
+      const user = await this.db
+        .selectFrom('user')
+        .select(['nom', 'prenom'])
+        .where('id', '=', demande.realized_by)
+        .executeTakeFirst()
+      if (user) realisateur = `${user.prenom ?? ''} ${(user.nom ?? '').toUpperCase()}`.trim() || null
+    }
+
     const statuts: Record<string, string> = {
       en_attente: 'En attente',
       en_cours: 'En cours',
@@ -287,6 +315,7 @@ export class LaboratoireService {
       patientNip,
       patientTelephone,
       prescripteur: demande.prescripteur_externe_nom ?? demande.prescripteur_nom ?? null,
+      realisateur,
       statut: statuts[demande.statut ?? 'en_attente'] ?? demande.statut ?? null,
       statutPaiement: (demande.statut_paiement ?? 'non_paye') as RecuServiceDto['statutPaiement'],
       factureAuDossier: factureAuDossier || undefined,
@@ -509,7 +538,7 @@ export class LaboratoireService {
     return (await this.getDetail(result.id!)) as ExamRequestEntity
   }
 
-  async updateStatut(id: number, statut: ExamRequestStatut): Promise<ExamRequestEntity> {
+  async updateStatut(id: number, statut: ExamRequestStatut, realizedBy?: number): Promise<ExamRequestEntity> {
     if (!STATUTS_AUTORISES.includes(statut)) throw new Error('Statut invalide')
     const existing = await this.getDetail(id)
     if (!existing) throw new Error('Demande introuvable')
@@ -532,9 +561,13 @@ export class LaboratoireService {
 
     const now = new Date().toISOString().slice(0, 19).replace('T', ' ')
     const patch: Record<string, unknown> = { statut, updated_at: now }
-    if (statut === 'realise') patch.realized_at = new Date().toISOString()
+    if (statut === 'realise') {
+      patch.realized_at = new Date().toISOString()
+      patch.realized_by = realizedBy ?? null
+    }
     if (statut === 'en_attente') {
       patch.realized_at = null
+      patch.realized_by = null
       patch.validated_at = null
     }
 

@@ -888,4 +888,46 @@ describe('Laboratoire (demandes + stock)', () => {
 
     await expect(labo.getResultat(999999)).rejects.toThrow('Demande introuvable')
   })
+  it('enregistre le réalisateur au passage réalisé et l’affiche dans le reçu', async () => {
+    const user = await db
+      .insertInto('user')
+      .values({
+        nom: 'Bah',
+        prenom: 'Aïcha',
+        email: 'aicha.bah@cde.test',
+        password_hash: 'hash',
+        role: 'MEDECIN',
+      } as never)
+      .returning(['id', 'nom', 'prenom'])
+      .executeTakeFirstOrThrow()
+    const patient = await db
+      .insertInto('patient')
+      .values({
+        civilite: 'M',
+        nom: 'Diallo',
+        prenom: 'Amadou',
+        date_naissance: '1980-01-01',
+        nir: 'NIR-LABO-REAL',
+        telephone: '+224600000044',
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const examens = await labo.listExamens()
+    const created = await labo.createDemande({
+      type: 'laboratoire',
+      patientId: patient.id,
+      examIds: [examens[0].id],
+      examenId: examens[0].id,
+    })
+    await labo.updateStatut(created.id!, 'en_cours')
+    const realise = await labo.updateStatut(created.id!, 'realise', user.id)
+    expect(realise.realized_by).toBe(user.id)
+    const detail = await labo.getDetail(created.id!)
+    expect(detail?.realized_by).toBe(user.id)
+    const expected = ((user.prenom ?? '') + ' ' + (user.nom ?? '').toUpperCase()).trim()
+    expect(detail?.realized_by_nom).toBe(expected)
+    const recu = await labo.getRecu(created.id!)
+    expect(recu.realisateur).toBe(expected)
+  })
+
 })
