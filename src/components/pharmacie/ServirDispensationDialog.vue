@@ -55,7 +55,7 @@
                 size="small"
                 controls-position="right"
                 style="width:100%"
-                @update:model-value="(value) => onPrixManuelChange(row, value)"
+                @update:model-value="(value: number | undefined) => onPrixManuelChange(row, value)"
               />
               <div v-if="(row.prixManuel ?? 0) > 0" class="servir-dialog__muted">Saisi</div>
               <span v-else class="servir-dialog__missing">Prix manquant</span>
