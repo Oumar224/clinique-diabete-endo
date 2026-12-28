@@ -40,9 +40,26 @@
         </button>
       </div>
 
+      <div v-if="!loading && entries.length" class="parameter-history-dialog__filters">
+        <el-date-picker
+          v-model="dateRange"
+          type="daterange"
+          value-format="YYYY-MM-DD"
+          range-separator="→"
+          start-placeholder="Date début"
+          end-placeholder="Date fin"
+          size="small"
+          clearable
+          aria-label="Plage de dates de l’historique"
+        />
+        <span class="parameter-history-dialog__hint">
+          {{ dateRange ? 'Valeurs de la plage sélectionnée' : '10 dernières valeurs' }}
+        </span>
+      </div>
+
       <el-table
         v-if="!loading && viewMode === 'table'"
-        :data="entries"
+        :data="visibleEntries"
         size="small"
       >
         <el-table-column
@@ -90,7 +107,7 @@
       </div>
 
       <el-empty
-        v-if="!loading && !entries.length"
+        v-if="!loading && !visibleEntries.length"
         description="Aucun historique pour ce paramètre"
         :image-size="72"
       />
@@ -121,7 +138,7 @@ import {
 } from 'chart.js'
 import { Tickets, TrendCharts } from '@element-plus/icons-vue'
 import type { ParameterHistoryEntry } from '@/composables/useParameterHistory'
-import { formatValue } from '@/utils/parameter-history'
+import { filterHistoryEntries, formatValue } from '@/utils/parameter-history'
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Filler)
 
@@ -140,11 +157,14 @@ const emit = defineEmits<{
 type ViewMode = 'table' | 'chart'
 
 const viewMode = ref<ViewMode>('table')
+const dateRange = ref<[string, string] | null>(null)
+
+const visibleEntries = computed(() => filterHistoryEntries(props.entries, dateRange.value))
 
 /** True when the field holds at least one numeric value, i.e. it is a
  * quantitative parameter that a line chart would make sense for. */
 const isNumericField = computed(() =>
-  props.entries.some((entry) => typeof entry.value === 'number' && !Number.isNaN(entry.value)),
+  visibleEntries.value.some((entry) => typeof entry.value === 'number' && !Number.isNaN(entry.value)),
 )
 
 interface ChartPoint {
@@ -157,7 +177,7 @@ interface ChartPoint {
 
 /** Numeric entries only, ordered oldest → newest (left to right). */
 const chartPoints = computed<ChartPoint[]>(() =>
-  props.entries
+  visibleEntries.value
     .filter((entry) => typeof entry.value === 'number' && !Number.isNaN(entry.value))
     .map((entry) => ({
       date: entry.date,
@@ -204,6 +224,13 @@ const chartOptions = {
 // never opens on a stale curve. Switching to a non-numeric field also forces
 // the table back (a curve is meaningless without numbers).
 watch(
+  () => props.modelValue,
+  (open) => {
+    if (open) dateRange.value = null
+  },
+)
+
+watch(
   () => props.path,
   () => {
     viewMode.value = 'table'
@@ -232,6 +259,17 @@ function displayValue(value: unknown): string {
 <style scoped lang="scss">
 .parameter-history-dialog__body {
   min-height: 140px;
+}
+.parameter-history-dialog__filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.parameter-history-dialog__hint {
+  font-size: 11px;
+  color: var(--cde-muted);
 }
 
 .parameter-history-dialog__date {

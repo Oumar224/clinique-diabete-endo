@@ -642,14 +642,25 @@ onMounted(async () => {
 }
 
 .clinical-form__section {
-  margin-bottom: 16px;
+  margin-bottom: 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--cde-border);
+  border-left: 3px solid var(--cd-primary);
+  border-radius: 10px;
+  background: var(--cd-white);
 }
 
 .clinical-form__section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cde-border);
   font-size: 13px;
-  font-weight: 600;
-  color: var(--cd-gray-900);
-  margin: 0 0 10px;
+  font-weight: 700;
+  color: var(--cd-primary-dark);
+  letter-spacing: 0.01em;
 }
 
 .clinical-form__footer {

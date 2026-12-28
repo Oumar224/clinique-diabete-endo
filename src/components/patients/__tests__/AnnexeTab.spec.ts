@@ -60,6 +60,15 @@ const EL_STUBS: Record<string, any> = {
     props: ['modelValue'],
     emits: ['update:modelValue'],
   },
+  'el-select': {
+    template: '<select class="el-select" :value="modelValue" @change="$emit(\'update:modelValue\', Number($event.target.value)); $emit(\'change\', Number($event.target.value))"><slot /></select>',
+    props: ['modelValue'],
+    emits: ['update:modelValue', 'change'],
+  },
+  'el-option': {
+    template: '<option :value="value">{{ label }}</option>',
+    props: ['label', 'value'],
+  },
   'el-icon': {
     template: '<span class="el-icon"><slot /></span>',
   },
@@ -80,6 +89,7 @@ function createAttachment(overrides: Partial<{
   mime_type: string | null
   file_size: number | null
   description: string | null
+  size_percent?: number
   created_at: string
 }> = {}) {
   return {
@@ -90,6 +100,7 @@ function createAttachment(overrides: Partial<{
     mime_type: 'image/png',
     file_size: 1024,
     description: null,
+    size_percent: 100,
     created_at: '2026-01-01 00:00:00',
     ...overrides,
   }
@@ -103,7 +114,11 @@ function mockListResponse(attachments: any[]) {
     }
     if (channel === 'document-attachments:update') {
       const current = attachments.find(a => a.id === params?.id)
-      return Promise.resolve({ ...current, description: params?.description })
+      return Promise.resolve({
+        ...current,
+        ...(params?.description !== undefined ? { description: params.description } : {}),
+        ...(params?.size_percent !== undefined ? { size_percent: params.size_percent } : {}),
+      })
     }
     return Promise.resolve(null)
   })
@@ -617,5 +632,32 @@ describe('AnnexeTab', () => {
     expect(ElMessage.success).toHaveBeenCalledWith('Pièce jointe ajoutée')
     // dialog closes after success
     expect(wrapper.find('.el-dialog').exists()).toBe(false)
+  })
+
+  it('affiche le contrôle de taille, enregistre size_percent et applique la taille à l’aperçu', async () => {
+    mockListResponse([
+      createAttachment({ id: 1, size_percent: 50, description: 'Photo' }),
+    ])
+
+    const wrapper = createWrapper({ documentId: DOC_ID })
+    await flushPromises()
+
+    const select = wrapper.find('.annexe-tab__item-size .annexe-tab__size-select')
+    expect(select.exists()).toBe(true)
+    expect((select.element as HTMLSelectElement).value).toBe('50')
+
+    await select.setValue('75')
+    await flushPromises()
+    expect(mockIpcInvoke).toHaveBeenCalledWith('document-attachments:update', {
+      id: 1,
+      size_percent: 75,
+    })
+    expect(wrapper.emitted('change')).toBeTruthy()
+
+    await wrapper.find('.annexe-tab__thumb').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.annexe-tab__preview-size .annexe-tab__size-select').exists()).toBe(true)
+    const previewImg = wrapper.find('.annexe-tab__preview-img')
+    expect(previewImg.attributes('style')).toContain('width: 75%')
   })
 })

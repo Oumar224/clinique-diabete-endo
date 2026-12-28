@@ -31,6 +31,7 @@ vi.mock('element-plus', () => ({
   ElMessageBox: { confirm: vi.fn(() => Promise.resolve()), alert: vi.fn() },
 }))
 
+import { ElMessageBox } from 'element-plus'
 import RendezVousView from '../RendezVousView.vue'
 import { toISODate, timeToMinutes, findTimeConflict } from '@/composables/useAppointments'
 
@@ -75,6 +76,8 @@ function mockChannels() {
 
 describe('RendezVousView — DnD + click cellule', () => {
   beforeEach(() => {
+    vi.mocked(ElMessageBox.confirm).mockReset()
+    vi.mocked(ElMessageBox.confirm).mockResolvedValue('confirm' as any)
     mockInvoke.mockReset()
     mockChannels()
     mockSuccess.mockClear()
@@ -156,6 +159,35 @@ describe('RendezVousView — DnD + click cellule', () => {
     expect(w.find('.cde-page-title').exists()).toBe(false)
     expect(w.find('.cde-page-sub').text()).toContain('Historique, statuts et planification')
 
+    w.unmount()
+  })
+
+  it('drop annulé ne déplace pas le RDV', async () => {
+    vi.mocked(ElMessageBox.confirm).mockRejectedValueOnce(new Error('cancel'))
+    const w = mount(RendezVousView, {
+      global: { stubs: { ...EL_STUBS, AppointmentFormDialog: { template: '<div />' } } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const s: any = w.vm.$.setupState ?? (w.vm as any)
+    const day = s.weekDays[1]
+    s.draggedId = 1
+    await s.onCellDrop(day, 10)
+    expect(mockInvoke.mock.calls.filter(([c]) => c === 'appointments:update')).toHaveLength(0)
+    w.unmount()
+  })
+
+  it('statutLabel couvre les nouveaux statuts', async () => {
+    const w = mount(RendezVousView, {
+      global: { stubs: { ...EL_STUBS, AppointmentFormDialog: { template: '<div />' } } },
+    })
+    await flushPromises()
+    const s: any = w.vm.$.setupState ?? (w.vm as any)
+    expect(s.statutLabel('blocked')).toBe('Bloqué')
+    expect(s.statutLabel('waitlisted')).toBe('Listé')
+    expect(s.statutLabel('postponed')).toBe('Reporté')
+    expect(s.statutLabel('rescheduled')).toBe('Replanifié')
+    expect(s.statutLabel('done')).toBe('Réalisé')
     w.unmount()
   })
 })

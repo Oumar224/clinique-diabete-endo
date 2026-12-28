@@ -10,6 +10,13 @@ import type { CreateDocumentAttachmentDto } from '../dto/document-attachment.dto
 
 const DATA_URI_RE = /^data:[^;]+;base64,[A-Za-z0-9+/=]+$/
 
+function validateSizePercent(value: number): number {
+  if (!Number.isInteger(value) || value < 10 || value > 100) {
+    throw new Error("La taille d'affichage doit être comprise entre 10 et 100 %")
+  }
+  return value
+}
+
 @singleton()
 export class DocumentAttachmentService {
   private db: Kysely<DB>
@@ -28,6 +35,7 @@ export class DocumentAttachmentService {
         'file_name',
         'mime_type',
         'file_size',
+        'size_percent',
         'description',
         'created_at',
       ])
@@ -65,6 +73,7 @@ export class DocumentAttachmentService {
         file_name: dto.file_name!,
         mime_type: dto.mime_type ?? undefined,
         file_size: dto.file_size ?? undefined,
+        size_percent: dto.size_percent != null ? validateSizePercent(dto.size_percent) : 100,
         file_data: dto.file_data!,
         description: dto.description ?? undefined,
       })
@@ -72,7 +81,10 @@ export class DocumentAttachmentService {
       .executeTakeFirstOrThrow()
   }
 
-  async update(id: number, description: string): Promise<DocumentAttachmentEntity> {
+  async update(
+    id: number,
+    changes: string | { description?: string; size_percent?: number },
+  ): Promise<DocumentAttachmentEntity> {
     const existing = await this.db
       .selectFrom('document_attachments')
       .select('id')
@@ -80,11 +92,18 @@ export class DocumentAttachmentService {
       .executeTakeFirst()
     if (!existing) throw new Error('Pièce jointe introuvable')
 
-    await this.db
-      .updateTable('document_attachments')
-      .set({ description })
-      .where('id', '=', id)
-      .execute()
+    const patch = typeof changes === 'string' ? { description: changes } : changes
+    const updateData: Record<string, unknown> = {}
+    if (patch.description !== undefined) updateData.description = patch.description
+    if (patch.size_percent !== undefined) updateData.size_percent = validateSizePercent(patch.size_percent)
+
+    if (Object.keys(updateData).length > 0) {
+      await this.db
+        .updateTable('document_attachments')
+        .set(updateData as any)
+        .where('id', '=', id)
+        .execute()
+    }
 
     const updated = await this.db
       .selectFrom('document_attachments')
@@ -95,6 +114,7 @@ export class DocumentAttachmentService {
         'file_name',
         'mime_type',
         'file_size',
+        'size_percent',
         'description',
         'created_at',
       ])

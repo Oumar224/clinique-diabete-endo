@@ -28,6 +28,13 @@ export const PDF_COLORS = {
  * documents génériques CR Labo/CRHDJ/protocoles). Injectée après les styles
  * historiques pour unifier l'apparence sans casser les structures existantes.
  */
+function annexeImageSizeStyle(att: { size_percent?: number }): string {
+  const raw = Number(att.size_percent)
+  if (!Number.isFinite(raw) || raw >= 100) return ''
+  const pct = Math.min(100, Math.max(10, Math.round(raw)))
+  return pct === 100 ? '' : ` style="width:${pct}%"`
+}
+
 export function buildProfessionalPdfCss(): string {
   const c = PDF_COLORS
   return `
@@ -781,7 +788,7 @@ export function generateCrhDiabeteHtml(
   signedAt?: string,
   signedBy?: string,
   options?: CrhDiabeteOptions,
-  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; description?: string; file_data?: string }>,
+  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; size_percent?: number; description?: string; file_data?: string }>,
   ordonnance?: CrhOrdonnanceData,
 ): string {
   const annexes = annexeAttachments ?? []
@@ -1223,7 +1230,7 @@ const antecedentsRaw = modeVieAtcd.antecedents
       ? `<div class="annexe-caption crh-rich">${isPlain ? escapeHtml(description) : richHtml(description)}</div>`
       : ''
     if (isImage && att.file_data) {
-      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img" />${captionHtml}</div>`
+      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img"${annexeImageSizeStyle(att)} />${captionHtml}</div>`
     }
     const metaHtml = [escapeHtml(att.mime_type || ''), att.file_size != null ? formatSize(att.file_size) : ''].filter(Boolean).join(' · ')
     return `<div class="annexe-item annexe-file">${nameHtml ? `<span class="annexe-file-name">${nameHtml}</span>` : ''}${metaHtml ? `<span class="annexe-file-meta">${metaHtml}</span>` : ''}${captionHtml}</div>`
@@ -1904,7 +1911,7 @@ export function generateCrcObesiteHtml(
   signedAt?: string,
   signedBy?: string,
   options?: CrhDiabeteOptions,
-  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; description?: string; file_data?: string }>,
+  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; size_percent?: number; description?: string; file_data?: string }>,
   ordonnance?: CrhOrdonnanceData,
 ): string {
   const annexes = annexeAttachments ?? []
@@ -2212,7 +2219,7 @@ export function generateCrcObesiteHtml(
       ? `<div class="annexe-caption crh-rich">${isPlain ? escapeHtml(description) : richHtml(description)}</div>`
       : ''
     if (isImage && att.file_data) {
-      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img" />${captionHtml}</div>`
+      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img"${annexeImageSizeStyle(att)} />${captionHtml}</div>`
     }
     const metaHtml = [escapeHtml(att.mime_type || ''), att.file_size != null ? formatSize(att.file_size) : ''].filter(Boolean).join(' · ')
     return `<div class="annexe-item annexe-file">${nameHtml ? `<span class="annexe-file-name">${nameHtml}</span>` : ''}${metaHtml ? `<span class="annexe-file-meta">${metaHtml}</span>` : ''}${captionHtml}</div>`
@@ -2803,7 +2810,7 @@ export function generateCrcGestaHtml(
   signedAt?: string,
   signedBy?: string,
   options?: CrhDiabeteOptions,
-  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; description?: string; file_data?: string }>,
+  annexeAttachments?: Array<{ id?: number; display_name?: string; file_name?: string; mime_type?: string; file_size?: number; size_percent?: number; description?: string; file_data?: string }>,
   ordonnance?: CrhOrdonnanceData,
 ): string {
   const annexes = annexeAttachments ?? []
@@ -3080,7 +3087,7 @@ export function generateCrcGestaHtml(
       ? `<div class="annexe-caption crh-rich">${isPlain ? escapeHtml(description) : richHtml(description)}</div>`
       : ''
     if (isImage && att.file_data) {
-      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img" />${captionHtml}</div>`
+      return `<div class="annexe-item">${nameHtml ? `<div class="annexe-item-name">${nameHtml}</div>` : ''}<img src="${escapeHtml(att.file_data)}" class="annexe-img"${annexeImageSizeStyle(att)} />${captionHtml}</div>`
     }
     const metaHtml = [escapeHtml(att.mime_type || ''), att.file_size != null ? formatSize(att.file_size) : ''].filter(Boolean).join(' · ')
     return `<div class="annexe-item annexe-file">${nameHtml ? `<span class="annexe-file-name">${nameHtml}</span>` : ''}${metaHtml ? `<span class="annexe-file-meta">${metaHtml}</span>` : ''}${captionHtml}</div>`
@@ -4651,7 +4658,7 @@ export function generateHdjHtml(params: {
   s.push(buildProfessionalPdfCss())
   s.push('</style></head><body><div class="hdj-page">')
   s.push(clinicalDocumentHeaderHtml(hospital, params.logo ?? null, patient))
-  s.push('<div class="hdj-title-block"><div class="hdj-title">Fiche pratique HDJ</div><div class="hdj-subtitle">Édité le ' + esc(printDate) + ' à ' + esc(printTime) + '</div></div>')
+  s.push('<div class="hdj-title-block"><div class="hdj-title">Hôpital Du Jour</div><div class="hdj-subtitle">Édité le ' + esc(printDate) + ' à ' + esc(printTime) + '</div></div>')
   s.push(block('Informations générales', generalRows))
   s.push(zonesHtml)
   s.push(block('Section A — Holter glycémique', glycemieHtml))
@@ -5841,4 +5848,254 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
     '</div></div>' +
     '<div class="crh-footer">Document généré par CDE — Clinique Diabète &amp; Endocrinologie' + (params.signedByName ? ' — ' + escapeHtml(params.signedByName) : '') + '</div>' +
     '</div></body></html>'
+}
+
+
+export interface LaboResultatTemplateLine {
+  examName?: string | null
+  parameterName?: string | null
+  value?: string | null
+  unit?: string | null
+  referenceValues?: {
+    min?: number
+    max?: number
+    min_h?: number
+    max_h?: number
+    min_f?: number
+    max_f?: number
+    options?: Array<{ value?: string; is_normal?: boolean } | string>
+    normal_value?: string
+  } | null
+  isNormal?: boolean | null
+  filledByName?: string | null
+  filledAt?: string | null
+}
+
+export interface LaboResultatTemplateData {
+  id: number
+  numero?: string | null
+  dateDemande?: string | null
+  dateRealisation?: string | null
+  valideLe?: string | null
+  statut?: string | null
+  patientNom?: string | null
+  patientPrenom?: string | null
+  patientExterne?: boolean
+  patientDateNaissance?: string | null
+  patientNip?: string | null
+  patientTelephone?: string | null
+  prescripteur?: string | null
+  prescripteurStructure?: string | null
+  motif?: string | null
+  conclusion?: string | null
+  examens?: Array<{ id?: number; name?: string | null }>
+  lignes?: LaboResultatTemplateLine[]
+}
+
+/**
+ * Résultat d'examens de laboratoire (aperçu et PDF, même HTML).
+ *
+ * Structure : en-tête institutionnel CDE, informations patient et demande,
+ * tableau des analyses par examen (résultat, unité, références, statut),
+ * conclusion éventuelle, signature/date de validation et pied de page.
+ * Le cas sans résultat (demande partielle ou vide) reste affichable.
+ */
+export function generateLaboResultatHtml(params: {
+  resultat: LaboResultatTemplateData
+  hospital: { name?: string; address?: string; phone?: string; email?: string; regNumber?: string; city?: string }
+  logoBase64: string | null
+  generatedAt?: string
+}): string {
+  const r = params.resultat
+  const hospital = params.hospital ?? {}
+  const lignes = Array.isArray(r.lignes) ? r.lignes : []
+  const examens = Array.isArray(r.examens) ? r.examens : []
+  const patientName = [r.patientPrenom, (r.patientNom || '').toUpperCase()].filter(Boolean).join(' ') || '—'
+  const dossier = r.numero || `LB-${r.id}`
+  const generatedAt = params.generatedAt
+    ?? new Date().toLocaleString('fr-FR', { dateStyle: 'long', timeStyle: 'short' })
+
+  const fmtDateTime = (raw?: string | null): string => {
+    if (!raw) return '—'
+    const text = String(raw).trim().replace(' ', 'T')
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00` : text)
+    if (Number.isNaN(d.getTime())) return String(raw)
+    return d.toLocaleString('fr-FR', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    })
+  }
+  const fmtDate = (raw?: string | null): string => {
+    if (!raw) return '—'
+    const text = String(raw).trim().replace(' ', 'T')
+    const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T00:00:00` : text)
+    if (Number.isNaN(d.getTime())) return String(raw)
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+  }
+  const fmtRef = (ref: LaboResultatTemplateLine['referenceValues']): string => {
+    if (!ref || typeof ref !== 'object') return '—'
+    const parts: string[] = []
+    if (Array.isArray(ref.options) && ref.options.length) {
+      parts.push(ref.options.map((o) => typeof o === 'string' ? o : String(o?.value ?? '')).filter(Boolean).join(' / '))
+    }
+    if (ref.min != null && ref.max != null) parts.push(`${ref.min} – ${ref.max}`)
+    if (ref.min_h != null || ref.max_h != null) parts.push(`H : ${ref.min_h ?? '…'} – ${ref.max_h ?? '…'}`)
+    if (ref.min_f != null || ref.max_f != null) parts.push(`F : ${ref.min_f ?? '…'} – ${ref.max_f ?? '…'}`)
+    if (ref.normal_value != null && String(ref.normal_value).trim() !== '') parts.push(String(ref.normal_value))
+    return parts.filter(Boolean).join(' | ') || '—'
+  }
+
+  const groups = new Map<string, LaboResultatTemplateLine[]>()
+  for (const ligne of lignes) {
+    const exam = String(ligne.examName ?? '').trim() || 'Analyses'
+    const list = groups.get(exam) ?? []
+    list.push(ligne)
+    groups.set(exam, list)
+  }
+  const rowsHtml = [...groups.entries()].map(([exam, rows]) => {
+    const header = `<tr class="group-row"><td colspan="5">${escapeHtml(exam)}</td></tr>`
+    const body = rows.map((ligne, index) => {
+      const status = ligne.isNormal === true
+        ? '<span class="badge badge--ok">Normal</span>'
+        : ligne.isNormal === false
+          ? '<span class="badge badge--alert">Anormal</span>'
+          : '<span class="muted">—</span>'
+      const abnormal = ligne.isNormal === false ? ' class="abnormal"' : ''
+      return `<tr${index % 2 === 1 ? ' class="alt"' : ''}>
+        <td>${escapeHtml(ligne.parameterName || '—')}</td>
+        <td${abnormal}>${escapeHtml(ligne.value != null && ligne.value !== '' ? String(ligne.value) : '—')}</td>
+        <td>${escapeHtml(ligne.unit || '—')}</td>
+        <td>${escapeHtml(fmtRef(ligne.referenceValues))}</td>
+        <td class="center">${status}</td>
+      </tr>`
+    }).join('')
+    return header + body
+  }).join('')
+  const emptyRow = '<tr><td colspan="5" class="empty-cell">Aucun résultat saisi pour cette demande.</td></tr>'
+
+  const analysesDemandees = examens.length
+    ? examens.map((e) => escapeHtml(e.name || `Examen #${e.id ?? ''}`)).join(' · ')
+    : '—'
+  const motifHtml = r.motif
+    ? `<div class="notes"><div class="notes__label">Motif / renseignements</div><div class="prewrap">${escapeHtml(r.motif)}</div></div>`
+    : ''
+  const conclusionHtml = r.conclusion
+    ? `<div class="notes"><div class="notes__label">Conclusion / commentaire</div><div class="prewrap">${escapeHtml(r.conclusion)}</div></div>`
+    : ''
+
+  const infoBox = (label: string, value: string): string =>
+    `<div class="info-box"><div class="info-label">${escapeHtml(label)}</div><div class="info-value">${escapeHtml(value)}</div></div>`
+
+  const validePar = lignes.map((l) => l.filledByName).filter(Boolean)[0] || '—'
+  const validatedAt = r.valideLe || r.dateRealisation
+
+  return `<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<title>Résultat d’examens — ${escapeHtml(dossier)}</title>
+<style>
+  @page { size: A4 portrait; margin: 16mm 15mm 20mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, Helvetica, sans-serif; font-size: 10px; color: #222; line-height: 1.4; margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @media screen { body { padding: 16mm 15mm 20mm; } }
+  .republique { text-align: center; margin-bottom: 4px; }
+  .rep-devise { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: #0A4B4A; }
+  .rep-devise-sub { font-size: 10px; font-weight: 600; color: #555; letter-spacing: .8px; }
+  .separator { text-align: center; font-size: 11px; color: #999; margin: 4px 0; }
+  .header { display: flex; align-items: center; margin: 6px 0 4px; }
+  .header-text { flex: 1; }
+  .institution-name { font-size: 16px; font-weight: 700; color: #0A4B4A; }
+  .institution-addr, .institution-contact, .institution-reg { font-size: 10px; color: #555; margin-top: 1px; }
+  .doc-title-block { margin: 8px 0 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  .doc-title { font-size: 16px; font-weight: 800; color: #0A4B4A; letter-spacing: 1px; }
+  .doc-meta { text-align: right; font-size: 9px; color: #777; line-height: 1.6; }
+  .doc-ref { display: block; font-family: 'Courier New', Courier, monospace; font-weight: 600; color: #555; }
+  .doc-date { display: block; }
+  .info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 12px; margin-bottom: 9px; }
+  .info-box { border: 1px solid #D6E2E1; border-radius: 6px; padding: 6px 9px; background: #FBFDFD; min-width: 0; }
+  .info-box--wide { grid-column: 1 / -1; }
+  .info-label { font-size: 8px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: #6b7280; }
+  .info-value { margin-top: 2px; font-size: 10px; font-weight: 600; color: #111827; overflow-wrap: anywhere; }
+  table.doc-table { width: 100%; border-collapse: collapse; margin-top: 2px; }
+  .doc-table thead { display: table-header-group; }
+  .doc-table th { background: #0A4B4A; color: #fff; font-size: 8.5px; font-weight: 700; line-height: 1.25; letter-spacing: .2px; text-transform: uppercase; text-align: left; padding: 6px 6px; border: 1px solid #0A4B4A; }
+  .doc-table td { padding: 6px 6px; border: 1px solid #D6E2E1; vertical-align: middle; font-size: 9.5px; overflow-wrap: anywhere; }
+  .doc-table tbody tr.alt td { background: #F6FAFA; }
+  .doc-table tr.group-row td { background: #EDF6F5; color: #0A4B4A; font-weight: 700; font-size: 9.5px; text-transform: uppercase; letter-spacing: .3px; border-color: #BFDEDD; }
+  .doc-table td.abnormal { color: #B42318; font-weight: 700; }
+  .doc-table .center { text-align: center; }
+  .empty-cell { text-align: center; color: #6b7280; font-style: italic; padding: 16px 8px !important; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 8.5px; font-weight: 700; }
+  .badge--ok { background: #E8F5EE; color: #1E7B4F; }
+  .badge--alert { background: #FDECEA; color: #B42318; }
+  .muted { color: #6b7280; }
+  .notes { margin-top: 10px; border: 1px solid #D6E2E1; border-radius: 6px; padding: 7px 10px; min-height: 32px; font-size: 9.5px; page-break-inside: avoid; }
+  .notes__label { margin-bottom: 3px; font-size: 8px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: #6b7280; }
+  .prewrap { white-space: pre-wrap; }
+  .signatures { display: flex; justify-content: space-between; gap: 20px; margin-top: 24px; }
+  .signature { flex: 1; text-align: center; font-size: 9px; }
+  .signature__line { margin-top: 26px; padding-top: 4px; border-top: 1px solid #374151; font-weight: 700; color: #111827; }
+  .footer { margin-top: 18px; padding-top: 6px; border-top: 1px solid #ddd; text-align: center; font-size: 8px; color: #999; }
+  .generated { margin-top: 5px; text-align: right; font-size: 8px; color: #888; }
+  @media print { body { margin: 0; padding: 0; } thead { display: table-header-group; } tr { page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+  ${generateMedicalHeader(hospital, params.logoBase64, 'RÉSULTAT D’EXAMENS DE LABORATOIRE', dossier)}
+
+  <div class="info-grid">
+    ${infoBox('Patient', patientName)}
+    ${infoBox('N° dossier / NIP', r.patientNip || (r.patientExterne ? 'Patient externe' : '—'))}
+    ${infoBox('Date de naissance', r.patientDateNaissance ? fmtDate(r.patientDateNaissance) : '—')}
+    ${infoBox('Téléphone', r.patientTelephone || '—')}
+    ${infoBox('N° de demande', dossier)}
+    ${infoBox('Statut', r.statut || '—')}
+    ${infoBox('Date de la demande', fmtDateTime(r.dateDemande))}
+    ${infoBox('Date de réalisation', fmtDateTime(r.dateRealisation))}
+    ${infoBox('Prescripteur', [r.prescripteur, r.prescripteurStructure].filter(Boolean).join(' — ') || '—')}
+    ${infoBox('Validé par', validePar)}
+    <div class="info-box info-box--wide">
+      <div class="info-label">Analyses demandées</div>
+      <div class="info-value">${analysesDemandees}</div>
+    </div>
+  </div>
+
+  <table class="doc-table">
+    <colgroup>
+      <col style="width:30%" />
+      <col style="width:16%" />
+      <col style="width:12%" />
+      <col style="width:28%" />
+      <col style="width:14%" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th>Paramètre</th>
+        <th>Résultat</th>
+        <th>Unité</th>
+        <th>Valeurs de référence</th>
+        <th style="text-align:center">Statut</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rowsHtml || emptyRow}
+    </tbody>
+  </table>
+
+  ${motifHtml}
+  ${conclusionHtml}
+
+  <div class="signatures">
+    <div class="signature">
+      <div class="signature__line">Laboratoire d’analyses</div>
+    </div>
+    <div class="signature">
+      <div class="signature__line">${escapeHtml(validePar !== '—' ? validePar : 'Biologiste / Validateur')}${validatedAt ? ` — ${escapeHtml(fmtDateTime(validatedAt))}` : ''}</div>
+    </div>
+  </div>
+
+  ${generateFooter()}
+  <div class="generated">Document généré le ${escapeHtml(generatedAt)}</div>
+</body>
+</html>`
 }

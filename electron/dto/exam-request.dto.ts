@@ -40,12 +40,23 @@ export interface ExamRequestDto {
   /** Facturation. */
   factureId?: number
   montant?: number
+  /** Montant total brut avant remise. */
+  montantBrut?: number
+  montantTotal?: number
+  /** Montant net dû après remise (alias de `montant`). */
+  montantNet?: number
+  /** Pourcentage de remise 0–100. */
+  remisePct?: number
   statutPaiement?: ExamRequestStatutPaiement
   /** Somme des encaissements enregistrés (lecture). */
   montantPaye?: number
 
   validatedAt?: string
   realizedAt?: string
+  realizedBy?: number
+  realizedByName?: string
+  realisateurId?: number
+  realisateurNom?: string
   resultat?: string
   prescripteurId?: number
   createdBy?: number

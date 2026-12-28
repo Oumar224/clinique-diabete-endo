@@ -149,7 +149,7 @@
         <div class="cde-footer">
           <span class="cde-muted">{{ catalogueFiltered.length }} article(s)</span>
           <el-pagination
-            :current-page="cataloguePage_num"
+            :current-page="catalogueCurrentPage"
             :page-size="PAGE_SIZE"
             :total="catalogueFiltered.length"
             layout="prev, pager, next"
@@ -342,7 +342,7 @@
         <div class="cde-footer">
           <span class="cde-muted">{{ stockFiltered.length }} article(s)</span>
           <el-pagination
-            :current-page="stockPage_num"
+            :current-page="stockCurrentPage"
             :page-size="PAGE_SIZE"
             :total="stockFiltered.length"
             layout="prev, pager, next"
@@ -873,6 +873,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { clampPage, paginate } from '@/utils/pagination'
 import { useRouter } from 'vue-router'
 import { Search, Plus, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1125,10 +1126,6 @@ function signedQuantite(m: MouvementStockDto): number {
   return q
 }
 
-function paginate<T>(list: T[], page: number, size: number): T[] {
-  return list.slice((page - 1) * size, page * size)
-}
-
 function fullTextMatch(values: Array<string | number | null | undefined>, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true
@@ -1145,6 +1142,10 @@ const catalogueFiltered = computed(() =>
   ),
 )
 const cataloguePage = computed(() => paginate(catalogueFiltered.value, cataloguePage_num.value, PAGE_SIZE))
+const catalogueCurrentPage = computed(() => clampPage(cataloguePage_num.value, catalogueFiltered.value.length, PAGE_SIZE))
+watch(catalogueCurrentPage, (page) => {
+  if (page !== cataloguePage_num.value) cataloguePage_num.value = page
+})
 watch(catalogueSearch, () => { cataloguePage_num.value = 1 })
 watch(catalogueTypeFilter, () => { cataloguePage_num.value = 1 })
 
@@ -1183,6 +1184,10 @@ const stockFiltered = computed(() =>
   niveaux.value.filter(n => fullTextMatch([n.dci, n.nomCommercial], stockSearch.value)),
 )
 const stockPage = computed(() => paginate(stockFiltered.value, stockPage_num.value, PAGE_SIZE))
+const stockCurrentPage = computed(() => clampPage(stockPage_num.value, stockFiltered.value.length, PAGE_SIZE))
+watch(stockCurrentPage, (page) => {
+  if (page !== stockPage_num.value) stockPage_num.value = page
+})
 watch(stockSearch, () => { stockPage_num.value = 1 })
 
 const lotsCache = ref<Record<number, StockLotDto[]>>({})

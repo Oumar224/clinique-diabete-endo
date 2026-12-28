@@ -1,5 +1,36 @@
 import { ipcInvoke } from '@/utils/ipc'
 
+export type AppointmentStatus =
+  | 'confirmed'
+  | 'pending'
+  | 'cancelled'
+  | 'done'
+  | 'blocked'
+  | 'waitlisted'
+  | 'postponed'
+  | 'rescheduled'
+
+export const APPOINTMENT_STATUS_LABELS: Record<AppointmentStatus, string> = {
+  confirmed: 'Confirmé',
+  pending: 'En attente',
+  cancelled: 'Annulé',
+  done: 'Réalisé',
+  blocked: 'Bloqué',
+  waitlisted: 'Listé',
+  postponed: 'Reporté',
+  rescheduled: 'Replanifié',
+}
+
+export const APPOINTMENT_STATUS_VALUES: AppointmentStatus[] = [
+  'confirmed', 'pending', 'done', 'cancelled',
+  'blocked', 'waitlisted', 'postponed', 'rescheduled',
+]
+
+export const APPOINTMENT_STATUS_OPTIONS = APPOINTMENT_STATUS_VALUES.map((value) => ({
+  value,
+  label: APPOINTMENT_STATUS_LABELS[value],
+}))
+
 export interface AppointmentDto {
   id?: number
   patient_id?: number
@@ -7,7 +38,7 @@ export interface AppointmentDto {
   date?: string
   time?: string
   motif?: string
-  status?: 'confirmed' | 'pending' | 'cancelled' | 'done'
+  status?: AppointmentStatus
   medecin_id?: number
   medecin_name?: string
   service_id?: number
@@ -24,7 +55,7 @@ export interface AppointmentCreateDto {
   date: string
   time: string
   motif?: string
-  status?: 'confirmed' | 'pending' | 'cancelled' | 'done'
+  status?: AppointmentStatus
   medecin_id?: number | null
   service_id?: number | null
   care_unit_id?: number | null

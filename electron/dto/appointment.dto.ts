@@ -4,7 +4,7 @@ export interface AppointmentDto {
   date?: string
   time?: string
   motif?: string
-  status?: 'confirmed' | 'pending' | 'cancelled' | 'done'
+  status?: 'confirmed' | 'pending' | 'cancelled' | 'done' | 'blocked' | 'waitlisted' | 'postponed' | 'rescheduled'
   medecin_id?: number
   medecin_name?: string
   service_id?: number

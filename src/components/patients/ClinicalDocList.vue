@@ -12,7 +12,7 @@
           type="primary"
           size="small"
           :disabled="disabled"
-          :title="disabled ? 'Le contact est expiré, impossible d\'ajouter un document' : 'Ajouter un document'"
+          :title="disabled ? 'Le contact est clôturé, impossible d\'ajouter un document' : 'Ajouter un document'"
         >
           + Ajouter
         </el-button>

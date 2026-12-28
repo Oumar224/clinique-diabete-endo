@@ -720,4 +720,26 @@ describe('ExamRequestService', () => {
 
     await expect(service.deleteAttachment(attachment.id!)).rejects.toThrow('Pièce jointe introuvable')
   })
+
+
+  it('should record realized_by when realizing an exam request', async () => {
+    const service = container.resolve(ExamRequestService)
+    const patientId = await createTestPatient()
+    const created = await service.create(ExamRequestEntity.fromDto({
+      patientId,
+      type: 'laboratoire',
+      statut: 'en_attente',
+      motif: 'Bilan',
+    }))
+    const realized = await service.realize(ExamRequestEntity.fromDto({
+      id: created.id,
+      patientId,
+      type: 'laboratoire',
+      realizedBy: 1,
+    }))
+    expect(realized.realized_by).toBe(1)
+    const dto = ExamRequestEntity.toDto(realized)
+    expect(dto.realizedBy).toBe(1)
+    expect(dto.realisateurId).toBe(1)
+  })
 })
