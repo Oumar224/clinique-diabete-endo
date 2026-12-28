@@ -5,6 +5,7 @@ export interface DocumentAttachmentDto {
   file_name?: string
   mime_type?: string
   file_size?: number
+  size_percent?: number
   description?: string
   created_at?: string
 }
@@ -19,11 +20,13 @@ export interface CreateDocumentAttachmentDto {
   file_name?: string
   mime_type?: string
   file_size?: number
+  size_percent?: number
   file_data?: string
   description?: string
 }
 
 export interface UpdateDocumentAttachmentDto {
   id?: number
-  description: string
+  description?: string
+  size_percent?: number
 }

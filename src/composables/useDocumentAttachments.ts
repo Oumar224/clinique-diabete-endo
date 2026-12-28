@@ -9,6 +9,7 @@ export interface DocumentAttachment {
   file_name: string
   mime_type: string | null
   file_size: number | null
+  size_percent?: number
   description: string | null
   created_at: string
 }
@@ -23,6 +24,7 @@ export interface DocumentAttachmentDto {
   file_name: string
   mime_type?: string
   file_size?: number
+  size_percent?: number
   file_data: string
   description?: string
 }
@@ -66,6 +68,17 @@ export function useDocumentAttachments() {
     }
   }
 
+  async function updateSize(id: number, sizePercent: number): Promise<boolean> {
+    try {
+      const updated = await ipcInvoke<DocumentAttachment>('document-attachments:update', { id, size_percent: sizePercent })
+      const idx = attachments.value.findIndex(a => a.id === id)
+      if (idx !== -1) attachments.value[idx] = updated
+      return true
+    } catch {
+      return false
+    }
+  }
+
   async function removeAttachment(id: number): Promise<boolean> {
     try {
       await ipcInvoke<{ success: boolean }>('document-attachments:delete', id)
@@ -96,6 +109,7 @@ export function useDocumentAttachments() {
     loadAttachments,
     addAttachment,
     updateDescription,
+    updateSize,
     removeAttachment,
     getAttachmentFile,
     reset,

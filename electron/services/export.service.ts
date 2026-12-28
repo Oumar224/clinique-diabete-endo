@@ -129,6 +129,7 @@ interface AnnexeAttachment {
   file_name?: string
   mime_type?: string
   file_size?: number
+  size_percent?: number
   description?: string
   file_data?: string
 }
@@ -1250,6 +1251,7 @@ export class ExportService {
             file_name: att.file_name,
             mime_type: att.mime_type,
             file_size: att.file_size,
+            size_percent: att.size_percent,
             description: att.description,
           }
           if (!(att.mime_type || '').startsWith('image/')) return annexe

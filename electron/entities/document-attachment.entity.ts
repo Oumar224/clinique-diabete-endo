@@ -11,6 +11,7 @@ export class DocumentAttachmentEntity {
   @SchemaField() file_name?: string
   @SchemaField() mime_type?: string
   @SchemaField() file_size?: number
+  @SchemaField() size_percent?: number
   @SchemaField() file_data?: string
   @SchemaField() description?: string
   @SchemaField() created_at?: string
@@ -23,6 +24,7 @@ export class DocumentAttachmentEntity {
       file_name: entity.file_name!,
       mime_type: entity.mime_type ?? undefined,
       file_size: entity.file_size ?? undefined,
+      size_percent: entity.size_percent ?? 100,
       description: entity.description ?? undefined,
       created_at: entity.created_at!,
     }
@@ -48,6 +50,7 @@ export class DocumentAttachmentEntity {
     if (anyDto.file_name != null) e.file_name = anyDto.file_name as string
     if (anyDto.mime_type !== undefined) e.mime_type = anyDto.mime_type as string
     if (anyDto.file_size !== undefined) e.file_size = anyDto.file_size as number
+    if (anyDto.size_percent !== undefined) e.size_percent = anyDto.size_percent as number
     if (anyDto.file_data !== undefined) e.file_data = anyDto.file_data as string
     if (anyDto.description !== undefined) e.description = anyDto.description as string
     if (anyDto.created_at != null) e.created_at = anyDto.created_at as string
