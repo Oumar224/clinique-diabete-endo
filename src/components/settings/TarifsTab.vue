@@ -221,7 +221,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage } from '@/utils/pagination'
 import { Plus, Search, Edit, Delete, Histogram } from '@element-plus/icons-vue'
 import { ElMessageBox, ElMessage } from 'element-plus'
 import { useCurrencies } from '@/composables/useCurrencies'
@@ -284,8 +285,18 @@ const filteredActs = computed(() => {
 })
 
 const paginatedActs = computed(() => {
-  const start = (actPaginator.currPage - 1) * actPaginator.pageSize
+  const page = clampPage(actPaginator.currPage, filteredActs.value.length, actPaginator.pageSize)
+  const start = (page - 1) * actPaginator.pageSize
   return filteredActs.value.slice(start, start + actPaginator.pageSize)
+})
+
+watch(() => actPaginator.pageSize, () => {
+  actPaginator.currPage = 1
+})
+
+watch([() => filteredActs.value.length, () => actPaginator.pageSize], () => {
+  const nextPage = clampPage(actPaginator.currPage, filteredActs.value.length, actPaginator.pageSize)
+  if (nextPage !== actPaginator.currPage) actPaginator.currPage = nextPage
 })
 
 const pendingCount = computed(() => edits.value.size)
