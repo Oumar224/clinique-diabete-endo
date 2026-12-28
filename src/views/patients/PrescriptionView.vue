@@ -301,7 +301,7 @@
     <!-- Prescriptions table -->
     <div class="cde-table-card">
     <el-table
-      :data="filteredPrescriptions"
+      :data="paginatedPrescriptions"
       style="width:100%"
       size="small"
       highlight-current-row
@@ -424,6 +424,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ filteredPrescriptions.length }} prescription(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <!-- ================================================================ -->
@@ -818,7 +825,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { Plus, Edit, CircleCloseFilled, Delete } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -840,6 +847,7 @@ import { ALLOWED_VOIES, VOIE_OPTIONS, normalizeVoie, VOIE_ERROR_MESSAGE } from '
 import type { VoieAdministration } from '@/types/soins'
 import RichTextEditor from '@/components/patients/RichTextEditor.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 import { isRichTextEmpty } from '@/utils/rich-text'
 
 
@@ -879,6 +887,18 @@ const filteredPrescriptions = computed(() => {
   if (tableTypeFilter.value === 'all') return prescriptions.value
   return prescriptions.value.filter(p => p.type === tableTypeFilter.value)
 })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedPrescriptions,
+  resetPage,
+} = useTablePagination(filteredPrescriptions)
+
+watch(tableTypeFilter, resetPage)
+watch(patientId, resetPage)
 
 const autoQuantiteTotale = computed(() => {
   const freqCount = Array.isArray(form.frequence) ? form.frequence.length : 0

@@ -266,7 +266,7 @@
 
       <template v-if="paiements.length > 0">
         <h4 class="labo__section-title">Encaissements</h4>
-        <el-table :data="paiements" size="small" style="width: 100%">
+        <el-table :data="paginatedPaiements" size="small" style="width: 100%">
           <el-table-column label="Date" width="110">
             <template #default="{ row }">{{ row.datePaiement || '—' }}</template>
           </el-table-column>
@@ -282,6 +282,16 @@
             <template #default="{ row }">{{ row.reference || '—' }}</template>
           </el-table-column>
         </el-table>
+        <div class="cde-footer">
+          <span class="cde-muted">{{ paiements.length }} encaissement(s)</span>
+          <el-pagination
+            v-model:current-page="paiementsPage"
+            v-model:page-size="paiementsPageSize"
+            layout="sizes, prev, pager, next"
+            :page-sizes="paiementsPageSizes"
+            :total="paiementsTotal"
+          />
+        </div>
       </template>
 
       <template #footer>
@@ -401,6 +411,7 @@ import LaboMontantDialog from '@/components/laboratoire/LaboMontantDialog.vue'
 import RecuServiceDialog from '@/components/common/RecuServiceDialog.vue'
 import ResultatLaboDialog from '@/components/common/ResultatLaboDialog.vue'
 import { ipcInvoke } from '@/utils/ipc'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const {
   demandes, stats, loading,
@@ -655,9 +666,19 @@ const detailVisible = ref(false)
 const detail = ref<LaboDemande | null>(null)
 const paiements = ref<LaboPaiement[]>([])
 
+const {
+  page: paiementsPage,
+  pageSize: paiementsPageSize,
+  pageSizes: paiementsPageSizes,
+  total: paiementsTotal,
+  paginated: paginatedPaiements,
+  resetPage: resetPaiementsPage,
+} = useTablePagination(paiements)
+
 async function openDetail(row: LaboDemande): Promise<void> {
   detail.value = row
   paiements.value = []
+  resetPaiementsPage()
   detailVisible.value = true
   if (row.id) paiements.value = await fetchPaiements(row.id)
 }
@@ -746,6 +767,7 @@ async function submitPaiement(): Promise<void> {
     paiementVisible.value = false
     detail.value = updated
     paiements.value = await fetchPaiements(updated.id!)
+    resetPaiementsPage()
     reloadAll()
   } finally {
     savingPaiement.value = false

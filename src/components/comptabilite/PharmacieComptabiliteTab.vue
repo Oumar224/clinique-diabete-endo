@@ -114,7 +114,7 @@
       </div>
       <div class="cde-table-wrap">
         <el-table
-          :data="ventes"
+          :data="paginatedVentes"
           size="small"
           style="width: 100%"
           aria-label="Ventes pharmacie de la période"
@@ -244,6 +244,16 @@
           </template>
         </el-table>
       </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ ventes.length }} vente(s)</span>
+        <el-pagination
+          v-model:current-page="ventesPage"
+          v-model:page-size="ventesPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="ventesPageSizes"
+          :total="ventesTotal"
+        />
+      </div>
     </section>
 
     <div class="cde-panels">
@@ -267,7 +277,7 @@
         </header>
         <div class="cde-panel__body">
           <el-table
-            :data="topMedicaments"
+            :data="paginatedTopMedicaments"
             size="small"
             aria-label="Top médicaments"
           >
@@ -333,6 +343,16 @@
               </div>
             </template>
           </el-table>
+          <div class="cde-footer">
+            <span class="cde-muted">{{ topMedicaments.length }} médicament(s)</span>
+            <el-pagination
+              v-model:current-page="topMedicamentsPage"
+              v-model:page-size="topMedicamentsPageSize"
+              layout="sizes, prev, pager, next"
+              :page-sizes="topMedicamentsPageSizes"
+              :total="topMedicamentsTotal"
+            />
+          </div>
         </div>
       </section>
 
@@ -345,7 +365,7 @@
         </header>
         <div class="cde-panel__body">
           <el-table
-            :data="topMotifsGratuits"
+            :data="paginatedTopMotifs"
             size="small"
             aria-label="Gratuités par motif"
           >
@@ -393,6 +413,16 @@
               </div>
             </template>
           </el-table>
+          <div class="cde-footer">
+            <span class="cde-muted">{{ topMotifsGratuits.length }} motif(s)</span>
+            <el-pagination
+              v-model:current-page="topMotifsPage"
+              v-model:page-size="topMotifsPageSize"
+              layout="sizes, prev, pager, next"
+              :page-sizes="topMotifsPageSizes"
+              :total="topMotifsTotal"
+            />
+          </div>
         </div>
       </section>
     </div>
@@ -408,7 +438,7 @@
       </div>
       <div class="cde-table-wrap">
         <el-table
-          :data="ventesCredit"
+          :data="paginatedVentesCredit"
           size="small"
           style="width: 100%"
           aria-label="Créances pharmacie par patient"
@@ -510,6 +540,16 @@
           </template>
         </el-table>
       </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ ventesCredit.length }} patient(s)</span>
+        <el-pagination
+          v-model:current-page="ventesCreditPage"
+          v-model:page-size="ventesCreditPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="ventesCreditPageSizes"
+          :total="ventesCreditTotal"
+        />
+      </div>
     </section>
 
     <section class="cde-section">
@@ -523,7 +563,7 @@
       </div>
       <div class="cde-table-wrap">
         <el-table
-          :data="achats?.fournisseurs ?? []"
+          :data="paginatedFournisseurs"
           size="small"
           style="width: 100%"
           aria-label="Achats pharmacie par fournisseur"
@@ -585,6 +625,16 @@
           </template>
         </el-table>
       </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ (achats?.fournisseurs ?? []).length }} fournisseur(s)</span>
+        <el-pagination
+          v-model:current-page="fournisseursPage"
+          v-model:page-size="fournisseursPageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="fournisseursPageSizes"
+          :total="fournisseursTotal"
+        />
+      </div>
     </section>
 
     <FournisseursSeriesCharts
@@ -601,7 +651,7 @@
     >
       <div v-loading="patientDialogLoading">
         <el-table
-          :data="patientSales"
+          :data="paginatedPatientSales"
           size="small"
           style="width: 100%"
           aria-label="Ventes à crédit du patient"
@@ -662,6 +712,16 @@
             </div>
           </template>
         </el-table>
+        <div class="cde-footer">
+          <span class="cde-muted">{{ patientSales.length }} vente(s)</span>
+          <el-pagination
+            v-model:current-page="patientSalesPage"
+            v-model:page-size="patientSalesPageSize"
+            layout="sizes, prev, pager, next"
+            :page-sizes="patientSalesPageSizes"
+            :total="patientSalesTotal"
+          />
+        </div>
       </div>
       <template #footer>
         <el-button @click="patientDialogVisible = false">
@@ -682,7 +742,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh } from '@element-plus/icons-vue'
 import { useCurrency } from '@/currency/useCurrency'
@@ -691,6 +751,7 @@ import { formatMontant } from '@/components/comptabilite/format'
 import EncaisserVenteDialog from './EncaisserVenteDialog.vue'
 import RecuServiceDialog from '@/components/common/RecuServiceDialog.vue'
 import FournisseursSeriesCharts from './FournisseursSeriesCharts.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 import {
   usePharmacieComptabilite,
   type DelivranceTypeVente,
@@ -749,6 +810,70 @@ const topMedicaments = computed(() => {
   const source = topMetric.value === 'quantite' ? topMedicamentsQuantite.value : topMedicamentsCA.value
   return source.map((row, index) => ({ ...row, rang: index + 1 }))
 })
+
+const {
+  page: ventesPage,
+  pageSize: ventesPageSize,
+  pageSizes: ventesPageSizes,
+  total: ventesTotal,
+  paginated: paginatedVentes,
+  resetPage: resetVentesPage,
+} = useTablePagination(ventes)
+
+const {
+  page: topMedicamentsPage,
+  pageSize: topMedicamentsPageSize,
+  pageSizes: topMedicamentsPageSizes,
+  total: topMedicamentsTotal,
+  paginated: paginatedTopMedicaments,
+  resetPage: resetTopMedicamentsPage,
+} = useTablePagination(topMedicaments)
+
+const {
+  page: topMotifsPage,
+  pageSize: topMotifsPageSize,
+  pageSizes: topMotifsPageSizes,
+  total: topMotifsTotal,
+  paginated: paginatedTopMotifs,
+  resetPage: resetTopMotifsPage,
+} = useTablePagination(topMotifsGratuits)
+
+const {
+  page: ventesCreditPage,
+  pageSize: ventesCreditPageSize,
+  pageSizes: ventesCreditPageSizes,
+  total: ventesCreditTotal,
+  paginated: paginatedVentesCredit,
+  resetPage: resetVentesCreditPage,
+} = useTablePagination(ventesCredit)
+
+const {
+  page: fournisseursPage,
+  pageSize: fournisseursPageSize,
+  pageSizes: fournisseursPageSizes,
+  total: fournisseursTotal,
+  paginated: paginatedFournisseurs,
+  resetPage: resetFournisseursPage,
+} = useTablePagination(() => achats.value?.fournisseurs ?? [])
+
+const {
+  page: patientSalesPage,
+  pageSize: patientSalesPageSize,
+  pageSizes: patientSalesPageSizes,
+  total: patientSalesTotal,
+  paginated: paginatedPatientSales,
+  resetPage: resetPatientSalesPage,
+} = useTablePagination(patientSales)
+
+watch([dateDebut, dateFin], () => {
+  resetVentesPage()
+  resetTopMedicamentsPage()
+  resetTopMotifsPage()
+  resetVentesCreditPage()
+  resetFournisseursPage()
+})
+
+watch(topMetric, resetTopMedicamentsPage)
 
 /** Date d'arrêté effective des créances (fournie par le backend, repli sur la période). */
 const creditReferenceLabel = computed(() => {
@@ -835,6 +960,7 @@ function openRecu(vente: VentePharmacieDto): void {
 async function openPatientSales(row: VenteCreditPatientDto): Promise<void> {
   if (row.patientId == null) return
   patientCreditRow.value = row
+  resetPatientSalesPage()
   patientSales.value = []
   patientDialogVisible.value = true
   patientDialogLoading.value = true

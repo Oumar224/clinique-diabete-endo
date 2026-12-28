@@ -113,9 +113,10 @@
     </div>
 
     <!-- Table View -->
-    <div v-else class="cde-table-wrap">
+    <div v-else>
+      <div class="cde-table-wrap">
       <el-table
-        :data="filteredAppointments"
+        :data="paginatedAppointments"
         style="width:100%"
         size="small"
         aria-label="Rendez-vous du patient"
@@ -197,6 +198,17 @@
           <div class="cde-empty">Aucun rendez-vous pour ce filtre.</div>
         </template>
       </el-table>
+      </div>
+      <div class="cde-footer">
+        <span class="cde-muted">{{ filteredAppointments.length }} rendez-vous</span>
+        <el-pagination
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          layout="sizes, prev, pager, next"
+          :page-sizes="pageSizes"
+          :total="total"
+        />
+      </div>
     </div>
 
     <AppointmentFormDialog
@@ -212,7 +224,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, ArrowLeft, ArrowRight, Edit, Delete } from '@element-plus/icons-vue'
 import { useRoute } from 'vue-router'
@@ -230,6 +242,7 @@ import { usePatientContext } from '@/composables/usePatientContext'
 import { usePastSlots } from '@/composables/usePastSlots'
 import AppointmentFormDialog from '@/components/patients/AppointmentFormDialog.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const { isPastAppointment } = usePastSlots()
 
@@ -329,6 +342,17 @@ const filteredAppointments = computed(() => {
     return d >= weekStart && d < weekEnd
   })
 })
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedAppointments,
+  resetPage,
+} = useTablePagination(filteredAppointments)
+
+watch(filterMode, resetPage)
 
 // Calendar state
 const currentWeekStart = ref(getWeekStart(new Date()))

@@ -61,7 +61,7 @@
     <div class="cde-table-wrap">
       <el-table
         v-loading="loading"
-        :data="paie"
+        :data="paginatedPaie"
         size="small"
         style="width: 100%"
         aria-label="Feuille de paie"
@@ -311,6 +311,17 @@
       </el-table>
     </div>
 
+    <div class="cde-footer">
+      <span class="cde-muted">{{ paie.length }} employé(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
+    </div>
+
     <SalaireConfigDialog
       ref="configDialogRef"
       @saved="load"
@@ -328,7 +339,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { CopyDocument, Document, Edit, Money } from '@element-plus/icons-vue'
 import { useSalaires, MODES_PAIEMENT } from '@/composables/useSalaires'
@@ -340,6 +351,7 @@ import SalaireConfigDialog from '@/components/comptabilite/SalaireConfigDialog.v
 import SalairePaiementDialog from '@/components/comptabilite/SalairePaiementDialog.vue'
 import PaiementBulkDialog from '@/components/comptabilite/PaiementBulkDialog.vue'
 import PayslipPreviewDialog from '@/components/comptabilite/PayslipPreviewDialog.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const { paie, loading, saving, fetchPaie, fetchPaiementsEmploye, copyPreviousMonth } = useSalaires()
 const { formatCurrency } = useCurrency()
@@ -367,6 +379,17 @@ function currentMonth(): string {
   const d = new Date()
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedPaie,
+  resetPage,
+} = useTablePagination(paie)
+
+watch(periode, resetPage)
 
 const paidRows = computed(() => paie.value.filter((row) => row.paye))
 const paidTotal = computed(() => paidRows.value.reduce((sum, row) => sum + Number(row.paiement?.montantNet ?? row.montantNet ?? 0), 0))

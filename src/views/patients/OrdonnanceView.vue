@@ -11,7 +11,7 @@
 
     <div class="cde-table-card">
       <el-table
-        :data="jourOrdonnances"
+        :data="paginatedOrdonnances"
         style="width:100%"
         size="small"
         highlight-current-row
@@ -106,6 +106,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ jourOrdonnances.length }} ordonnance(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <!-- PDF Preview -->
@@ -148,6 +155,7 @@ import OrdonnancePreview from '@/components/prescriptions/OrdonnancePreview.vue'
 import OrdonnanceCreateDialog from '@/components/prescriptions/OrdonnanceCreateDialog.vue'
 import SendDocumentDialog from '@/components/documents/SendDocumentDialog.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 import {
   buildOrdonnancePreviewPayload,
   groupOrdonnancesByDay,
@@ -190,6 +198,14 @@ const previewInlinePrescriptions = ref<any[]>([])
 const previewOrdonnanceItems = ref<any[] | null>(null)
 const previewConsignes = ref<string | null>(null)
 const jourOrdonnances = computed(() => groupOrdonnancesByDay(ordonnances.value).map(g => g.row))
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedOrdonnances,
+  resetPage,
+} = useTablePagination(jourOrdonnances)
 
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '—'
@@ -373,7 +389,10 @@ async function onTransfer(row: OrdonnanceLibreRecord) {
 
 onMounted(loadData)
 
-watch(patientId, loadData)
+watch(patientId, () => {
+  resetPage()
+  loadData()
+})
 </script>
 
 <style scoped>

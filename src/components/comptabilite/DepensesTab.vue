@@ -135,7 +135,7 @@
     <div class="cde-table-wrap">
       <el-table
         v-loading="loading"
-        :data="depenses"
+        :data="paginatedDepenses"
         size="small"
         style="width: 100%"
         aria-label="Liste des dépenses"
@@ -292,6 +292,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ depenses.length }} dépense(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="paginationTotal"
+      />
     </div>
 
     <DepenseFormDialog
@@ -312,7 +319,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, Edit, Money, Plus, RefreshLeft, Search, Setting } from '@element-plus/icons-vue'
 import { useDepenses } from '@/composables/useDepenses'
@@ -325,6 +332,7 @@ import { formatMontant } from '@/components/comptabilite/format'
 import DepenseFormDialog from '@/components/comptabilite/DepenseFormDialog.vue'
 import DepensePaiementDialog from '@/components/comptabilite/DepensePaiementDialog.vue'
 import DepensesCategoriesDialog from '@/components/comptabilite/DepensesCategoriesDialog.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const {
   depenses,
@@ -343,6 +351,17 @@ const dateRange = ref<[string, string] | null>(currentMonthRange())
 const categorieId = ref<number | null>(null)
 const statutFilter = ref<DepenseStatutPaiement | null>(null)
 const sourceFilter = ref<DepenseSource | null>(null)
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total: paginationTotal,
+  paginated: paginatedDepenses,
+  resetPage,
+} = useTablePagination(depenses)
+
+watch([search, dateRange, categorieId, statutFilter, sourceFilter], resetPage)
 
 const formDialogRef = ref<InstanceType<typeof DepenseFormDialog> | null>(null)
 const paymentDialogRef = ref<InstanceType<typeof DepensePaiementDialog> | null>(null)

@@ -21,7 +21,7 @@
     </div>
 
     <div class="cde-table-wrap">
-      <el-table :data="fournisseurs" v-loading="loading" size="small" style="width: 100%" aria-label="Fournisseurs du laboratoire">
+      <el-table :data="paginatedFournisseurs" v-loading="loading" size="small" style="width: 100%" aria-label="Fournisseurs du laboratoire">
         <el-table-column prop="nom" label="Nom" min-width="180" />
         <el-table-column prop="contact" label="Contact" min-width="140">
           <template #default="{ row }">{{ row.contact || '—' }}</template>
@@ -50,6 +50,17 @@
       </el-table>
     </div>
 
+    <div class="cde-footer">
+      <span class="cde-muted">{{ fournisseurs.length }} fournisseur(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
+    </div>
+
     <el-dialog v-model="dialog" :title="form.id ? 'Modifier le fournisseur' : 'Nouveau fournisseur'" width="560px">
       <el-form label-position="top" :model="form">
         <el-form-item label="Nom" required><el-input v-model="form.nom" /></el-form-item>
@@ -70,15 +81,27 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { useFournisseurs, type FournisseurDto } from '@/composables/useFournisseurs'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const { fournisseurs, loading, fetchFournisseurs, saveFournisseur } = useFournisseurs()
 
 const search = ref('')
 const dialog = ref(false)
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedFournisseurs,
+  resetPage,
+} = useTablePagination(fournisseurs)
+
+watch(search, resetPage)
 const saving = ref(false)
 
 const form = reactive<FournisseurDto>({

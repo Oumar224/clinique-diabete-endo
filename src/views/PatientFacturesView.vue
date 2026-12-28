@@ -5,7 +5,7 @@
     </PatientPageToolbar>
 
     <div class="cde-table-card">
-      <el-table v-loading="loading" :data="invoices" style="width:100%" size="small">
+      <el-table v-loading="loading" :data="paginatedInvoices" style="width:100%" size="small">
         <el-table-column prop="date" label="Date" width="110">
           <template #default="{ row }">
             {{ formatDate(row.date) }}
@@ -65,6 +65,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ invoices.length }} facture(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <InvoiceFormDialog ref="formDialogRef" :patient-id="patientId > 0 ? patientId : null" @created="onCreated" @updated="refresh" />
@@ -87,6 +94,7 @@ import InvoiceFormDialog from '@/components/comptabilite/InvoiceFormDialog.vue'
 import InvoicePaymentDialog from '@/components/comptabilite/InvoicePaymentDialog.vue'
 import InvoicePrintView from '@/components/comptabilite/InvoicePrintView.vue'
 import PatientPageToolbar from '@/components/patients/PatientPageToolbar.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const route = useRoute()
 const { user } = useAuth()
@@ -96,6 +104,14 @@ const { setActivePatient } = usePatientContext()
 const { getPatient } = usePatients()
 const loading = ref(true)
 const patientId = ref(0)
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedInvoices,
+  resetPage,
+} = useTablePagination(invoices)
 const formDialogRef = ref<InstanceType<typeof InvoiceFormDialog> | null>(null)
 const paymentDialogRef = ref<InstanceType<typeof InvoicePaymentDialog> | null>(null)
 const printDialogRef = ref<InstanceType<typeof InvoicePrintView> | null>(null)
@@ -105,7 +121,10 @@ onMounted(() => {
   loadData()
 })
 
-watch(() => route.params.id, () => loadData())
+watch(() => route.params.id, () => {
+  resetPage()
+  loadData()
+})
 
 async function loadData() {
   patientId.value = Number(route.params.id)

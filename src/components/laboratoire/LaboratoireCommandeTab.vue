@@ -33,7 +33,7 @@
     </div>
 
     <div class="cde-table-wrap">
-      <el-table :data="commandes" v-loading="loading" size="small" style="width: 100%" aria-label="Commandes laboratoire">
+      <el-table :data="paginatedCommandes" v-loading="loading" size="small" style="width: 100%" aria-label="Commandes laboratoire">
         <el-table-column label="N°" width="160">
           <template #default="{ row }"><span class="labo-cmd__numero">{{ row.numero }}</span></template>
         </el-table-column>
@@ -91,6 +91,17 @@
           <el-empty description="Aucune commande de laboratoire" :image-size="70" />
         </template>
       </el-table>
+    </div>
+
+    <div class="cde-footer">
+      <span class="cde-muted">{{ commandes.length }} commande(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <!-- Création -->
@@ -173,7 +184,7 @@
         </el-descriptions>
 
         <h4 class="labo-cmd__section">Lignes</h4>
-        <el-table :data="detail.lignes ?? []" size="small" style="width: 100%">
+        <el-table :data="paginatedDetailLignes" size="small" style="width: 100%">
           <el-table-column prop="articleNom" label="Article" min-width="180" />
           <el-table-column label="Commandé" width="100">
             <template #default="{ row }">{{ row.quantite }}</template>
@@ -188,10 +199,20 @@
             <template #default="{ row }">{{ formatMontant(row.montantLigne ?? 0) }}</template>
           </el-table-column>
         </el-table>
+        <div class="cde-footer">
+          <span class="cde-muted">{{ (detail.lignes ?? []).length }} ligne(s)</span>
+          <el-pagination
+            v-model:current-page="detailLignesPage"
+            v-model:page-size="detailLignesPageSize"
+            layout="sizes, prev, pager, next"
+            :page-sizes="detailLignesPageSizes"
+            :total="detailLignesTotal"
+          />
+        </div>
 
         <template v-if="receptions.length > 0">
           <h4 class="labo-cmd__section">Réceptions</h4>
-          <el-table :data="receptions" size="small" style="width: 100%">
+          <el-table :data="paginatedReceptions" size="small" style="width: 100%">
             <el-table-column label="Date" width="120">
               <template #default="{ row }">{{ row.dateReception }}</template>
             </el-table-column>
@@ -204,6 +225,16 @@
               </template>
             </el-table-column>
           </el-table>
+          <div class="cde-footer">
+            <span class="cde-muted">{{ receptions.length }} réception(s)</span>
+            <el-pagination
+              v-model:current-page="receptionsPage"
+              v-model:page-size="receptionsPageSize"
+              layout="sizes, prev, pager, next"
+              :page-sizes="receptionsPageSizes"
+              :total="receptionsTotal"
+            />
+          </div>
         </template>
       </template>
       <template #footer>
@@ -278,7 +309,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Document, Plus, Refresh, Search } from '@element-plus/icons-vue'
 import {
@@ -294,6 +325,7 @@ import { ipcInvoke } from '@/utils/ipc'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
 import { useFournisseurs } from '@/composables/useFournisseurs'
 import { useAuth } from '@/composables/useAuth'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 const {
   articles, commandes, loading,
@@ -306,6 +338,17 @@ const { user } = useAuth()
 const search = ref('')
 const statutFilter = ref<string>('')
 const saving = ref(false)
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedCommandes,
+  resetPage,
+} = useTablePagination(commandes)
+
+watch([search, statutFilter], resetPage)
 
 function reload(): void {
   fetchCommandes({ search: search.value || undefined, statut: statutFilter.value || undefined })
@@ -387,6 +430,24 @@ const detailDialog = ref(false)
 const detail = ref<LaboCommande | null>(null)
 const receptions = ref<any[]>([])
 
+const {
+  page: detailLignesPage,
+  pageSize: detailLignesPageSize,
+  pageSizes: detailLignesPageSizes,
+  total: detailLignesTotal,
+  paginated: paginatedDetailLignes,
+  resetPage: resetDetailLignesPage,
+} = useTablePagination(() => detail.value?.lignes ?? [])
+
+const {
+  page: receptionsPage,
+  pageSize: receptionsPageSize,
+  pageSizes: receptionsPageSizes,
+  total: receptionsTotal,
+  paginated: paginatedReceptions,
+  resetPage: resetReceptionsPage,
+} = useTablePagination(receptions)
+
 const laboPreviewRef = ref<InstanceType<typeof HtmlPreviewDialog> | null>(null)
 const laboPreviewParams = computed(() => ({ id: detail.value?.id ?? 0 }))
 
@@ -400,6 +461,8 @@ async function openDetail(row: LaboCommande, reception?: boolean): Promise<void>
   const full = await ipcInvoke<LaboCommande>('labo-commande:get', { id: row.id }, { silent: true }).catch(() => null)
   detail.value = full ?? row
   detailDialog.value = true
+  resetDetailLignesPage()
+  resetReceptionsPage()
   receptions.value = []
   if (row.id) {
     receptions.value = await ipcInvoke<any[]>('labo-commande:receptions', { commandeId: row.id }, { silent: true }).catch(() => [])

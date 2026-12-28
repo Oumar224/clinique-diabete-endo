@@ -137,7 +137,7 @@
     <div class="cde-table-wrap">
       <el-table
         v-loading="loading"
-        :data="apports"
+        :data="paginatedApports"
         size="small"
         row-key="id"
         style="width: 100%"
@@ -362,6 +362,13 @@
 
     <div class="cde-footer">
       <span class="cde-muted">{{ apports.length }} apport(s) — montants sur la sélection</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
     </div>
 
     <ApportFormDialog
@@ -384,6 +391,7 @@ import { formatMontant } from '@/components/comptabilite/format'
 import { MODES_PAIEMENT } from '@/composables/useSalaires'
 import ApportFormDialog from './ApportFormDialog.vue'
 import ApportRemboursementDialog from './ApportRemboursementDialog.vue'
+import { useTablePagination } from '@/composables/useTablePagination'
 import {
   APPORT_STATUT_LABEL,
   APPORT_STATUT_TONE,
@@ -423,6 +431,15 @@ const statut = ref<ApportStatut | null>(null)
 const dateDebut = ref('')
 const dateFin = ref('')
 
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedApports,
+  resetPage,
+} = useTablePagination(apports)
+
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 
 const totaux = computed(() => {
@@ -458,8 +475,12 @@ async function load() {
   await fetchApports(filtres)
 }
 
-watch([type, statut, dateDebut, dateFin], load)
+watch([type, statut, dateDebut, dateFin], () => {
+  resetPage()
+  load()
+})
 watch(search, () => {
+  resetPage()
   if (searchTimer) clearTimeout(searchTimer)
   searchTimer = setTimeout(load, 250)
 })

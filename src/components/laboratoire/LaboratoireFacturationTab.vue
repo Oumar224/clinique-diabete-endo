@@ -114,7 +114,7 @@
     <div class="cde-table-wrap">
       <el-table
         v-loading="loading"
-        :data="lignes"
+        :data="paginatedLignes"
         size="small"
         style="width: 100%"
         aria-label="Facturation du laboratoire"
@@ -300,11 +300,22 @@
         </template>
       </el-table>
     </div>
+
+    <div class="cde-footer">
+      <span class="cde-muted">{{ lignes.length }} facture(s)</span>
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        layout="sizes, prev, pager, next"
+        :page-sizes="pageSizes"
+        :total="total"
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { Refresh, Plus, Search } from '@element-plus/icons-vue'
 import {
   LABO_PAIEMENT_LABEL,
@@ -312,6 +323,7 @@ import {
   type LaboDemande,
   type LaboStatutPaiement,
 } from '@/composables/useLaboratoire'
+import { useTablePagination } from '@/composables/useTablePagination'
 
 defineProps<{
   canCashier: boolean
@@ -396,6 +408,17 @@ const lignes = computed(() => factures.value.filter((row) => {
   if (statutFilter.value === 'tous') return true
   return (row.statutPaiement ?? 'non_paye') === statutFilter.value
 }))
+
+const {
+  page,
+  pageSize,
+  pageSizes,
+  total,
+  paginated: paginatedLignes,
+  resetPage,
+} = useTablePagination(lignes)
+
+watch([dateDebut, dateFin, statutFilter, search], resetPage)
 
 const totalFacture = computed(() => factures.value.reduce((sum, row) => sum + (row.montant ?? 0), 0))
 const totalRemise = computed(() => factures.value.reduce((sum, row) => sum + Math.max(0, (row.montantBrut ?? row.montant ?? 0) - (row.montant ?? 0)), 0))
