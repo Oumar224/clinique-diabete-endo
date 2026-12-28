@@ -1,0 +1,19 @@
+name: Feature request
+description: Proposer une idée ou un cas d'usage manquant
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Quel problème cela résout-il ?
+      description: Décris la situation, idéalement avec un exemple réel d'utilisation de la clinique (sans données patient réelles).
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Que voudrais-tu qu'il se passe ?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Que faites-vous aujourd'hui à la place ?
