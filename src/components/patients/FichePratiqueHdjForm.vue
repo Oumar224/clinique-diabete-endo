@@ -13,7 +13,13 @@
     <DossierPatientHeader :contact-display="contactDisplay" :admission="{}" :prominent="hideHeader" />
 
     <el-form label-position="top" size="small" class="hdj-form__body" @submit.prevent>
-      <section class="hdj-section">
+      <DocumentSectionNav
+        v-model="activeSection"
+        :tabs="HDJ_SECTION_TABS"
+        class="hdj-form__nav"
+      />
+
+      <section v-show="activeSection === 'general'" class="hdj-section" data-section="general">
         <h4>Informations générales</h4>
         <el-row :gutter="16">
           <el-col :span="8">
@@ -53,7 +59,7 @@
         </el-row>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'anamnese'" class="hdj-section" data-section="anamnese">
         <h4>Avant la Section A</h4>
         <div class="hdj-rich-field">
           <label>Plaintes du jour</label>
@@ -69,7 +75,7 @@
         </div>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'holter'" class="hdj-section" data-section="holter">
         <h4>Section A — Holter glycémique</h4>
         <el-row :gutter="16">
           <el-col v-for="g in GLYCEMIE_FIELDS" :key="g.key" :span="6">
@@ -80,7 +86,7 @@
         </el-row>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'holter'" class="hdj-section" data-section="holter">
         <h4>Section B — Holter tensionnel</h4>
         <table class="hdj-table">
           <thead>
@@ -115,7 +121,7 @@
         <el-button v-if="!readonly" size="small" @click="addTaMesure">Ajouter une mesure</el-button>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'cardio'" class="hdj-section" data-section="cardio">
         <h4>Section C — Indice de pression systolique (IPS)</h4>
         <table class="hdj-table">
           <thead><tr><th>Paramètre</th><th>Droit</th><th>Gauche</th></tr></thead>
@@ -143,7 +149,7 @@
         </table>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'cardio'" class="hdj-section" data-section="cardio">
         <h4>Section D — Électrocardiogramme (ECG)</h4>
         <el-row :gutter="16">
           <el-col :span="6">
@@ -179,7 +185,7 @@
         </div>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'cardio'" class="hdj-section" data-section="cardio">
         <h4>Section E — Test d’hypotension orthostatique (HO)</h4>
         <table class="hdj-table">
           <thead><tr><th>Position du patient</th><th>TA systolique</th><th>TA diastolique</th><th>FC (bpm)</th></tr></thead>
@@ -202,7 +208,7 @@
         </table>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'bilan'" class="hdj-section" data-section="bilan">
         <h4>Section F — Bilan sanguin / urinaire</h4>
         <p class="hdj-static">{{ formData.bilanStatique }}</p>
         <div class="hdj-blood">
@@ -229,7 +235,7 @@
         </div>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'bilan'" class="hdj-section" data-section="bilan">
         <h4>Courbes et graphiques</h4>
         <div v-if="chartList.length" class="hdj-charts">
           <HdjLineChart v-for="(chart, idx) in chartList" :key="idx" :chart="chart" />
@@ -237,12 +243,12 @@
         <p v-else class="hdj-static">Aucune donnée numérique à tracer pour le moment.</p>
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'suivi'" class="hdj-section" data-section="suivi">
         <h4>Commentaires</h4>
         <RichTextEditor v-model="formData.commentaires" :readonly="readonly" :rows="3" placeholder="Commentaires…" />
       </section>
 
-      <section class="hdj-section">
+      <section v-show="activeSection === 'suivi'" class="hdj-section" data-section="suivi">
         <h4>Prochains rendez-vous</h4>
         <el-row :gutter="16">
           <el-col :span="12">
@@ -287,6 +293,7 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import RichTextEditor from './RichTextEditor.vue'
+import DocumentSectionNav, { type DocumentSectionTab } from './DocumentSectionNav.vue'
 import DossierPatientHeader from './DossierPatientHeader.vue'
 import HdjLineChart from './hdj/HdjLineChart.vue'
 import HtmlPreviewDialog from '@/components/common/HtmlPreviewDialog.vue'
@@ -304,6 +311,16 @@ import {
   type HdjChartData,
   type HdjHistoryEntry,
 } from '@/utils/hdj'
+
+const HDJ_SECTION_TABS: DocumentSectionTab[] = [
+  { key: 'general', label: 'Général' },
+  { key: 'anamnese', label: 'Anamnèse' },
+  { key: 'holter', label: 'Holter' },
+  { key: 'cardio', label: 'Cardio-vasculaire' },
+  { key: 'bilan', label: 'Bilan & courbes' },
+  { key: 'suivi', label: 'Suivi' },
+]
+const activeSection = ref('general')
 
 const props = defineProps<{
   modelValue: Record<string, any>
@@ -562,6 +579,7 @@ async function handleSign() {
 .hdj-form__header-left { display: flex; align-items: center; gap: 10px; }
 .hdj-form__title { margin: 0; font-size: 16px; font-weight: 600; }
 .hdj-form__body { flex: 1; overflow: auto; padding: 12px 16px; display: flex; flex-direction: column; gap: 14px; }
+.hdj-form__nav { margin-bottom: 12px; }
 .hdj-section { border: 1px solid #dbe4ee; border-radius: 8px; padding: 12px 14px; background: #fff; }
 .hdj-section h4 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: #0e6b6a; }
 .hdj-rich-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
