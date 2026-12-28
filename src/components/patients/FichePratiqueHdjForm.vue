@@ -297,25 +297,6 @@
           </template>
           <section class="hdj-section" data-section="bilanSanguin">
         <h4>Section F — Bilan sanguin / urinaire</h4>
-        <p class="hdj-static">{{ formData.bilanStatique }}</p>
-        <div class="hdj-blood">
-          <div class="hdj-blood__head">
-            <strong>Dernier examen de type sang</strong>
-            <el-button size="small" :disabled="!patientId" @click="fetchDernierExamenSang">Récupérer</el-button>
-          </div>
-          <template v-if="formData.dernierExamenSang?.results?.length">
-            <div class="hdj-blood__meta">
-              {{ formData.dernierExamenSang.date || 'Date non renseignée' }}
-              <span v-if="formData.dernierExamenSang.examName"> — {{ formData.dernierExamenSang.examName }}</span>
-            </div>
-            <ul class="hdj-blood__list">
-              <li v-for="(r, idx) in formData.dernierExamenSang.results" :key="idx">
-                {{ r.parameterName }} : <strong>{{ r.value }}</strong> {{ r.unit || '' }}
-              </li>
-            </ul>
-          </template>
-          <div v-else class="hdj-blood__empty">Aucun examen de type sang récupéré.</div>
-        </div>
         <div class="hdj-rich-field">
           <label>Commentaire — Bilan sanguin</label>
           <RichTextEditor v-model="formData.commentaireBilanSanguin" :readonly="readonly" :rows="2" placeholder="Commentaire formaté du bilan sanguin…" />

@@ -4572,7 +4572,8 @@ export function generateHdjHtml(params: {
         : '<div class="hdj-muted">Aucun résultat renseigné.</div>')
       + '</div>'
     : ''
-  const bloodStatic = data.bilanStatique ? '<div class="hdj-static">' + esc(data.bilanStatique) + '</div>' : ''
+  const HDJ_BILAN_STATIC = 'Glycémie à jeun — HbA1c — Créatininémie — Urée — Ionogramme sanguin — NFS — Bilan lipidique — ECBU — Protéinurie — Glycosurie'
+  const bloodStatic = '<div class="hdj-static">' + esc(data.bilanStatique || HDJ_BILAN_STATIC) + '</div>'
   const bloodComment = rich(data.commentaireBilanSanguin)
 
   const chartSvg = (chart: any): string => {
@@ -5788,10 +5789,30 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
 
   const objectifRapide = isPregnant
     ? 'Pour un objectif glycémique avant repas entre 0,60 g/l et 1,20 g/l'
-    : 'Pour un objectif glycémique avant repas entre 1,00 g/l et 1,60 g/l'
+    : 'Pour un objectif glycémique avant repas entre 0,80 g/l et 1,30 g/l'
   const objectifJeun = isPregnant
     ? 'Pour un objectif à jeun entre 0,60 g/l et 0,94 g/l'
     : 'Pour un objectif à jeun entre 0,80 g/l et 1,30 g/l'
+  const adjustmentRules = isLente
+    ? [
+        isPregnant
+          ? '- Si Glycémie à jeun supérieure à 0,94 g/l pendant 3 jours consécutifs, augmentez la dose du soir à +2 UI.'
+          : '- Si Glycémie à jeun supérieure à 1,30 g/l pendant 3 jours consécutifs, augmentez votre dose du soir à +2 UI.',
+        isPregnant
+          ? '- Si Glycémie à jeun inférieure à 0,60 g/l ou hypoglycémie la veille, diminuez la dose du soir de -2 UI le même jour.'
+          : '- Si Glycémie à jeun inférieure à 0,80 g/l ou hypoglycémie la veille, diminuez votre dose du soir de -2 UI le même jour.',
+      ]
+    : [
+        isPregnant
+          ? '- Si Glycémie à jeun supérieure à 0,94 g/l pendant 2 jours consécutifs, augmentez la dose du soir à +2 UI.'
+          : '- Si Glycémie à jeun supérieure à 1,30 g/l pendant 2 jours consécutifs, augmentez la dose du soir à +2 UI.',
+        isPregnant
+          ? '- Si Glycémie avant dîner supérieure à 1,20 g/l pendant 2 jours consécutifs, augmentez la dose du lendemain matin à +2 UI.'
+          : '- Si Glycémie avant dîner supérieure à 1,60 g/l pendant 2 jours consécutifs, augmentez la dose du lendemain matin à +2 UI.',
+        isPregnant
+          ? '- Si Glycémie à jeun inférieure à 0,60 g/l ou hypoglycémie la veille, diminuez la dose du soir de -2 UI le même jour.'
+          : '- Si Glycémie à jeun inférieure à 0,80 g/l ou hypoglycémie la veille, diminuez la dose du soir de -2 UI le même jour.',
+      ]
 
   return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>' +
     '@page { size: A4 portrait; margin: 18mm 15mm 22mm 15mm; }' +
@@ -5843,10 +5864,11 @@ export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportPar
       ? '<p class="crh-para">Concernant votre Insuline lente ' + escapeHtml(typeInsulineLente) + ' : ' + escapeHtml(doseLente) + ' le ' + escapeHtml(periodeLabel.toLowerCase()) + '</p>'
       : '<p class="crh-para">Concernant votre Insuline semi-lente INSULATARD : ' + escapeHtml(matin) + ' le matin / ' + escapeHtml(soir) + ' le soir</p>') +
     '<p class="crh-para">' + objectifJeun + '</p>' +
-    '<p class="crh-para crh-static"><strong>Consignes :</strong> Respecter les horaires de repas. Adapter les doses selon la glycémie mesurée. En cas de doute, contacter le médecin traitant.</p>' +
-    '<p class="crh-para crh-static"><strong>Règles d’ajustement :</strong> Ne jamais doubler une dose sans avis médical. Surveillance glycémique renforcée en cas d’hypoglycémie.</p>' +
+    '<p class="crh-para crh-static"><strong>Consignes :</strong> Respecter les horaires de repas. Adapter les doses selon la glycémie mesurée. En cas de doute, contacter le médecin traitant. Ne jamais doubler une dose sans avis médical. Surveillance glycémique renforcée en cas d’hypoglycémie.</p>' +
+    '<div class="crh-para crh-static">' + adjustmentRules.map(rule => '<div>' + escapeHtml(rule) + '</div>').join('') + '</div>' +
     '</div></div>' +
-    '<div class="crh-footer">Document généré par CDE — Clinique Diabète &amp; Endocrinologie' + (params.signedByName ? ' — ' + escapeHtml(params.signedByName) : '') + '</div>' +
+    '<div class="signature-block"><div></div><div><strong>Dr BAH Elhadj Zainoul</strong><br>Spécialiste en Endocrinologie-Diabétologie-Nutrition</div></div>' +
+    '<div class="crh-footer">Document généré par CDE — Clinique Diabète &amp; Endocrinologie</div>' +
     '</div></body></html>'
 }
 

@@ -4,6 +4,13 @@ import {
   generateHdjHtml,
   generateProtocoleInsulineHtml,
 } from '../../export-templates'
+import {
+  generateFicheReferenceHtml,
+  generateLettreBilanHtml,
+  generateLettreDemandeAvisHtml,
+  generateOrdoGroupesHtml,
+  generateOrdoSortieHtml,
+} from '../../blank-form-templates'
 import { FICHE_REFERENCE_PATIENT_SCHEMA } from '../../migrations/blank-form-schemas/fiches'
 import { LETTRE_BILAN_OPH_CARDIO_SCHEMA, LETTRE_DEMANDE_AVIS_SCHEMA } from '../../migrations/blank-form-schemas/lettres'
 import { ORDO_GROUPES_SCHEMA, ORDO_SORTIE_SCHEMA } from '../../migrations/blank-form-schemas/ordonnances'
@@ -21,15 +28,15 @@ const hospital = {
   regNumber: 'REG-FICTIF',
 }
 
-function expectInstitutionalLayout(html: string, title: string) {
+function expectClassicLayout(html: string, title: string) {
   expect(html).toContain(title)
   expect(html).toContain('Clinique Diabète &amp; Endocrinologie')
+  expect(html).toContain('Arrêté de Création')
   expect(html).toContain('@page')
-  expect(html).toContain('signature')
   expect(html.toLowerCase()).toContain('fictif')
 }
 
-describe('PDF des documents vierges — structure et en-têtes institutionnels', () => {
+describe('PDF des documents vierges — modèles d’origine', () => {
   it('fiche pratique HDJ : sections A–F, commentaires et rendez-vous', () => {
     const html = generateHdjHtml({ formData: {}, patient, hospital, logo: null })
     expect(html.toLowerCase()).toContain('holter glycémique')
@@ -38,71 +45,96 @@ describe('PDF des documents vierges — structure et en-têtes institutionnels',
     expect(html.toLowerCase()).toContain('ecg')
     expect(html.toLowerCase()).toContain('hypotension orthostatique')
     expect(html.toLowerCase()).toContain('bilan sanguin')
+    expect(html).toContain('Glycémie à jeun — HbA1c')
     expect(html).toContain('Commentaires')
     expect(html).toContain('Prochains rendez-vous')
     expect(html).toContain('Clinique Diabète &amp; Endocrinologie')
     expect(html).toContain('@page')
   })
 
-  it('fiche référence patient : sections admission, constantes, suivi, référence et signature', () => {
-    const html = generateClinicalDocumentHtml({
-      title: 'Fiche de référence patient', formSchema: FICHE_REFERENCE_PATIENT_SCHEMA as any,
-      formData: {}, patient, hospital, logo: null,
-    })
-    expectInstitutionalLayout(html, 'Fiche de référence patient')
-    expect(html).toContain('Symptômes d')
-    expect(html).toContain('admission')
-    expect(html).toContain('Constantes — admission')
+  it('fiche référence patient : structure du modèle d’origine et données auto', () => {
+    const html = generateFicheReferenceHtml({ formData: {}, patient, createdAt: '2026-12-28T09:05:00' })
+    expectClassicLayout(html, 'Fiche de référence de patient')
+    expect(html).toContain('Prénoms et Nom')
+    expect(html).toContain('Adresse de résidence')
+    expect(html).toContain('Paramètres d’admission')
+    expect(html).toContain('Paramètres de référence')
     expect(html).toContain('Motif de référence')
-    expect(html).toContain('Fait à Conakry le')
+    expect(html).toContain('Le Médecin du jour / de garde')
+    expect(html).toContain('28/12/2026')
   })
 
-  it('lettre bilan ophtalmologique & cardiologique : structure et champs', () => {
-    const html = generateClinicalDocumentHtml({
-      title: "Lettre d'adressage", formSchema: LETTRE_BILAN_OPH_CARDIO_SCHEMA as any,
-      formData: {}, patient, hospital, logo: null,
+  it('lettre bilan ophtalmologique & cardiologique : modèle + bio récupérée', () => {
+    const html = generateLettreBilanHtml({
+      formData: { bilansCoches: ['bilanOphtalmologique'] },
+      patient,
+      hba1c: 7.4,
+      dateRealisee: '2026-12-10',
+      createdAt: '2026-12-28T09:05:00',
     })
-    expectInstitutionalLayout(html, "Lettre d'adressage")
+    expectClassicLayout(html, 'Lettre d’adressage')
+    expect(html).toContain('Cher confrère/consoeur')
     expect(html).toContain('Ophtalmologique')
     expect(html).toContain('Cardiologique')
+    expect(html).toContain('7.4')
+    expect(html).toContain('10/12/2026')
+    expect(html).toContain('Dr BAH Elhadj Zainoul')
   })
 
-  it('lettre de demande d’avis : structure et champs', () => {
-    const html = generateClinicalDocumentHtml({
-      title: "Lettre adressage/demande d'avis", formSchema: LETTRE_DEMANDE_AVIS_SCHEMA as any,
-      formData: {}, patient, hospital, logo: null,
+  it('lettre de demande d’avis : structure et champs du modèle', () => {
+    const html = generateLettreDemandeAvisHtml({
+      formData: { diabeteType: 'type2', nature: ['consultation', 'bilan'], motifs: 'Avis néphro' },
+      patient,
+      createdAt: '2026-12-28T09:05:00',
     })
-    expectInstitutionalLayout(html, "Lettre adressage/demande d'avis")
-    expect(html).toContain('Diabétique de type')
-    expect(html).toContain('Type 1')
-    expect(html).toContain('Motif')
+    expectClassicLayout(html, 'Lettre adressage/demande d’avis')
+    expect(html).toContain('Type 2')
+    expect(html).toContain('Consultation')
+    expect(html).toContain('Bilan')
+    expect(html).toContain('Avis néphro')
+    expect(html).toContain('Dr BAH Elhadj Zainoul')
   })
 
-  it('ordonnance patients groupés : groupes de médicaments et quantités', () => {
-    const html = generateClinicalDocumentHtml({
-      title: 'Ordonnance — patients groupés', formSchema: ORDO_GROUPES_SCHEMA as any,
-      formData: {}, patient, hospital, logo: null,
+  it('ordonnance patients groupés : ordonnance + quantités + signature et en-tête répété', () => {
+    const meds = Array.from({ length: 16 }, (_, i) => ({ medicament: `Médicament ${i + 1}`, posologie: '1 cp matin' }))
+    const html = generateOrdoGroupesHtml({
+      formData: {
+        groupesMedicaments: meds,
+        groupesQuantites: [{ duree: '3', unite: 'mois' }],
+      },
+      patient,
+      createdAt: '2026-12-28T09:05:00',
     })
-    expectInstitutionalLayout(html, 'Ordonnance — patients groupés')
-    expect(html).toContain('Groupes de médicaments')
-    expect(html).toContain('Groupes de quantités')
-    expect(html).toContain('INSULATARD')
+    expectClassicLayout(html, 'ORDONNANCE MÉDICALE')
+    expect(html).toContain('<strong>1.</strong> <strong>MÉDICAMENT 1</strong>')
+    expect(html).toContain('Quantité suffisante pour')
+    expect(html).toContain('Dr BAH Elhadj Zainoul')
+    expect((html.match(/class="classic-hdr"/g) ?? []).length).toBeGreaterThan(1)
   })
 
-  it('ordonnance de sortie : listes et suivi', () => {
-    const html = generateClinicalDocumentHtml({
-      title: 'Ordonnance de sortie', formSchema: ORDO_SORTIE_SCHEMA as any,
-      formData: {}, patient, hospital, logo: null,
+  it('ordonnance de sortie : listes, suivi et en-tête institutionnel', () => {
+    const html = generateOrdoSortieHtml({
+      formData: {
+        corps: 'Sortie à domicile',
+        medicaments: [{ designation: 'Metformine', quantite: '1 cp matin et soir' }],
+        examens: [{ designation: 'HbA1c', quantite: 'à 3 mois' }],
+        fournitures: [{ designation: 'Bandelettes', quantite: '1 boîte' }],
+        envoyerBilanA: 'dr@example.com',
+      },
+      patient,
+      createdAt: '2026-12-28T09:05:00',
     })
-    expectInstitutionalLayout(html, 'Ordonnance de sortie')
-    expect(html).toContain('Médicaments')
-    expect(html).toContain('Examens')
-    expect(html).toContain('Fournitures')
-    expect(html).toContain('Protocole de soins de plaie')
+    expectClassicLayout(html, 'ORDONNANCE MÉDICALE')
+    expect(html).toContain('Sortie à domicile')
+    expect(html).toContain('METFORMINE')
+    expect(html).toContain('HBA1C')
+    expect(html).toContain('BANDELETTES')
+    expect(html).toContain('Envoyer le bilan à')
+    expect(html).toContain('Dr BAH Elhadj Zainoul')
   })
 
-  it('protocole insulinothérapie : structure commune et 4 types', () => {
-    for (const type of ['LENTE', 'SEMI-LENTE', 'FEMME ENCEINTE-LENTE', 'FEMME ENCEINTE-SEMI-LENTE']) {
+  it('protocole insulinothérapie : structure commune, règles et signature', () => {
+    for (const type of ['LENTE', 'SEMI-LENTE', 'FEMME ENCEINTE - LENTE', 'FEMME ENCEINTE - SEMI-LENTE']) {
       const html = generateProtocoleInsulineHtml({
         title: 'Protocole insulinothérapie',
         formData: { typeInsuline: type },
@@ -115,9 +147,31 @@ describe('PDF des documents vierges — structure et en-têtes institutionnels',
       expect(html.toLowerCase()).toContain('lisez ci-dessous attentivement')
       expect(html.toLowerCase()).toContain('actrapid')
       expect(html.toLowerCase()).toMatch(/insulatard|insuline lente/)
+      expect(html).toContain('Consignes :')
+      expect(html).toContain('Dr BAH Elhadj Zainoul')
       expect(html).toContain('28/12/2026')
       expect(html).toContain('Clinique Diabète &amp; Endocrinologie')
       expect(html).toContain('@page')
     }
+  })
+
+  it('conserve le rendu générique pour les schémas legacy sans gabarit dédié', () => {
+    const html = generateClinicalDocumentHtml({
+      title: 'Document générique',
+      formSchema: FICHE_REFERENCE_PATIENT_SCHEMA as any,
+      formData: {},
+      patient,
+      hospital,
+      logo: null,
+    })
+    expect(html).toContain('Document générique')
+    expect(html).toContain('@page')
+  })
+
+  it('gabarits dédiés sans dépendre des schémas legacy statiques', () => {
+    expect(LETTRE_BILAN_OPH_CARDIO_SCHEMA.sections.length).toBeGreaterThan(0)
+    expect(LETTRE_DEMANDE_AVIS_SCHEMA.sections.length).toBeGreaterThan(0)
+    expect(ORDO_GROUPES_SCHEMA.sections.length).toBeGreaterThan(0)
+    expect(ORDO_SORTIE_SCHEMA.sections.length).toBeGreaterThan(0)
   })
 })
