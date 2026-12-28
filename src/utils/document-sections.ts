@@ -67,7 +67,11 @@ export const SECTION_GROUPS: Record<string, readonly SectionGroupConfig[]> = {
     { label: 'Clôture', sections: ['suivi', 'signature'] },
   ],
 
-  // Protocoles d'insulinothérapie (LENTE / SEMI-LENTE)
+  // Protocole unifié d'insulinothérapie (les anciens codes restent mappés)
+  'protocole-insuline': [
+    { label: 'Choix du protocole', sections: ['identite'] },
+    { label: 'Protocole', sections: ['grille', 'basal', 'regles'] },
+  ],
   'protocole-insuline-lente': [
     { label: 'Informations générales', sections: ['identite'] },
     { label: 'Protocole', sections: ['grille', 'basal', 'regles'] },

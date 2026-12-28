@@ -18,7 +18,7 @@ import { PatientEntity } from '../entities/patient.entity'
 import { AdministrativeDocumentService } from './administrative-document.service'
 import type { PatientDto } from '../dto/patient.dto'
 import type { PrescriptionEntity } from '../entities/prescription.entity'
-import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateHdjHtml, generateClinicalDocumentHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
+import { generateUserListHtml, generateUserProfileHtml, generatePatientProfileHtml, generateCrhDiabeteHtml, generateCrcObesiteHtml, generateCrcGestaHtml, generateHdjHtml, generateClinicalDocumentHtml, generateProtocoleInsulineHtml, generateOrdonnanceHtml, generateIndicateursReportHtml, generateMedicalHeader, generateFooter, generateBonCommandeHtml, generateBonCommandeLaboHtml, generateBonReceptionHtml, generateAdministrativeDocumentHtml, resolveClinicalFormSchema } from '../export-templates'
 import { InvoiceService } from './invoice.service'
 import { LaboratoireService } from './laboratoire.service'
 import { DispensationService } from './dispensation.service'
@@ -816,6 +816,27 @@ export class ExportService {
 
     if (doc.documentTypeCode === 'fiche-pratique-hdj') {
       const { html } = await this.buildHdjHtml(doc.id!)
+      return { html, isCrh: false }
+    }
+
+    if (doc.documentTypeCode === 'protocole-insuline' || doc.documentTypeCode === 'protocole-insuline-lente' || doc.documentTypeCode === 'protocole-insuline-semi-lente') {
+      const formData = doc.formData ? JSON.parse(doc.formData) : {}
+      const pid = await this.clinicalDocumentService.getPatientIdByDocument(doc.contactId!)
+      const { patient, hospital, logo } = await this.patientExportService.enrich(pid)
+      let signedByName: string | undefined
+      if (doc.signedBy) {
+        const user = await this.authService.getUserById(Number(doc.signedBy))
+        signedByName = user ? ((user.prenom || '') + ' ' + (user.nom || '').toUpperCase()).trim() : undefined
+      }
+      const html = generateProtocoleInsulineHtml({
+        title: doc.title || docType?.label || 'Protocole d’insulinothérapie',
+        formData,
+        patient,
+        hospital: hospital as any,
+        logo,
+        signedAt: doc.signedAt,
+        signedByName,
+      })
       return { html, isCrh: false }
     }
 

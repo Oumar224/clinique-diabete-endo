@@ -1,5 +1,5 @@
 /** Calcul automatique de la grille des protocoles d'insulinothérapie. */
-export const PROTOCOLE_INSULINE_CODES = ['protocole-insuline-lente', 'protocole-insuline-semi-lente'] as const
+export const PROTOCOLE_INSULINE_CODES = ['protocole-insuline', 'protocole-insuline-lente', 'protocole-insuline-semi-lente'] as const
 export const FACTEUR_PONDERATION_KEY = 'facteurPonderation'
 const DOSE_KEY_RE = /^dose_(\d+)_(\d+)$/
 
