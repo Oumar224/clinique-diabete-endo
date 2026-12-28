@@ -11,6 +11,7 @@ import AnnexeWidget from './AnnexeWidget.vue'
 import CrcObesiteWidget from './CrcObesiteWidget.vue'
 import CrcGestaWidget from './CrcGestaWidget.vue'
 import FichePratiqueHdjWidget from './FichePratiqueHdjWidget.vue'
+import ProtocoleInsulineWidget from './ProtocoleInsulineWidget.vue'
 
 export interface ClinicalWidgetDefinition {
   /** Thin adapter rendering an existing CRH/CRC tab component. */
@@ -58,6 +59,8 @@ export const clinicalWidgetRegistry: Record<string, ClinicalWidgetDefinition> = 
   CrcObesiteForm: { component: CrcObesiteWidget, dataKey: '', standalone: true },
   CrcGestaForm: { component: CrcGestaWidget, dataKey: '', standalone: true },
   FichePratiqueHdjForm: { component: FichePratiqueHdjWidget, dataKey: '', standalone: true },
+  ProtocoleInsulineForm: { component: ProtocoleInsulineWidget, dataKey: '', standalone: true },
+  protocoleInsuline: { component: ProtocoleInsulineWidget, dataKey: '', standalone: true },
   fichePratiqueHdj: { component: FichePratiqueHdjWidget, dataKey: '', standalone: true },
 }
 

@@ -5684,3 +5684,139 @@ ${monthlySection}
 <p class="report-legend">« — » indique une donnée non renseignée (distinct d’une valeur nulle). Document généré par CDE — Clinique Diabète &amp; Endocrinologie.</p>
 </body></html>`
 }
+
+export interface ProtocoleInsulineExportParams {
+  title?: string
+  formData: Record<string, any>
+  patient?: { nom?: string; prenom?: string; date_naissance?: string; nip?: string; adresse?: string } | null
+  hospital?: any
+  logo?: string | null
+  signedAt?: string | null
+  signedByName?: string | null
+  generatedAt?: Date | string
+}
+
+/** Gabarit PDF du protocole unifié d'insulinothérapie. */
+export function generateProtocoleInsulineHtml(params: ProtocoleInsulineExportParams): string {
+  const fd = params.formData ?? {}
+  const hospital = params.hospital ?? {}
+  const patient = params.patient ?? {}
+  const generated = params.generatedAt ? new Date(params.generatedAt) : new Date()
+  const dateStr = generated.toLocaleDateString('fr-FR')
+  const timeStr = generated.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', hour12: false })
+  const title = params.title || 'Protocole d’insulinothérapie'
+  const type = String(fd.typeInsuline || 'SEMI-LENTE')
+  const isLente = type === 'LENTE' || type === 'FEMME ENCEINTE - LENTE'
+  const isPregnant = type.startsWith('FEMME ENCEINTE')
+  const standardRanges = ['<0,80', '0,80–1,09', '1,10–1,49', '1,50–1,99', '2,00–2,49', '2,50–2,99', '3,00–3,49', '3,50–4,00']
+  const gestaRanges = ['<0,60', '0,60–0,94', '0,95–1,49', '1,50–1,99', '2,00–2,49', '2,50–2,99', '3,00–3,50', '>3,50']
+  const fallbackRanges = isPregnant ? gestaRanges : standardRanges
+  const rangeLabels = Array.isArray(fd.rangeLabels) && fd.rangeLabels.length
+    ? fallbackRanges.map((r, i) => typeof fd.rangeLabels[i] === 'string' && fd.rangeLabels[i].trim() ? fd.rangeLabels[i] : r)
+    : fallbackRanges
+  const repas = ['Petit-déjeuner', 'Déjeuner', 'Dîner']
+  const odd = (v: unknown) => v !== null && v !== undefined && v !== ''
+  const patientName = [patient.prenom, (patient.nom || '').toUpperCase()].filter(Boolean).join(' ')
+  const periodeLabel = fd.periode === 'soir' ? 'Soir' : fd.periode === 'matin' ? 'Matin' : '—'
+  const doseLente = odd(fd.doseLente) ? String(fd.doseLente) + ' UI' : '—'
+  const matin = odd(fd.insulatardMatin) ? String(fd.insulatardMatin) + ' UI' : '—'
+  const soir = odd(fd.insulatardSoir) ? String(fd.insulatardSoir) + ' UI' : '—'
+  const typeInsulineLente = String(fd.typeInsulineLente || '—')
+
+  const rowsHtml = rangeLabels.map((range, i) => {
+    const cells = repas.map((_repas, j) => {
+      if (i === 7) return j === 0 ? 'Boire beaucoup d’eau et consulter' : ''
+      const value = fd['dose_' + i + '_' + j]
+      return odd(value) ? escapeHtml(String(value)) : ''
+    }).map((c) => '<td>' + c + '</td>').join('')
+    return '<tr><td class="protocole-range">' + escapeHtml(range) + '</td>' + cells + '</tr>'
+  }).join('')
+
+  const infoFields: Array<{ label: string; value: string }> = [
+    { label: 'Date', value: dateStr + ' à ' + timeStr },
+    ...(patientName ? [{ label: 'Nom et Prénoms', value: patientName }] : []),
+    { label: 'Type d’insuline', value: type },
+    ...(isLente
+      ? [
+          { label: 'Type', value: typeInsulineLente },
+          { label: 'Période', value: periodeLabel },
+          { label: 'Dose', value: doseLente },
+        ]
+      : [
+          { label: 'Insulatard du matin', value: matin },
+          { label: 'Insulatard du soir', value: soir },
+        ]),
+  ]
+  const infoFieldsHtml = infoFields
+    .map((field) =>
+      '<div class="protocole-info-field"><span class="protocole-info-label">' +
+      escapeHtml(field.label) +
+      ' :</span><span class="protocole-info-value">' +
+      escapeHtml(field.value) +
+      '</span></div>'
+    )
+    .join('')
+
+  const objectifRapide = isPregnant
+    ? 'Pour un objectif glycémique avant repas entre 0,60 g/l et 1,20 g/l'
+    : 'Pour un objectif glycémique avant repas entre 1,00 g/l et 1,60 g/l'
+  const objectifJeun = isPregnant
+    ? 'Pour un objectif à jeun entre 0,60 g/l et 0,94 g/l'
+    : 'Pour un objectif à jeun entre 0,80 g/l et 1,30 g/l'
+
+  return '<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>' +
+    '@page { size: A4 portrait; margin: 18mm 15mm 22mm 15mm; }' +
+    'body { font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #222; line-height: 1.45; margin: 0; padding: 0; }' +
+    '.crh-page { width: 210mm; min-height: 297mm; padding: 18mm 15mm 22mm; box-sizing: border-box; margin: 0 auto; }' +
+    '.crh-hdr { display: flex; justify-content: space-between; margin-bottom: 10px; }' +
+    '.crh-hdr-left .rep { font-size: 11pt; font-weight: 700; color: #0E6B6A; }' +
+    '.crh-hdr-left .devise { font-size: 9pt; font-weight: 600; color: #666; }' +
+    '.crh-hdr-left .inst-name { font-size: 12pt; font-weight: 700; color: #0E6B6A; margin-top: 4px; }' +
+    '.crh-hdr-left .inst-detail { font-size: 8.5pt; color: #555; }' +
+    '.crh-hdr-right { font-size: 9pt; color: #222; text-align: right; min-width: 240px; padding-left: 20px; }' +
+    '.crh-hdr-right .pat-name { font-size: 11pt; font-weight: 700; color: #0E6B6A; }' +
+    '.crh-title-block { text-align: center; margin: 12px 0 10px; padding: 6px 0; border-top: 2px solid #0E6B6A; border-bottom: 2px solid #0E6B6A; }' +
+    '.crh-title { font-size: 14pt; font-weight: 700; color: #0E6B6A; }' +
+    '.crh-subtitle { font-size: 9pt; color: #555; margin-top: 2px; }' +
+    '.crh-section { margin-top: 12px; }' +
+    '.crh-section-title { font-size: 10.5pt; font-weight: 700; color: #0E6B6A; border-left: 3px solid #0E6B6A; padding: 2px 0 2px 8px; margin: 0 0 6px; }' +
+    '.crh-para { margin: 4px 0; font-size: 9.5pt; }' +
+    '.protocole-table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 8.5pt; }' +
+    '.protocole-table th, .protocole-table td { border: 1px solid #B9C6C5; padding: 4px 6px; text-align: center; }' +
+    '.protocole-table th { background: #EDF6F5; color: #0A4B4A; font-weight: 700; }' +
+    '.protocole-table td.protocole-range { font-weight: 600; text-align: left; white-space: nowrap; }' +
+    '.crh-section-content.protocole-section-content { padding: 12px 16px 14px; }' +
+    '.protocole-info-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; align-items: stretch; }' +
+    '.protocole-info-field { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 7px 10px; border: 1px solid #D6E5E4; border-radius: 6px; background: #F8FCFC; font-size: 9.4pt; line-height: 1.35; }' +
+    '.protocole-info-label { flex: 0 0 auto; color: #5A6D6C; font-weight: 600; }' +
+    '.protocole-info-value { color: #1F2A2A; font-weight: 600; overflow-wrap: anywhere; }' +
+    '.protocole-info-note { grid-column: 1 / -1; margin: 0; padding: 7px 10px; border-left: 3px solid #0E6B6A; border-radius: 4px; background: #EDF6F5; color: #0A4B4A; font-size: 9.4pt; font-weight: 600; }' +
+    '.crh-static { font-size: 8.8pt; color: #333; }' +
+    '.crh-footer { margin-top: 18px; padding-top: 8px; border-top: 1px solid #ccc; font-size: 8pt; color: #666; text-align: center; }' +
+    buildProfessionalPdfCss() +
+    '</style></head><body><div class="crh-page">' +
+    clinicalDocumentHeaderHtml(hospital, params.logo ?? null, patient as any) +
+    clinicalTitleBlockHtml(title, dateStr, timeStr) +
+    '<div class="crh-section"><div class="crh-section-title">Informations</div>' +
+    '<div class="crh-section-content protocole-section-content">' +
+    '<div class="protocole-info-grid">' + infoFieldsHtml +
+    '<p class="protocole-info-note">Lisez ci-dessous attentivement</p>' +
+    '</div></div></div>' +
+    '<div class="crh-section"><div class="crh-section-title">Insuline rapide</div>' +
+    '<div class="crh-section-content protocole-section-content">' +
+    '<p class="crh-para">Concernant votre insuline rapide Actrapid (= Novorapid) :</p>' +
+    '<p class="crh-para">' + objectifRapide + '</p>' +
+    '<table class="protocole-table"><thead><tr><th>Glycémie mesurée</th><th>Petit-déjeuner</th><th>Déjeuner</th><th>Dîner</th></tr></thead><tbody>' + rowsHtml + '</tbody></table>' +
+    '</div></div>' +
+    '<div class="crh-section"><div class="crh-section-title">Insuline lente / semi-lente</div>' +
+    '<div class="crh-section-content protocole-section-content">' +
+    (isLente
+      ? '<p class="crh-para">Concernant votre Insuline lente ' + escapeHtml(typeInsulineLente) + ' : ' + escapeHtml(doseLente) + ' le ' + escapeHtml(periodeLabel.toLowerCase()) + '</p>'
+      : '<p class="crh-para">Concernant votre Insuline semi-lente INSULATARD : ' + escapeHtml(matin) + ' le matin / ' + escapeHtml(soir) + ' le soir</p>') +
+    '<p class="crh-para">' + objectifJeun + '</p>' +
+    '<p class="crh-para crh-static"><strong>Consignes :</strong> Respecter les horaires de repas. Adapter les doses selon la glycémie mesurée. En cas de doute, contacter le médecin traitant.</p>' +
+    '<p class="crh-para crh-static"><strong>Règles d’ajustement :</strong> Ne jamais doubler une dose sans avis médical. Surveillance glycémique renforcée en cas d’hypoglycémie.</p>' +
+    '</div></div>' +
+    '<div class="crh-footer">Document généré par CDE — Clinique Diabète &amp; Endocrinologie' + (params.signedByName ? ' — ' + escapeHtml(params.signedByName) : '') + '</div>' +
+    '</div></body></html>'
+}
