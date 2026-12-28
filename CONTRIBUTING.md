@@ -28,7 +28,7 @@ Merci de contribuer à CDE. Bugs, idées et propositions de correctifs sont bien
 - **Changements UI** : ajouter une capture d'écran avant/après ou une courte vidéo/GIF (20–60 s) montrant le changement. Pour une feature complète, ajouter une vidéo de démonstration du parcours.
 - **Médias** : utiliser uniquement des données de démonstration (jamais de données patient réelles), ne pas committer les captures/vidéos dans le dépôt ; les joindre à la PR ou à la carte de suivi. Pour une vidéo, vérifier quelques images avant de la partager.
 - **Pas d'attribution IA** dans les commits ou les PR.
-- **Squash merge** lorsque le dépôt le permet, après checks verts et revue.
+- **Merge queue obligatoire** : après checks verts et revue, ajouter le label `queue` (`gh pr edit <n> --add-label queue`) ou `queue:hotfix` pour un correctif prioritaire, puis attendre avec `node scripts/merge-queue/merge-queue.mjs wait <n>`. Ne pas fusionner à la main ; voir `scripts/merge-queue/README.md`.
 - **Ne pas lancer de release** (`npm run build`, `npm run build:release`, tags) sans demande explicite.
 
 ## Migration de données
