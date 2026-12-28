@@ -83,6 +83,18 @@
           >
             <span class="planning__rdv-time">{{ rdv.time }}</span>
             <span class="planning__rdv-patient">{{ patientLabel(rdv) }}</span>
+            <button
+              v-if="rdv.status !== 'done' && rdv.status !== 'cancelled'"
+              type="button"
+              class="planning__rdv-realiser"
+              draggable="false"
+              :title="`Réaliser le RDV de ${patientLabel(rdv)}`"
+              :aria-label="`Réaliser le RDV de ${patientLabel(rdv)}`"
+              @click.stop="realiserRdv(rdv)"
+              @dragstart.stop.prevent
+            >
+              Réaliser
+            </button>
           </div>
         </div>
       </template>
@@ -104,9 +116,9 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue'
-import { listAppointments, updateAppointment, toISODate, type AppointmentDto } from '@/composables/useAppointments'
+import { listAppointments, updateAppointment, updateAppointmentStatus, toISODate, type AppointmentDto } from '@/composables/useAppointments'
 import { usePatients } from '@/composables/usePatients'
 import { usePastSlots } from '@/composables/usePastSlots'
 import AppointmentFormDialog from '@/components/patients/AppointmentFormDialog.vue'
@@ -172,12 +184,39 @@ async function onCellDrop(day: DayInfo, hour: number) {
   draggedId.value = null
   if (id == null) return
   const time = `${String(hour).padStart(2, '0')}:00`
+  const target = appointments.value.find((rdv) => rdv.id === id)
+  if (target && target.date === day.isoDate && target.time === time) return
+  const label = target ? patientLabel(target) : `RDV #${id}`
+  try {
+    await ElMessageBox.confirm(
+      `Déplacer le RDV de ${label} au ${day.date} à ${time} ?`,
+      'Confirmer le déplacement',
+      {
+        confirmButtonText: 'Déplacer',
+        cancelButtonText: 'Annuler',
+        type: 'warning',
+      },
+    )
+  } catch {
+    return
+  }
   try {
     await updateAppointment(id, { date: day.isoDate, time })
     ElMessage.success(`RDV déplacé au ${day.isoDate} à ${time}`)
     await loadWeek()
   } catch (e) {
     ElMessage.error(`Déplacement impossible: ${(e as Error).message}`)
+  }
+}
+
+async function realiserRdv(rdv: AppointmentDto) {
+  if (rdv.id == null || rdv.status === 'done') return
+  try {
+    await updateAppointmentStatus(rdv.id, 'done')
+    ElMessage.success(`RDV réalisé : ${patientLabel(rdv)}`)
+    await loadWeek()
+  } catch (e) {
+    ElMessage.error(`Réalisation impossible: ${(e as Error).message}`)
   }
 }
 
@@ -453,9 +492,33 @@ onMounted(async () => {
 }
 
 .planning__rdv--done {
-  background: var(--cd-success-bg);
-  color: var(--cd-success);
-  border-color: var(--cd-success);
+  background: var(--cd-success);
+  color: #fff;
+  border-color: #166534;
+}
+
+.planning__rdv--blocked {
+  background: #E5E7EB;
+  color: #374151;
+  border-color: #6B7280;
+}
+
+.planning__rdv--waitlisted {
+  background: #F3E8FF;
+  color: #6B21A8;
+  border-color: #A855F7;
+}
+
+.planning__rdv--postponed {
+  background: #FFEDD5;
+  color: #9A3412;
+  border-color: #F97316;
+}
+
+.planning__rdv--rescheduled {
+  background: #E0F2FE;
+  color: #075985;
+  border-color: #0EA5E9;
 }
 
 .planning__rdv--past {
@@ -467,6 +530,36 @@ onMounted(async () => {
 
 .planning__rdv--past .planning__rdv-time {
   color: var(--cde-danger);
+}
+
+.planning__rdv--done.planning__rdv--past {
+  background: var(--cd-success);
+  color: #fff;
+  border-color: #166534;
+  border-left: 3px solid #166534;
+}
+
+.planning__rdv--done .planning__rdv-time,
+.planning__rdv--done.planning__rdv--past .planning__rdv-time {
+  color: #fff;
+}
+
+.planning__rdv-realiser {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.55);
+  color: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.planning__rdv-realiser:hover {
+  background: rgba(255, 255, 255, 0.85);
 }
 
 .planning__rdv-time {

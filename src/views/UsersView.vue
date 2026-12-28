@@ -161,7 +161,7 @@
         background
         layout="prev, pager, next"
         :page-size="paginator.pageSize"
-        :page-count="paginator.totalPage"
+        :total="filteredUsers.length"
       />
     </div>
 
@@ -170,7 +170,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, watch } from 'vue'
+import { clampPage, paginate } from '@/utils/pagination'
 import { Plus, Edit, Delete, Search, ArrowDown, Document, Printer } from '@element-plus/icons-vue'
 import { useUsers, roleLabel, getUserDisplayName } from '@/composables/useUsers'
 import type { UserDto } from '@/composables/useUsers'
@@ -198,7 +199,7 @@ const loading = ref(true)
 const userDetailDialogRef = ref()
 const searchText = ref('')
 
-const paginator = reactive({ totalPage: 0, currPage: 1, pageSize: 7 })
+const paginator = reactive({ currPage: 1, pageSize: 7 })
 
 const filteredUsers = computed(() => {
   return (
@@ -210,13 +211,21 @@ const filteredUsers = computed(() => {
   )
 })
 
-const filteredList = computed(() => {
-  const result = filteredUsers.value
-  paginator.totalPage = Math.ceil(result.length / paginator.pageSize)
-  return result.slice(
-    (paginator.currPage - 1) * paginator.pageSize,
-    paginator.currPage * paginator.pageSize,
-  )
+const filteredList = computed(() =>
+  paginate(filteredUsers.value, paginator.currPage, paginator.pageSize),
+)
+
+watch(searchText, () => {
+  paginator.currPage = 1
+})
+
+watch(() => paginator.pageSize, () => {
+  paginator.currPage = 1
+})
+
+watch([() => filteredUsers.value.length, () => paginator.pageSize], () => {
+  const nextPage = clampPage(paginator.currPage, filteredUsers.value.length, paginator.pageSize)
+  if (nextPage !== paginator.currPage) paginator.currPage = nextPage
 })
 
 async function handleExport(command: string) {

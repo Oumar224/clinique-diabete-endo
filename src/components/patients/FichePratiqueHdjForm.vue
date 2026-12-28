@@ -2,7 +2,7 @@
   <div class="hdj-form" :class="{ 'hdj-form--fullpage': hideHeader }">
     <div v-if="!hideHeader" class="hdj-form__header">
       <div class="hdj-form__header-left">
-        <h3 class="hdj-form__title">Fiche pratique HDJ</h3>
+        <h3 class="hdj-form__title">Hôpital Du Jour</h3>
         <el-tag :type="resigning ? 'success' : 'warning'" size="small" effect="light">
           {{ resigning ? 'Signé' : 'Brouillon' }}
         </el-tag>
@@ -275,7 +275,7 @@
 
     <HtmlPreviewDialog
       ref="previewDialogRef"
-      title="Aperçu — Fiche pratique HDJ"
+      title="Aperçu — Hôpital Du Jour"
       channel="export:hdj-preview"
       download-channel="export:hdj-pdf"
       :params="previewParams"

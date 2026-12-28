@@ -387,7 +387,7 @@ describe('ClinicalDocList', () => {
     it('adds a title attribute to the button explaining why disabled', () => {
       const wrapper = createWrapper({ disabled: true })
       const button = wrapper.find('.el-button')
-      expect(button.attributes('title')).toContain("Le contact est expiré")
+      expect(button.attributes('title')).toContain("Le contact est clôturé")
     })
   })
 

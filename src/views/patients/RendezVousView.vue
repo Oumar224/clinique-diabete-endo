@@ -157,7 +157,7 @@
                 :disabled="row.status === 'done'"
                 @click="quickStatus(row, 'done')"
               >
-                Effectué
+                Réaliser
               </el-button>
               <el-button
                 text
@@ -222,7 +222,9 @@ import {
   updateAppointment,
   updateAppointmentStatus,
   toISODate,
+  APPOINTMENT_STATUS_LABELS,
   type AppointmentDto,
+  type AppointmentStatus,
 } from '@/composables/useAppointments'
 import { usePatientContext } from '@/composables/usePatientContext'
 import { usePastSlots } from '@/composables/usePastSlots'
@@ -285,6 +287,22 @@ async function onCellDrop(day: DayInfo, hour: number) {
   draggedId.value = null
   if (id == null) return
   const time = `${String(hour).padStart(2, '0')}:00`
+  const target = appointments.value.find((rdv) => rdv.id === id)
+  if (target && target.date === day.isoDate && target.time === time) return
+  const label = patientName.value || target?.motif || 'ce patient'
+  try {
+    await ElMessageBox.confirm(
+      `Déplacer le RDV de ${label} au ${day.date} à ${time} ?`,
+      'Confirmer le déplacement',
+      {
+        confirmButtonText: 'Déplacer',
+        cancelButtonText: 'Annuler',
+        type: 'warning',
+      },
+    )
+  } catch {
+    return
+  }
   try {
     await updateAppointment(id, { date: day.isoDate, time })
     ElMessage.success(`RDV déplacé au ${day.isoDate} à ${time}`)
@@ -451,18 +469,17 @@ function rdvBadgeClass(s?: string): string {
     case 'cancelled': return 'cde-badge cde-badge--danger'
     case 'pending': return 'cde-badge cde-badge--warning'
     case 'done': return 'cde-badge cde-badge--success'
+    case 'blocked': return 'cde-badge cde-badge--muted'
+    case 'waitlisted': return 'cde-badge cde-badge--warning'
+    case 'postponed': return 'cde-badge cde-badge--danger'
+    case 'rescheduled': return 'cde-badge cde-badge--info'
     default: return 'cde-badge cde-badge--muted'
   }
 }
 
 function statutLabel(s?: string): string {
-  switch (s) {
-    case 'confirmed': return 'Confirmé'
-    case 'cancelled': return 'Annulé'
-    case 'pending': return 'En attente'
-    case 'done': return 'Effectué'
-    default: return s || '—'
-  }
+  if (!s) return '—'
+  return APPOINTMENT_STATUS_LABELS[s as AppointmentStatus] ?? s
 }
 
 onMounted(() => {
@@ -591,7 +608,42 @@ onMounted(() => {
 }
 
 .rdv-calendar__rdv--done {
-  border-left-color: var(--cd-success);
+  background: var(--cd-success);
+  color: #fff;
+  border-color: #166534;
+  border-left-color: #166534;
+}
+
+.rdv-calendar__rdv--blocked {
+  background: #E5E7EB;
+  color: #374151;
+  border-color: #6B7280;
+  border-left-color: #6B7280;
+}
+
+.rdv-calendar__rdv--waitlisted {
+  background: #F3E8FF;
+  color: #6B21A8;
+  border-color: #A855F7;
+  border-left-color: #A855F7;
+}
+
+.rdv-calendar__rdv--postponed {
+  background: #FFEDD5;
+  color: #9A3412;
+  border-color: #F97316;
+  border-left-color: #F97316;
+}
+
+.rdv-calendar__rdv--rescheduled {
+  background: #E0F2FE;
+  color: #075985;
+  border-color: #0EA5E9;
+  border-left-color: #0EA5E9;
+}
+
+.rdv-calendar__rdv--done .rdv-calendar__rdv-time {
+  color: #fff;
 }
 
 .rdv-calendar__rdv--past {
@@ -603,6 +655,17 @@ onMounted(() => {
 
 .rdv-calendar__rdv--past .rdv-calendar__rdv-time {
   color: var(--cde-danger);
+}
+
+.rdv-calendar__rdv--done.rdv-calendar__rdv--past {
+  background: var(--cd-success);
+  color: #fff;
+  border-color: #166534;
+  border-left-color: #166534;
+}
+
+.rdv-calendar__rdv--done.rdv-calendar__rdv--past .rdv-calendar__rdv-time {
+  color: #fff;
 }
 
 .rdv-calendar__rdv-time {

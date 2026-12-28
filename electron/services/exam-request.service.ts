@@ -44,6 +44,7 @@ export class ExamRequestService {
         'exam_requests.statut',
         'exam_requests.validated_at',
         'exam_requests.realized_at',
+        'exam_requests.realized_by',
         'exam_requests.resultat',
         'exam_requests.prescripteur_id',
         'exam_requests.created_by',
@@ -58,7 +59,7 @@ export class ExamRequestService {
       .where('exam_requests.patient_id', '=', patientId)
       .orderBy('exam_requests.created_at', 'desc')
       .execute()
-    return rows as unknown as ExamRequestEntity[]
+    return this.attachRealizedNames(rows as unknown as ExamRequestEntity[])
   }
 
   async findTypeNames(ids: number[]): Promise<Array<{ id: number; name: string }>> {
@@ -93,6 +94,7 @@ export class ExamRequestService {
         'exam_requests.statut',
         'exam_requests.validated_at',
         'exam_requests.realized_at',
+        'exam_requests.realized_by',
         'exam_requests.resultat',
         'exam_requests.prescripteur_id',
         'exam_requests.created_by',
@@ -108,7 +110,7 @@ export class ExamRequestService {
       .where('exam_requests.planned_date', '=', date)
       .orderBy('exam_requests.planned_hour', 'asc')
       .execute()
-    return rows as unknown as ExamRequestEntity[]
+    return this.attachRealizedNames(rows as unknown as ExamRequestEntity[])
   }
 
   async getById(id: number): Promise<ExamRequestEntity | null> {
@@ -119,7 +121,24 @@ export class ExamRequestService {
       .select('specialties.name as specialty_name')
       .where('exam_requests.id', '=', id)
       .executeTakeFirst()
-    return row ? (row as unknown as ExamRequestEntity) : null
+    if (!row) return null
+    const [entity] = await this.attachRealizedNames([row as unknown as ExamRequestEntity])
+    return entity
+  }
+
+  private async attachRealizedNames(rows: ExamRequestEntity[]): Promise<ExamRequestEntity[]> {
+    const ids = [...new Set(rows.map(r => r.realized_by).filter((id): id is number => typeof id === 'number' && id > 0))]
+    if (ids.length === 0) return rows
+    const users = await this.db
+      .selectFrom('user')
+      .select(['id', 'nom', 'prenom'])
+      .where('id', 'in', ids)
+      .execute()
+    const names = new Map(users.map(u => [u.id, `${u.prenom ?? ''} ${(u.nom ?? '').toUpperCase()}`.trim()]))
+    return rows.map(r => ({
+      ...r,
+      realized_by_nom: r.realized_by != null ? names.get(r.realized_by as number) ?? undefined : undefined,
+    }))
   }
 
   async create(entity: ExamRequestEntity): Promise<ExamRequestEntity> {
@@ -145,7 +164,14 @@ export class ExamRequestService {
     if (entity.type === 'laboratoire') {
       const examIds = parseExamIds(entity.exam_ids)
       if (entity.examen_id != null) examIds.push(entity.examen_id)
-      entity.montant = await resolveExamMontant(this.db, examIds, entity.montant)
+      const brut = await resolveExamMontant(this.db, examIds, entity.montant)
+      const remise = entity.remise_pct == null ? 0 : Number(entity.remise_pct)
+      if (!Number.isFinite(remise) || remise < 0 || remise > 100) {
+        throw new Error('La remise doit être comprise entre 0 et 100 %')
+      }
+      entity.montant_brut = brut
+      entity.remise_pct = remise
+      entity.montant = Math.round(brut * (1 - remise / 100))
     }
 
     const result = await this.db
@@ -163,9 +189,12 @@ export class ExamRequestService {
         planned_date: entity.planned_date ?? undefined,
         motif: entity.motif ?? undefined,
         statut: entity.statut ?? 'en_attente',
-        prescripteur_id: entity.prescripteur_id ?? undefined,
+        prescripteur_id: entity.prescripteur_id ?? entity.created_by ?? undefined,
         created_by: entity.created_by ?? entity.prescripteur_id ?? undefined,
+        realized_by: entity.realized_by ?? undefined,
         montant: entity.montant ?? undefined,
+        montant_brut: entity.montant_brut ?? undefined,
+        remise_pct: entity.remise_pct ?? 0,
       })
       .returningAll()
       .executeTakeFirst()
@@ -214,6 +243,7 @@ export class ExamRequestService {
     if (entity.motif !== undefined) updateData.motif = entity.motif
     if (entity.statut !== undefined) updateData.statut = entity.statut
     if (entity.realized_at !== undefined) updateData.realized_at = entity.realized_at
+    if (entity.realized_by !== undefined) updateData.realized_by = entity.realized_by
     if (entity.resultat !== undefined) updateData.resultat = entity.resultat
     if (entity.prescripteur_id !== undefined) updateData.prescripteur_id = entity.prescripteur_id
 
@@ -248,14 +278,16 @@ export class ExamRequestService {
       .executeTakeFirst()
     if (!existing) throw new Error('Demande introuvable')
 
+    const patch: Record<string, unknown> = {
+      statut: 'realise',
+      realized_at: new Date().toISOString(),
+      resultat: entity.resultat ?? undefined,
+      updated_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    }
+    if (entity.realized_by !== undefined) patch.realized_by = entity.realized_by
     await this.db
       .updateTable('exam_requests')
-      .set({
-        statut: 'realise',
-        realized_at: new Date().toISOString(),
-        resultat: entity.resultat ?? undefined,
-        updated_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
-      })
+      .set(patch)
       .where('id', '=', entity.id)
       .execute()
 

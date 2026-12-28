@@ -137,10 +137,12 @@
         <el-col :span="12">
           <el-form-item label="Statut" prop="status">
             <el-select v-model="form.status" style="width:100%">
-              <el-option label="Confirmé" value="confirmed" />
-              <el-option label="En attente" value="pending" />
-              <el-option label="Annulé" value="cancelled" />
-              <el-option label="Effectué" value="done" />
+              <el-option
+                v-for="opt in statusOptions"
+                :key="opt.value"
+                :label="opt.label"
+                :value="opt.value"
+              />
             </el-select>
           </el-form-item>
         </el-col>
@@ -171,7 +173,7 @@ import { ref, reactive, computed, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
 import { ipcInvoke } from '@/utils/ipc'
-import { createAppointment, updateAppointment, listAppointments, findTimeConflict, timeToMinutes, type AppointmentDto } from '@/composables/useAppointments'
+import { createAppointment, updateAppointment, listAppointments, findTimeConflict, timeToMinutes, APPOINTMENT_STATUS_OPTIONS, type AppointmentDto } from '@/composables/useAppointments'
 import { useMedicalStaff, formatMedecinName } from '@/composables/useMedicalStaff'
 import { usePatients } from '@/composables/usePatients'
 import type { UserDto } from '@/composables/useUsers'
@@ -212,6 +214,7 @@ const selectableRange = '08:00:00 - 18:00:00'
 const step30min = '00:30'
 
 const isEdit = computed(() => !!props.appointment)
+const statusOptions = APPOINTMENT_STATUS_OPTIONS
 
 const form = reactive({
   date: '',

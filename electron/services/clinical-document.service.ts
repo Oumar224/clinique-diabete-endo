@@ -601,62 +601,31 @@ export class ClinicalDocumentService {
         })
         .execute()
 
-      // Partie B: Injecter dateSortie = aujourd'hui si absente, puis fermer contact + stay
-      let formData: Record<string, any> = {}
-      try {
-        formData = JSON.parse(doc.formData || '{}')
-      } catch { /* ignore */ }
-
-      // Forcer dateSortie = date courante si non renseignée
-      if (!formData.sortie) formData.sortie = {}
-      if (!formData.sortie.dateSortie) {
-        const nowDate = new Date(signedAt)
-        formData.sortie.dateSortie = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}-${String(nowDate.getDate()).padStart(2, '0')}`
-
-        // Persister le form_data mis à jour
-        await trx
-          .updateTable('patient_clinical_documents')
-          .set({ form_data: JSON.stringify(formData) })
-          .where('id', '=', id)
+      // Fermer le contact uniquement quand tous ses documents cliniques sont signés.
+      // end_date = date courante de cette dernière signature (jamais une date antérieure saisie).
+      const contactId = Number(doc.contactId)
+      if (!isNaN(contactId) && contactId > 0) {
+        const unsignedDocs = await trx
+          .selectFrom('patient_clinical_documents')
+          .select('id')
+          .where('contact_id', '=', String(contactId))
+          .where('status', '<>', 'signed')
           .execute()
-      }
 
-      const sortieDate: string | undefined = formData.sortie?.dateSortie
-      if (sortieDate) {
-        const contactId = Number(doc.contactId)
-        if (!isNaN(contactId) && contactId > 0) {
-          const sortieISO = new Date(sortieDate).toISOString()
-
+        if (unsignedDocs.length === 0) {
           await trx
             .updateTable('encounters')
-            .set({
-              end_date: sortieISO,
-              status: 'closed',
-              updated_at: signedAt,
-            })
+            .set({ end_date: signedAt, status: 'closed', updated_at: signedAt })
             .where('id', '=', contactId)
-            .where('status', '=', 'active')
             .execute()
 
-          // Close the last open encounter_movement
-          const openMvt = await trx
-            .selectFrom('encounter_movements')
-            .select('id')
+          await trx
+            .updateTable('encounter_movements')
+            .set({ exited_at: signedAt })
             .where('encounter_id', '=', contactId)
             .where('exited_at', 'is', null)
-            .orderBy('entered_at', 'desc')
-            .limit(1)
-            .executeTakeFirst()
+            .execute()
 
-          if (openMvt) {
-            await trx
-              .updateTable('encounter_movements')
-              .set({ exited_at: sortieISO })
-              .where('id', '=', openMvt.id)
-              .execute()
-          }
-
-          // Get patient_id from the encounter to close the stay
           const encounter = await trx
             .selectFrom('encounters')
             .select('patient_id')
@@ -674,22 +643,13 @@ export class ClinicalDocumentService {
             if (activeStay) {
               await trx
                 .updateTable('stays')
-                .set({
-                  status: 'cloture',
-                  sortie_date: sortieISO,
-                  updated_at: signedAt,
-                })
+                .set({ status: 'cloture', sortie_date: signedAt, updated_at: signedAt })
                 .where('id', '=', activeStay.id)
                 .execute()
 
-              // Add sortie movement to stay_movements
               await trx
                 .insertInto('stay_movements')
-                .values({
-                  stay_id: activeStay.id,
-                  movement_type: 'sortie',
-                  moved_at: sortieISO,
-                })
+                .values({ stay_id: activeStay.id, movement_type: 'sortie', moved_at: signedAt })
                 .execute()
             }
           }
@@ -780,25 +740,22 @@ export class ClinicalDocumentService {
   async isContactExpired(contactId: string): Promise<boolean> {
     const encounter = await this.db
       .selectFrom('encounters')
-      .select(['created_at', 'contact_type', 'end_date'])
+      .select(['status'])
       .where('encounters.id', '=', Number(contactId))
       .executeTakeFirst()
 
     if (!encounter) return true
+    if (encounter.status === 'closed') return true
 
-    if (encounter.end_date) {
-      const endTime = toTimestamp(encounter.end_date)
-      return !Number.isNaN(endTime) && endTime < Date.now()
-    }
-
-    if (encounter.contact_type === 'hospitalisation') return false
-
-    if (!encounter.created_at) return true
-
-    const createdTime = toTimestamp(encounter.created_at)
-    if (Number.isNaN(createdTime)) return true
-
-    return Date.now() - createdTime > 24 * 60 * 60 * 1000
+    // Un contact n'expire jamais automatiquement : il n'est fermé que par une
+    // clôture manuelle ou lorsque tous ses documents clinic sont signés.
+    const docs = await this.db
+      .selectFrom('patient_clinical_documents')
+      .select(['status'])
+      .where('contact_id', '=', String(contactId))
+      .execute()
+    if (docs.length === 0) return false
+    return docs.every(d => d.status === 'signed')
   }
 
   // ─── Modification Guard ─────────────────────────────────────────
@@ -833,9 +790,3 @@ export class ClinicalDocumentService {
   }
 }
 
-function toTimestamp(value: string): number {
-  const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(value)
-    ? `${value.replace(' ', 'T')}Z`
-    : value
-  return new Date(normalized).getTime()
-}

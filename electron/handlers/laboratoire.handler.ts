@@ -24,9 +24,9 @@ export function registerLaboratoireHandlers(): void {
     return ExamRequestEntity.toDto(created)
   }, { roles: LABO_REQUEST_ROLES })
 
-  createHandler('labo:statut', async (params: { id: number; statut: ExamRequestStatut }) => {
+  createHandler('labo:statut', async (params: { id: number; statut: ExamRequestStatut; realizedBy?: number }, actor) => {
     if (!params?.id) throw new Error('id requis')
-    const updated = await container.resolve(LaboratoireService).updateStatut(params.id, params.statut)
+    const updated = await container.resolve(LaboratoireService).updateStatut(params.id, params.statut, actor?.userId ?? params.realizedBy)
     return ExamRequestEntity.toDto(updated)
   }, { roles: LABO_VALIDATE_ROLES })
 
@@ -69,9 +69,9 @@ export function registerLaboratoireHandlers(): void {
     return ExamRequestEntity.toDto(updated)
   }, { roles: LABO_CASHIER_ROLES })
 
-  createHandler('labo:montant', async (params: { id: number; montant: number }) => {
+  createHandler('labo:montant', async (params: { id: number; montant: number; remisePct?: number }) => {
     if (!params?.id) throw new Error('id requis')
-    const updated = await container.resolve(LaboratoireService).updateMontant(params.id, params.montant)
+    const updated = await container.resolve(LaboratoireService).updateMontant(params.id, params.montant, params.remisePct)
     return ExamRequestEntity.toDto(updated)
   }, { roles: LABO_REQUEST_ROLES })
 
